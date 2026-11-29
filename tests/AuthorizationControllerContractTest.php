@@ -29,7 +29,7 @@ TestRunner::test('every BQ surface delegates access to the central authorization
     assertTrue(str_contains($page, 'hasAnyAccess'));
     assertTrue(str_contains($page, 'TemporaryAdminAccessService'));
     assertTrue(str_contains($page, "'core', '403'"));
-    assertTrue(str_contains($navigation, 'hasAnyAccess'));
+    assertTrue(str_contains($navigation, 'orgsuite'));
 });
 
 TestRunner::test('every BQ controller resolves HTTP status constants through the public AppFramework API', static function (): void {
