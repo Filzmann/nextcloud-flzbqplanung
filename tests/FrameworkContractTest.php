@@ -31,6 +31,9 @@ namespace OCP {
             public function setValueString(string $appId, string $key, string $value): void;
         }
     }
+    if (!interface_exists(IL10N::class)) {
+        interface IL10N { public function t(string $text, array $parameters = []): string; }
+    }
 }
 
 namespace OCP\AppFramework {
@@ -170,8 +173,9 @@ namespace FlzBqPlanning\Tests {
     }
 
     final class FrameworkAppManager implements IAppManager {
+        public function __construct(private bool $suiteEnabled = false) {}
         public function isEnabledForUser($appId, $user = null): bool {
-            return false;
+            return $appId === 'orgsuite' && $this->suiteEnabled;
         }
 
         public function getAppInstalledVersions(bool $onlyEnabled = false): array {
@@ -191,6 +195,10 @@ namespace FlzBqPlanning\Tests {
         public function imagePath(string $appName, string $file): string {
             return "$appName/$file";
         }
+    }
+
+    final class FrameworkL10n implements \OCP\IL10N {
+        public function t(string $text, array $parameters = []): string { return $text; }
     }
 
     final class FrameworkGrants implements TemporaryAdminAccessChecker {
@@ -235,11 +243,11 @@ namespace FlzBqPlanning\Tests {
     TestRunner::test('standalone navigation delegates only the Nextcloud navigation event', static function (): void {
         $navigation = new FrameworkNavigation();
         $listener = new StandaloneNavigationListener(
-            adminAuthorization(),
             new FrameworkSession(new FrameworkUser('admin-a')),
             new FrameworkAppManager(),
             $navigation,
             new FrameworkUrlGenerator(),
+            new FrameworkL10n(),
         );
 
         $listener->handle(new Event());
@@ -254,17 +262,12 @@ namespace FlzBqPlanning\Tests {
 
     TestRunner::test('standalone navigation stays absent without BQ access', static function (): void {
         $navigation = new FrameworkNavigation();
-        $authorization = new AuthorizationService(
-            new FrameworkSession(new FrameworkUser('user-a')),
-            new FrameworkGroups(false),
-            new FrameworkConfig(),
-        );
         $listener = new StandaloneNavigationListener(
-            $authorization,
             new FrameworkSession(new FrameworkUser('user-a')),
-            new FrameworkAppManager(),
+            new FrameworkAppManager(true),
             $navigation,
             new FrameworkUrlGenerator(),
+            new FrameworkL10n(),
         );
         $listener->handle(new LoadAdditionalEntriesEvent());
         assertSame([], $navigation->entries);
