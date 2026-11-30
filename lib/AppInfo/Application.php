@@ -33,19 +33,40 @@ use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
 
-final class Application extends App implements IBootstrap {
+final class Application extends App implements IBootstrap
+{
     public const APP_ID = 'flzbqplanung';
 
-    public function __construct(array $urlParams = []) {
+    public function __construct(array $urlParams = [])
+    {
         parent::__construct(self::APP_ID, $urlParams);
     }
 
-    public function register(IRegistrationContext $context): void {
+    public function register(IRegistrationContext $context): void
+    {
         $context->registerEventListener(LoadAdditionalEntriesEvent::class, StandaloneNavigationListener::class);
-        $context->registerEventListener(ApplicationHiredEvent::class, ApplicationHiredListener::class);
-        $context->registerEventListener(RegisterPersonalDataProvidersEvent::class, BqPrivacyProviderListener::class);
-        $context->registerEventListener(RegisterProcessingMetadataProvidersEvent::class, BqProcessingMetadataProviderListener::class);
-        $context->registerEventListener(RegisterPermissionProvidersEvent::class, BqPermissionProviderListener::class);
+
+        // Nur registrieren, wenn die Event-Klassen existieren (Provider-Apps fehlen = Standalone-Zustand)
+        if (class_exists(ApplicationHiredEvent::class))
+        {
+            $context->registerEventListener(ApplicationHiredEvent::class, ApplicationHiredListener::class);
+        }
+
+        if (class_exists(RegisterPersonalDataProvidersEvent::class))
+        {
+            $context->registerEventListener(RegisterPersonalDataProvidersEvent::class, BqPrivacyProviderListener::class);
+        }
+
+        if (class_exists(RegisterProcessingMetadataProvidersEvent::class))
+        {
+            $context->registerEventListener(RegisterProcessingMetadataProvidersEvent::class, BqProcessingMetadataProviderListener::class);
+        }
+
+        if (class_exists(RegisterPermissionProvidersEvent::class))
+        {
+            $context->registerEventListener(RegisterPermissionProvidersEvent::class, BqPermissionProviderListener::class);
+        }
+
         $context->registerServiceAlias(BlockedPeriodProvider::class, CalendarBlockedPeriodProvider::class);
         $context->registerServiceAlias(OrganizationSnapshotSource::class, UnifiedOrganizationSnapshotSource::class);
         $context->registerServiceAlias(TeachingStore::class, TeachingRepository::class);
@@ -55,6 +76,7 @@ final class Application extends App implements IBootstrap {
         $context->registerServiceAlias(TemporaryAdminAccessRepositoryInterface::class, TemporaryAdminAccessRepository::class);
     }
 
-    public function boot(IBootContext $context): void {
+    public function boot(IBootContext $context): void
+    {
     }
 }
