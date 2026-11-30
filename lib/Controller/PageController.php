@@ -81,7 +81,7 @@ final class PageController extends Controller {
      */
     private function privacyAppActive(): bool {
         try {
-            $capabilities = \OCP\Server::get(\OCP\Capabilities\ICapabilitiesManager::class)->getCapabilities();
+            $capabilities = \OCP\Server::get('\\OC\\CapabilitiesManager')->getCapabilities();
             $dataProtection = $capabilities['flz_data_protection'] ?? null;
             return is_array($dataProtection)
                 && ($dataProtection['available'] ?? false) === true
