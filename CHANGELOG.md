@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- 2026-11-29: Die ausgefüllte lokale Abnahmevorlage geleert. Der Eintrag vom
+  4.10.26 (Jahreszahl wie im Formular) markierte A1, A3, B2 und B3 als
+  erfolgreich, A2 und A7 als nicht geprüft; die übrigen Fälle waren
+  unmarkiert. Zu A2 waren automatisierte Vertrags- und Persistenztests
+  vorhanden, die Runtime-/Browserabnahme blieb offen. Zu A7 ergab die
+  DDEV-Auflösung `valid=true` mit 20 Rollen; eine ältere Adapterregression
+  war reproduziert und der aktuelle Stand bestand den Test. Deaktivierung,
+  Entfernung und Reinstallation von `flz_organization` blieben ungeprüft;
+  der ursprüngliche zeitliche TDD-Ablauf war nicht belegt. Laut Formular war
+  die app-spezifische Nacharbeit umgesetzt, während manuelle Nachweise offen
+  blieben. Dieser Vermerk ist keine Freigabe-Evidence.
+
 - ZM-07 Minimal-Vertrag: Optionaler Consumer `ApplicationHiredListener` für
   `OCA\FlzRecruitment\PublicApi\V1\ApplicationHiredEvent` mit begrenzter
   Inbox (`bq_hiring_events_v1`, max. 100 Einträge, nur Vorgangskennungen);
