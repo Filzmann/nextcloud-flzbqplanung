@@ -39,7 +39,7 @@ final class PageController extends Controller {
     public function index(): TemplateResponse {
         $hasBqAccess = $this->authorization->hasAnyAccess();
         $canManageAdminAccess = $this->temporaryAdminAccess->canManage();
-        $showMissingAdminGrant = $this->temporaryAdminAccess->currentAdminNeedsGrant();
+        $showMissingAdminGrant = $this->temporaryAdminAccess->currentAdminNeedsGrant() && $this->privacyAppActive();
         if (!$hasBqAccess && !$canManageAdminAccess && !$showMissingAdminGrant) {
             return new TemplateResponse('core', '403', [], 'guest', Http::STATUS_FORBIDDEN);
         }
@@ -71,5 +71,23 @@ final class PageController extends Controller {
             'hasBqAccess' => $hasBqAccess,
             'hasRunAccess' => $hasRunAccess,
         ]);
+    }
+
+    /**
+     * The missing-admin-grant overlay may only be shown when the privacy app
+     * flz_data_protection is available with a confirmed data protection role.
+     * Deny by default: a missing capability or a failing capability lookup
+     * disables the overlay.
+     */
+    private function privacyAppActive(): bool {
+        try {
+            $capabilities = \OCP\Server::get(\OCP\Capabilities\ICapabilitiesManager::class)->getCapabilities();
+            $dataProtection = $capabilities['flz_data_protection'] ?? null;
+            return is_array($dataProtection)
+                && ($dataProtection['available'] ?? false) === true
+                && ($dataProtection['dpo_configured'] ?? false) === true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }
