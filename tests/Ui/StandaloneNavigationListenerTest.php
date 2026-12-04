@@ -13,11 +13,11 @@ namespace OCP\Navigation\Events {
         class LoadAdditionalEntriesEvent extends \OCP\EventDispatcher\Event {}
     }
 }
-namespace OCP\Capabilities {
-    if (!interface_exists(ICapabilitiesManager::class)) {
-        interface ICapabilitiesManager {
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
             /** @return array<string, mixed> */
-            public function getCapabilities(): array;
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
         }
     }
 }
@@ -50,7 +50,7 @@ namespace {
 
     use OCA\FlzBqPlanning\Listener\StandaloneNavigationListener;
     use OCP\App\IAppManager;
-    use OCP\Capabilities\ICapabilitiesManager;
+    use OC\CapabilitiesManager;
     use OCP\EventDispatcher\Event;
     use OCP\IL10N;
     use OCP\INavigationManager;
@@ -82,10 +82,10 @@ namespace {
     }
 
     /** Capabilities-Manager-Mock (optionally throwing). */
-    function createCapabilitiesManager(array $capabilities, bool $throws = false): ICapabilitiesManager {
-        return new class($capabilities, $throws) implements ICapabilitiesManager {
+    function createCapabilitiesManager(array $capabilities, bool $throws = false): CapabilitiesManager {
+        return new class($capabilities, $throws) extends CapabilitiesManager {
             public function __construct(private array $capabilities, private bool $throws) {}
-            public function getCapabilities(): array {
+            public function getCapabilities(bool $public = false, bool $initialState = false): array {
                 if ($this->throws) { throw new \RuntimeException('capabilities broken'); }
                 return $this->capabilities;
             }

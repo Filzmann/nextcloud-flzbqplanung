@@ -99,11 +99,11 @@ namespace OCP {
     interface INavigationManager { public const TYPE_APPS = 'link'; public function add(callable $entry): void; }
 }
 
-namespace OCP\Capabilities {
-    if (!interface_exists(ICapabilitiesManager::class)) {
-        interface ICapabilitiesManager {
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
             /** @return array<string, mixed> */
-            public function getCapabilities(): array;
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
         }
     }
 }
@@ -210,9 +210,9 @@ namespace FlzBqPlanning\Tests {
         public function t(string $text, array $parameters = []): string { return $text; }
     }
 
-    final class FrameworkCapabilities implements \OCP\Capabilities\ICapabilitiesManager {
+    final class FrameworkCapabilities extends \OC\CapabilitiesManager {
         public function __construct(private array $capabilities = []) {}
-        public function getCapabilities(): array { return $this->capabilities; }
+        public function getCapabilities(bool $public = false, bool $initialState = false): array { return $this->capabilities; }
     }
 
     final class FrameworkGrants implements TemporaryAdminAccessChecker {
