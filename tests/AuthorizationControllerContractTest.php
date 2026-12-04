@@ -27,7 +27,7 @@ TestRunner::test('every BQ surface delegates access to the central authorization
     assertTrue(str_contains($proposal, 'AuthorizationService::PLANNING'));
     assertTrue(str_contains($curriculumTemplate, 'AuthorizationService::PLANNING'));
     assertTrue(str_contains($page, 'hasAnyAccess'));
-    assertTrue(str_contains($page, 'TemporaryAdminAccessService'));
+    assertTrue(str_contains($page, 'TemporaryAdminAccessManager'));
     assertTrue(str_contains($page, "'core', '403'"));
     assertTrue(str_contains($navigation, 'orgsuite'));
 });
@@ -105,7 +105,11 @@ TestRunner::test('read-only BQ APIs omit CSRF checks while write APIs keep them'
 });
 
 TestRunner::test('privacy officers reach the authenticated grant API while writes keep CSRF protection', static function (): void {
-    $controller = (string)file_get_contents(dirname(__DIR__) . '/lib/Controller/TemporaryAdminAccessController.php');
+    $root = dirname(__DIR__);
+    $localController = (string)file_get_contents($root . '/lib/Controller/TemporaryAdminAccessController.php');
+    // Die Vollzugriffs-API liegt im Kategorie-A-Bundle (ADR 0004); der lokale Controller ist nur der dünne DI-Adapter.
+    $controller = (string)file_get_contents($root . '/vendor/flz-shared/php/src/AdminAccess/TemporaryAdminAccessController.php');
+    assertTrue(str_contains($localController, 'extends SharedTemporaryAdminAccessController'), 'Der lokale Controller muss die dünne Subklasse des geteilten AdminAccess-Controllers bleiben.');
     $attributesFor = static function (string $method) use ($controller): string {
         $pattern = '/((?:\s*#\[[^\]]+\]\s*)+)public function ' . preg_quote($method, '/') . '\s*\(/';
         if (preg_match($pattern, $controller, $matches) !== 1) throw new \RuntimeException('Attribute fehlen: ' . $method);

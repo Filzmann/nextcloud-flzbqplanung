@@ -132,7 +132,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Contract\OrganizationSnapshotSource;
     use OCA\FlzBqPlanning\Service\AuthorizationService;
     use OCA\FlzBqPlanning\Service\OrganizationRolePolicy;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessChecker;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessChecker;
     use OCP\App\IAppManager;
     use OCP\EventDispatcher\Event;
     use OCP\IURLGenerator;

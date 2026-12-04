@@ -1,0 +1,19 @@
+{
+    "schema": 1,
+    "app_id": "flzbqplanung",
+    "app_namespace": "FlzBqPlanning",
+    "php_namespace": "OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared",
+    "browser_global": "window.OCA.FlzBqPlanning.Shared",
+    "packages": {
+        "php": {
+            "name": "filzmann/shared-runtime",
+            "version": "0.4.0",
+            "sha256": "e3f9dd595170137f309d393504827ee7fba8ed58428792521443635d0054014b"
+        },
+        "browser": {
+            "name": "@filzmann/shared-browser",
+            "version": "0.1.0",
+            "sha256": "1c40294520dbfc9fd82c6696075ee14a65b0c9798fad05797ba00bebbe34a4d7"
+        }
+    }
+}
