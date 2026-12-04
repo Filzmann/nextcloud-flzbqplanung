@@ -47,6 +47,23 @@ Vendor-`SuiteMenuReader` von der öffentlichen OCP-Capabilities-API
 NC-Schnittstelle ist `OCP\INavigationManager` (`TYPE_APPS === 'link'`).
 Navigation erteilt keine Rechte.
 
+## Browser-Bundle (flz_shared)
+
+`js/shared` ist das app-lokale Browser-Bundle des zentralen Pakets
+`@filzmann/shared-browser` in Version 0.4.0 (Lock-Datei
+`js/shared/flz-shared.lock.json`, global `window.OCA.FlzBqPlanning.Shared`;
+Rebuild via `php scripts/build-app-bundle.php --app-id=flzbqplanung
+--app-namespace=FlzBqPlanning --component=browser --target=…/js/shared` aus
+`flz_shared`). Die ARIA-Tablist der App-Oberfläche (`role="tablist"`/
+`role="tab"`/`role="tabpanel"` in `templates/index.php`) wird von
+`js/main.js` über `shared.ui.Tabs` betrieben (`root` = App-Wurzel,
+`tabSelector` = `[role="tab"][data-tab-target]`, `onChange` stößt die
+horizontale Scroll-Proxy-Aktualisierung an); `shared/tabs` wird vor `main.js`
+geladen. Klick, ArrowLeft/Right/Home/End, Roving-Tabindex, `aria-selected` und
+Panel-Umschaltung über `aria-controls` entsprechen dem bisherigen lokalen
+Verhalten. Tabs werden nicht dynamisch neu erzeugt, daher ist kein
+`refresh()` nach Re-Render nötig.
+
 ## Rechte und Releasegrenze
 
 Planung, Lehre, Veröffentlichung und Verwaltung des internen PFK-Pools sind
