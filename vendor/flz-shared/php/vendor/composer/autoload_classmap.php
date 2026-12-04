@@ -21,4 +21,6 @@ return array(
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\AppLogger' => $baseDir . '/src/Service/AppLogger.php',
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\DemoAccountProvisioningService' => $baseDir . '/src/Service/DemoAccountProvisioningService.php',
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\GroupProvisioningService' => $baseDir . '/src/Service/GroupProvisioningService.php',
+    'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\StandaloneNavigationListener' => $baseDir . '/src/SuiteNavigation/StandaloneNavigationListener.php',
+    'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\SuiteMenuReader' => $baseDir . '/src/SuiteNavigation/SuiteMenuReader.php',
 );

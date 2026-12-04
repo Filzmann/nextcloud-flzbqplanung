@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Migration auf das zentrale Kategorie-A-Modul `SuiteNavigation` aus `flz_shared` 0.5.0 (orgsuite-SuiteMenuCapability-Consumer-Regel Simon 2026-12-01): Vendor-Bundle `vendor/flz-shared` neu gebaut (Lock-Version 0.5.0, inkl. `SuiteNavigation/StandaloneNavigationListener` und `SuiteMenuReader` mit korrekter NC-Schnittstelle `OCP\INavigationManager`, `TYPE_APPS === 'link'`). `lib/Listener/StandaloneNavigationListener.php` ist jetzt eine dünne Subklasse des Vendor-Listeners (app-lokal nur App-ID `flzbqplanung`, Suite `flz` und der exakte Navigationseintrag: id/app `flzbqplanung`, Order 85, Name „BQ-Planer“, Route `flzbqplanung.page.index`); die DI-Registrierung in `Application.php` übergibt die Parameter inkl. `OCP\Capabilities\ICapabilitiesManager` für den Vendor-`SuiteMenuReader`. Ein app-lokaler `SuiteMenuGateway` existierte nicht. Tests auf die Vendor-Klassen umgebogen (`tests/Ui/StandaloneNavigationListenerTest.php` mit allen Szenarien inkl. `menu_apps.flz`-Fallback, Strukturtest `tests/Ui/StandaloneNavigationListenerCapabilityTest.php`, `tests/FrameworkContractTest.php`); `php tests/run.php` und `node tests/run-js.mjs` grün.
+
 - 2026-11-29: Die ausgefüllte lokale Abnahmevorlage geleert. Der Eintrag vom
   4.10.26 (Jahreszahl wie im Formular) markierte A1, A3, B2 und B3 als
   erfolgreich, A2 und A7 als nicht geprüft; die übrigen Fälle waren

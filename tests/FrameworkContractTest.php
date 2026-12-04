@@ -99,6 +99,15 @@ namespace OCP {
     interface INavigationManager { public const TYPE_APPS = 'link'; public function add(callable $entry): void; }
 }
 
+namespace OCP\Capabilities {
+    if (!interface_exists(ICapabilitiesManager::class)) {
+        interface ICapabilitiesManager {
+            /** @return array<string, mixed> */
+            public function getCapabilities(): array;
+        }
+    }
+}
+
 namespace OCP\AppFramework\Http\Attribute {
     use Attribute;
 
@@ -201,6 +210,11 @@ namespace FlzBqPlanning\Tests {
         public function t(string $text, array $parameters = []): string { return $text; }
     }
 
+    final class FrameworkCapabilities implements \OCP\Capabilities\ICapabilitiesManager {
+        public function __construct(private array $capabilities = []) {}
+        public function getCapabilities(): array { return $this->capabilities; }
+    }
+
     final class FrameworkGrants implements TemporaryAdminAccessChecker {
         public function __construct(private array $active = ['admin-a']) {}
         public function hasActiveGrant(string $uid): bool { return in_array($uid,$this->active,true); }
@@ -246,6 +260,7 @@ namespace FlzBqPlanning\Tests {
             new FrameworkSession(new FrameworkUser('admin-a')),
             new FrameworkAppManager(),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
             new FrameworkL10n(),
         );
@@ -266,6 +281,7 @@ namespace FlzBqPlanning\Tests {
             new FrameworkSession(new FrameworkUser('user-a')),
             new FrameworkAppManager(true),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
             new FrameworkL10n(),
         );

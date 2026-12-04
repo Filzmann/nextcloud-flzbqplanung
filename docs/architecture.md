@@ -30,6 +30,23 @@ Eignungsentscheidungen und Teilnehmerzuordnungen.
 - Eine spätere Recruitment-Anbindung verwendet ausschließlich einen kleinen,
   optionalen Capability-/Event-Vertrag.
 
+## Suite-Navigation
+
+`lib/Listener/StandaloneNavigationListener.php` ist eine dünne Subklasse des
+Kategorie-A-Moduls `SuiteNavigation` aus dem app-lokalen Vendor-Bundle
+`flz_shared` 0.5.0 (`OCA\FlzBqPlanning\Vendor\Filzmann\Shared\SuiteNavigation`).
+Ohne aktive OrgSuite registriert die App ihren eigenen Hauptnavigationseintrag
+(id/app `flzbqplanung`, Order 85, Name „BQ-Planer“, Route
+`flzbqplanung.page.index`); bei aktiver OrgSuite entscheidet der öffentliche
+`SuiteMenuCapability`-Vertrag (verbindliche Fallback-Regel Simon 2026-12-01:
+eigener Eintrag auch bei `menu_enabled === false` oder wenn die eigene App-ID
+in `menu_apps.flz` fehlt). Gelesen wird die Capability ausschließlich über den
+Vendor-`SuiteMenuReader` von der öffentlichen OCP-Capabilities-API
+(`OCP\Capabilities\ICapabilitiesManager`); private Nextcloud-APIs
+(`\OC\CapabilitiesManager`, `Server::get`) werden nicht verwendet. Die korrekte
+NC-Schnittstelle ist `OCP\INavigationManager` (`TYPE_APPS === 'link'`).
+Navigation erteilt keine Rechte.
+
 ## Rechte und Releasegrenze
 
 Planung, Lehre, Veröffentlichung und Verwaltung des internen PFK-Pools sind

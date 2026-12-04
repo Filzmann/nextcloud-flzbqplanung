@@ -4,77 +4,74 @@ declare(strict_types=1);
 
 namespace OCA\FlzBqPlanning\Listener;
 
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\SuiteNavigation\StandaloneNavigationListener as SuiteStandaloneNavigationListener;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\SuiteNavigation\SuiteMenuReader;
 use OCP\App\IAppManager;
-use OCP\EventDispatcher\Event;
+use OCP\Capabilities\ICapabilitiesManager;
 use OCP\EventDispatcher\IEventListener;
 use OCP\IL10N;
+use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
-use OCP\INavigationManager;
-use OCP\Server;
-use Throwable;
 
-/** @template-implements IEventListener<LoadAdditionalEntriesEvent> */
-final class StandaloneNavigationListener implements IEventListener {
-    private const SUITE_APP_ID = 'orgsuite';
+/**
+ * Dünne app-spezifische Hülle um das Kategorie-A-Modul SuiteNavigation aus
+ * dem gebündelten flz_shared 0.5.0 (Vendor-Autoloader). Die Consumer-Regel
+ * des öffentlichen orgsuite-SuiteMenuCapability-Vertrags (Fallback-Regel
+ * Simon 2026-12-01) liegt zentral im Vendor-Modul: eigener Hauptnavigationseintrag
+ * nur, wenn orgsuite nicht aktiviert ist, das Suite-Menü deaktiviert ist
+ * (menu_enabled === false) oder die eigene App-ID fehlt in menu_apps der
+ * eigenen Suite. Der Capability-Vertrag wird ausschließlich über die
+ * öffentliche OCP-Capabilities-API (Vendor SuiteMenuReader auf
+ * ICapabilitiesManager) gelesen. App-lokal bleiben nur App-ID, Suite und
+ * der Eintrag selbst. Navigation erteilt keine Rechte.
+ *
+ * @template-implements IEventListener<LoadAdditionalEntriesEvent>
+ */
+final class StandaloneNavigationListener extends SuiteStandaloneNavigationListener {
+    private const APP_ID = 'flzbqplanung';
+    private const SUITE = 'flz';
+    private const ORDER = 85;
 
     public function __construct(
-        private IUserSession $userSession,
-        private IAppManager $appManager,
-        private INavigationManager $navigation,
+        IUserSession $userSession,
+        IAppManager $appManager,
+        INavigationManager $navigation,
+        ?ICapabilitiesManager $capabilities,
         private IURLGenerator $url,
         private IL10N $l10n,
     ) {
+        parent::__construct(
+            $userSession,
+            $appManager,
+            $navigation,
+            new SuiteMenuReader($capabilities ?? self::emptyCapabilitiesManager()),
+            self::APP_ID,
+            self::SUITE,
+            fn (): array => [
+                'id' => self::APP_ID,
+                'type' => INavigationManager::TYPE_APPS,
+                'app' => self::APP_ID,
+                'href' => $this->url->linkToRoute('flzbqplanung.page.index'),
+                'icon' => $this->url->imagePath('flzbqplanung', 'app.svg'),
+                'name' => $this->l10n->t('BQ-Planer'),
+                'order' => self::ORDER,
+            ],
+        );
     }
 
-    public function handle(Event $event): void {
-        if (!$event instanceof LoadAdditionalEntriesEvent) {
-            return;
-        }
-        $user = $this->userSession->getUser();
-        if ($user === null) {
-            return;
-        }
-
-        // If orgsuite is NOT enabled for this user, show our own navigation entry
-        if (!$this->appManager->isEnabledForUser(self::SUITE_APP_ID, $user)) {
-            $this->registerStandaloneEntry();
-            return;
-        }
-
-        // OrgSuite IS enabled for this user
-        // Check the SuiteMenuCapability: if menu_enabled === false, show our own entry
-        // If capability is missing or throws, default to current behavior (no entry)
-        try {
-            /** @var \OC\CapabilitiesManager $manager */
-            $manager = Server::get('\OC\CapabilitiesManager');
-            $capabilities = $manager->getCapabilities();
-            
-            // Defensively check for the orgsuite capability and menu_enabled flag
-            if (isset($capabilities['orgsuite']['menu_enabled']) 
-                && $capabilities['orgsuite']['menu_enabled'] === false) {
-                $this->registerStandaloneEntry();
-                return;
+    /**
+     * Fallback ohne auflösbarem CapabilitiesManager: leere Capabilities, damit
+     * SuiteMenuReader null liefert (bisheriges defensives Verhalten bei
+     * fehlerhafter Capability: kein eigener Eintrag bei aktiver OrgSuite).
+     */
+    private static function emptyCapabilitiesManager(): ICapabilitiesManager {
+        return new class implements ICapabilitiesManager {
+            public function registerCapability(callable $callable): void {}
+            public function getCapabilities(): array {
+                return [];
             }
-        } catch (Throwable) {
-            // Capability access failed (old orgsuite version, missing class, etc.)
-            // Default to current behavior: don't show our own entry
-        }
-
-        // Default: orgsuite is enabled and (capability missing or menu_enabled !== false)
-        // Don't show our own entry, orgsuite handles navigation
-    }
-
-    private function registerStandaloneEntry(): void {
-        $this->navigation->add(fn(): array => [
-            'id' => 'flzbqplanung',
-            'type' => INavigationManager::TYPE_APPS,
-            'app' => 'flzbqplanung',
-            'href' => $this->url->linkToRoute('flzbqplanung.page.index'),
-            'icon' => $this->url->imagePath('flzbqplanung', 'app.svg'),
-            'name' => $this->l10n->t('BQ-Planer'),
-            'order' => 85,
-        ]);
+        };
     }
 }
