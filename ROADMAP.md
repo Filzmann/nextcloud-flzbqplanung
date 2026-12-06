@@ -33,3 +33,19 @@ erledigte Änderungen in `CHANGELOG.md` und geltende Architektur in
    prüfen. Nur ein aktiver, kompatibler und gültiger Snapshot darf
    Organigrammrollen auf Nextcloud-Gruppen projizieren; alle anderen Zustände
    müssen ohne Rechtegewinn sichtbar fail-closed bleiben.
+
+## Marktanalyse 2026-12-06 (Quelle: Parent docs/market-analysis/, siehe roadmap-empfehlungen.md, produkte/flzbqplanung.md, review-2026-12-06.md)
+
+### MKT-BQ-01 – Zurückstellung bis PRIVACY-Gates gelöst
+
+- Aufgabe: Zurückgestellt bis die PRIVACY-Gates gelöst sind (PRIVACY.md: 12-Monats-Löschung ohne automatische Ausführung, externer Subject-Vertrag offen); keine Aufnahme in Full-Suite-/Einzelprodukt-Bundles vorher.
+- Begründung: `docs/market-analysis/roadmap-empfehlungen.md` §1 stuft flzbqplanung als „zurückstellen bis Privacy-Gates (PRIVACY.md) gelöst und Bundles aktiviert" ein; `docs/market-analysis/produkte/flzbqplanung.md` verweist auf PRIVACY.md:33-44 („nicht releasefähig") und die deaktivierten Bundle-Flags.
+- Status: zurückgestellt
+- Gate: Freigabe Simon
+
+### MKT-BQ-02 – ZM-07-Vertrag dokumentieren
+
+- Aufgabe: Den ZM-07-Vertrag dokumentieren: `ApplicationHiredEvent` von flzrecruitment landet in `bq_hiring_event_inbox`, read-only, kein Rückkanal.
+- Begründung: `docs/market-analysis/produkte/flzbqplanung.md` empfiehlt, die ZM-07-Inbox als einseitigen Minimalvertrag (nur Vorgangskennungen, kein Rückkanal) beizubehalten und zu dokumentieren.
+- Status: offen
+- Gate: Freigabe Simon
