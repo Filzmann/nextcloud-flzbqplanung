@@ -47,5 +47,4 @@ erledigte Änderungen in `CHANGELOG.md` und geltende Architektur in
 
 - Aufgabe: Den ZM-07-Vertrag dokumentieren: `ApplicationHiredEvent` von flzrecruitment landet in `bq_hiring_event_inbox`, read-only, kein Rückkanal.
 - Begründung: `docs/market-analysis/produkte/flzbqplanung.md` empfiehlt, die ZM-07-Inbox als einseitigen Minimalvertrag (nur Vorgangskennungen, kein Rückkanal) beizubehalten und zu dokumentieren.
-- Status: offen
-- Gate: Freigabe Simon
+- Status: dokumentiert 2026-12-06 in `docs/architecture.md` (Abschnitt „Verträge“, ZM-07-Minimal-Vertrag).

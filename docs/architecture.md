@@ -27,8 +27,16 @@ Eignungsentscheidungen und Teilnehmerzuordnungen.
   Such-Anzeigename wird nicht zusätzlich im
   Profil persistiert. Inaktivsetzen erhält bestehende Lehrbezüge, verhindert
   aber neue Zuordnungen.
-- Eine spätere Recruitment-Anbindung verwendet ausschließlich einen kleinen,
-  optionalen Capability-/Event-Vertrag.
+- **ZM-07-Minimal-Vertrag (implementiert, Consumer-Seite):** Der optionale
+  Provider `flzrecruitment` publiziert `ApplicationHiredEvent`
+  (PublicApi V1) bei jeder Einstellung. `ApplicationHiredListener` bucht das
+  Ereignis in die begrenzte Inbox `bq_hiring_event_inbox` (AppConfig-Schlüssel
+  `bq_hiring_events_v1`, höchstens 100 Einträge, älteste werden überschrieben).
+  Gespeichert werden ausschließlich die Vorgangskennung `applicationId`, der
+  Bereichsschlüssel `areaKey` und der Zeitpunkt `occurredAt` — keine Namen,
+  keine Kontaktdaten, keine Akteninhalte. Der Vertrag ist read-only und hat
+  keinen Rückkanal zu flzrecruitment; ohne installiertes und aktiviertes
+  flzrecruitment ist der Listener ein No-Op (gültiger Standalone-Zustand).
 
 ## Suite-Navigation
 
