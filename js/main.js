@@ -86,32 +86,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     app.dataset.planningCore = 'ready'
-    const tabs = Array.from(app.querySelectorAll('[role="tab"][data-tab-target]'))
-    const tabPanels = Array.from(app.querySelectorAll('[role="tabpanel"]'))
-    const activateTab = (tab, moveFocus = false) => {
-        tabs.forEach(candidate => {
-            const active = candidate === tab
-            candidate.setAttribute('aria-selected', String(active))
-            candidate.setAttribute('tabindex', active ? '0' : '-1')
-        })
-        tabPanels.forEach(panel => {
-            panel.hidden = panel.id !== tab.dataset.tabTarget
-        })
-        if (moveFocus) tab.focus()
-        bindPersistentHorizontalScroll()
-    }
-    tabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => activateTab(tab))
-        tab.addEventListener('keydown', event => {
-            let targetIndex = null
-            if (event.key === 'ArrowRight') targetIndex = (index + 1) % tabs.length
-            if (event.key === 'ArrowLeft') targetIndex = (index - 1 + tabs.length) % tabs.length
-            if (event.key === 'Home') targetIndex = 0
-            if (event.key === 'End') targetIndex = tabs.length - 1
-            if (targetIndex === null) return
-            event.preventDefault()
-            activateTab(tabs[targetIndex], true)
-        })
+    // Tab-Logik (Klick, ArrowLeft/Right/Home/End, roving tabindex, aria-selected,
+    // Panel-Umschaltung ueber aria-controls) via flz_shared-Browser-Bundle
+    // (shared.ui.Tabs). Tabs werden nicht dynamisch neu erzeugt (Neuladen der
+    // Seite via location.reload()), daher ist keine refresh()-Nachbehandlung noetig.
+    new globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs({
+        root: app,
+        tabSelector: '[role="tab"][data-tab-target]',
+        onChange: () => bindPersistentHorizontalScroll(),
     })
     bindPersistentHorizontalScroll()
 

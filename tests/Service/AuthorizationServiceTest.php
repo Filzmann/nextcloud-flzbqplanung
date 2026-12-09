@@ -27,7 +27,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Service\AuthorizationService;
     use OCA\FlzBqPlanning\Service\OrganizationRolePolicy;
     use OCA\FlzBqPlanning\Service\RoleSettingsService;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessChecker;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessChecker;
     use OCP\IAppConfig;
     use OCP\IGroup;
     use OCP\IGroupManager;

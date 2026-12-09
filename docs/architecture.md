@@ -27,8 +27,50 @@ Eignungsentscheidungen und Teilnehmerzuordnungen.
   Such-Anzeigename wird nicht zusätzlich im
   Profil persistiert. Inaktivsetzen erhält bestehende Lehrbezüge, verhindert
   aber neue Zuordnungen.
-- Eine spätere Recruitment-Anbindung verwendet ausschließlich einen kleinen,
-  optionalen Capability-/Event-Vertrag.
+- **ZM-07-Minimal-Vertrag (implementiert, Consumer-Seite):** Der optionale
+  Provider `flzrecruitment` publiziert `ApplicationHiredEvent`
+  (PublicApi V1) bei jeder Einstellung. `ApplicationHiredListener` bucht das
+  Ereignis in die begrenzte Inbox `bq_hiring_event_inbox` (AppConfig-Schlüssel
+  `bq_hiring_events_v1`, höchstens 100 Einträge, älteste werden überschrieben).
+  Gespeichert werden ausschließlich die Vorgangskennung `applicationId`, der
+  Bereichsschlüssel `areaKey` und der Zeitpunkt `occurredAt` — keine Namen,
+  keine Kontaktdaten, keine Akteninhalte. Der Vertrag ist read-only und hat
+  keinen Rückkanal zu flzrecruitment; ohne installiertes und aktiviertes
+  flzrecruitment ist der Listener ein No-Op (gültiger Standalone-Zustand).
+
+## Suite-Navigation
+
+`lib/Listener/StandaloneNavigationListener.php` ist eine dünne Subklasse des
+Kategorie-A-Moduls `SuiteNavigation` aus dem app-lokalen Vendor-Bundle
+`flz_shared` 0.5.0 (`OCA\FlzBqPlanning\Vendor\Filzmann\Shared\SuiteNavigation`).
+Ohne aktive OrgSuite registriert die App ihren eigenen Hauptnavigationseintrag
+(id/app `flzbqplanung`, Order 85, Name „BQ-Planer“, Route
+`flzbqplanung.page.index`); bei aktiver OrgSuite entscheidet der öffentliche
+`SuiteMenuCapability`-Vertrag (verbindliche Fallback-Regel Simon 2026-12-01:
+eigener Eintrag auch bei `menu_enabled === false` oder wenn die eigene App-ID
+in `menu_apps.flz` fehlt). Gelesen wird die Capability ausschließlich über den
+Vendor-`SuiteMenuReader` von der öffentlichen OCP-Capabilities-API
+(`OCP\Capabilities\ICapabilitiesManager`); private Nextcloud-APIs
+(`\OC\CapabilitiesManager`, `Server::get`) werden nicht verwendet. Die korrekte
+NC-Schnittstelle ist `OCP\INavigationManager` (`TYPE_APPS === 'link'`).
+Navigation erteilt keine Rechte.
+
+## Browser-Bundle (flz_shared)
+
+`js/shared` ist das app-lokale Browser-Bundle des zentralen Pakets
+`@filzmann/shared-browser` in Version 0.4.0 (Lock-Datei
+`js/shared/flz-shared.lock.json`, global `window.OCA.FlzBqPlanning.Shared`;
+Rebuild via `php scripts/build-app-bundle.php --app-id=flzbqplanung
+--app-namespace=FlzBqPlanning --component=browser --target=…/js/shared` aus
+`flz_shared`). Die ARIA-Tablist der App-Oberfläche (`role="tablist"`/
+`role="tab"`/`role="tabpanel"` in `templates/index.php`) wird von
+`js/main.js` über `shared.ui.Tabs` betrieben (`root` = App-Wurzel,
+`tabSelector` = `[role="tab"][data-tab-target]`, `onChange` stößt die
+horizontale Scroll-Proxy-Aktualisierung an); `shared/tabs` wird vor `main.js`
+geladen. Klick, ArrowLeft/Right/Home/End, Roving-Tabindex, `aria-selected` und
+Panel-Umschaltung über `aria-controls` entsprechen dem bisherigen lokalen
+Verhalten. Tabs werden nicht dynamisch neu erzeugt, daher ist kein
+`refresh()` nach Re-Render nötig.
 
 ## Rechte und Releasegrenze
 

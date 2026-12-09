@@ -10,6 +10,10 @@ Er ist über den kanonischen LocalBase-Produktkatalog in die Filzmann Nextcloud 
 eingeordnet. Der aktuelle Entwicklungsstand wird noch nicht in Full-Suite-
 oder Einzelprodukt-Bundles ausgeliefert.
 
+- **Menü**: Ohne aktive OrgSuite registriert die App ihren eigenen Hauptnavigationseintrag „BQ-Planer“ (id/app `flzbqplanung`, Order 85, Route `flzbqplanung.page.index`); bei aktiver OrgSuite entscheidet der öffentliche `SuiteMenuCapability`-Vertrag (verbindliche Fallback-Regel Simon 2026-12-01: eigener Eintrag auch bei `menu_enabled === false` oder wenn `flzbqplanung` in `menu_apps.flz` fehlt). Die Consumer-Regel liegt zentral im Kategorie-A-Modul `SuiteNavigation` aus dem app-lokalen Vendor-Bundle `flz_shared` 0.5.0 (`SuiteMenuReader` auf der öffentlichen `OCP\Capabilities\ICapabilitiesManager`-API); private Nextcloud-APIs werden nicht verwendet. Navigation erteilt keine Rechte.
+
+- **Browser-Bundle**: `js/shared` ist das app-lokale Browser-Bundle aus `flz_shared` (Paket `@filzmann/shared-browser` 0.4.0, Lock in `js/shared/flz-shared.lock.json`, global `window.OCA.FlzBqPlanning.Shared`). Die Tab-Logik der App-Oberfläche (Klick, Pfeiltasten sowie Anfang/Ende, `aria-selected`, Roving-Tabindex, Panel-Umschaltung über `aria-controls`) läuft über `shared.ui.Tabs`; `shared/tabs` wird in `templates/index.php` vor `main.js` geladen. Das sichtbare Verhalten ist unverändert.
+
 Der erste Planungskern umfasst:
 
 - konfigurierbare Kursdauer in Arbeitstagen und konfigurierbaren Starttag;

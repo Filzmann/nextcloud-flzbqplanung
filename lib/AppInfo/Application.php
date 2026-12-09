@@ -19,11 +19,14 @@ use OCA\FlzBqPlanning\Privacy\NextcloudBqPrivacySource;
 use OCA\FlzBqPlanning\Permission\BqPermissionProviderListener;
 use OCA\FlzBqPlanning\Permission\BqPermissionSourceInterface;
 use OCA\FlzBqPlanning\Permission\NextcloudBqPermissionSource;
-use OCA\FlzBqPlanning\Repository\TemporaryAdminAccessRepository;
-use OCA\FlzBqPlanning\Repository\TemporaryAdminAccessRepositoryInterface;
 use OCA\FlzBqPlanning\Repository\TeachingRepository;
-use OCA\FlzBqPlanning\Service\TemporaryAdminAccessChecker;
-use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\DbTemporaryAdminAccessRepository;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\GroupTemporaryAdminAccessManagerPolicy;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessChecker;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManagerPolicy;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessRepositoryInterface;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessService;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent;
 use OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent;
@@ -31,7 +34,17 @@ use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\App\IAppManager;
+use OC\CapabilitiesManager;
+use OCP\IDBConnection;
+use OCP\IL10N;
+use OCP\INavigationManager;
+use OCP\IURLGenerator;
+use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
+use OCP\IGroupManager;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
+use Throwable;
 
 final class Application extends App implements IBootstrap
 {
@@ -39,6 +52,7 @@ final class Application extends App implements IBootstrap
 
     public function __construct(array $urlParams = [])
     {
+        require_once dirname(__DIR__, 2) . '/vendor/flz-shared/php/vendor/autoload.php';
         parent::__construct(self::APP_ID, $urlParams);
     }
 
@@ -72,8 +86,33 @@ final class Application extends App implements IBootstrap
         $context->registerServiceAlias(TeachingStore::class, TeachingRepository::class);
         $context->registerServiceAlias(BqPrivacySource::class, NextcloudBqPrivacySource::class);
         $context->registerServiceAlias(BqPermissionSourceInterface::class, NextcloudBqPermissionSource::class);
+        // App-lokaler Admin-Vollzugriff (ADR 0004) kommt aus dem Kategorie-A-Bundle;
+        // Tabelle und Manager-Gruppe bleiben app-lokal konfiguriert.
+        $context->registerService(DbTemporaryAdminAccessRepository::class, static fn($c): DbTemporaryAdminAccessRepository => new DbTemporaryAdminAccessRepository($c->get(IDBConnection::class), 'flz_bq_admin_access', $c->get(ILockingProvider::class)));
+        $context->registerServiceAlias(TemporaryAdminAccessRepositoryInterface::class, DbTemporaryAdminAccessRepository::class);
+        $context->registerService(GroupTemporaryAdminAccessManagerPolicy::class, static fn($c): GroupTemporaryAdminAccessManagerPolicy => new GroupTemporaryAdminAccessManagerPolicy($c->get(IGroupManager::class), 'Datenschutzbeauftragte'));
+        $context->registerServiceAlias(TemporaryAdminAccessManagerPolicy::class, GroupTemporaryAdminAccessManagerPolicy::class);
         $context->registerServiceAlias(TemporaryAdminAccessChecker::class, TemporaryAdminAccessService::class);
-        $context->registerServiceAlias(TemporaryAdminAccessRepositoryInterface::class, TemporaryAdminAccessRepository::class);
+        $context->registerServiceAlias(TemporaryAdminAccessManager::class, TemporaryAdminAccessService::class);
+        // Standalone-Navigation konsumiert das zentrale SuiteNavigation-Modul aus
+        // flz_shared 0.5.0 (Vendor-Bundle); der orgsuite-SuiteMenuCapability-Vertrag
+        // wird ausschliesslich ueber die oeffentliche OCP-Capabilities-API gelesen.
+        $context->registerService(StandaloneNavigationListener::class, static function ($c): StandaloneNavigationListener {
+            try {
+                $capabilities = $c->get(CapabilitiesManager::class);
+            } catch (Throwable) {
+                // Kein aufloesbarer CapabilitiesManager: Listener faellt auf leere Capabilities zurueck.
+                $capabilities = null;
+            }
+            return new StandaloneNavigationListener(
+                $c->get(IUserSession::class),
+                $c->get(IAppManager::class),
+                $c->get(INavigationManager::class),
+                $capabilities,
+                $c->get(IURLGenerator::class),
+                $c->get(IL10N::class),
+            );
+        });
     }
 
     public function boot(IBootContext $context): void

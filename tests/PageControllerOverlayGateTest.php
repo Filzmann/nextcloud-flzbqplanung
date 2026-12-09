@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OCP\Capabilities {
-    if (!interface_exists(ICapabilitiesManager::class)) {
-        interface ICapabilitiesManager {
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
             /** @return array<string, mixed> */
-            public function getCapabilities(): array;
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
         }
     }
 }
@@ -49,14 +49,15 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
     use OCA\FlzBqPlanning\Repository\RunRepository;
     use OCA\FlzBqPlanning\Repository\TeachingRepository;
-    use OCA\FlzBqPlanning\Repository\TemporaryAdminAccessRepositoryInterface;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\GroupTemporaryAdminAccessManagerPolicy;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessRepositoryInterface;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessService;
     use OCA\FlzBqPlanning\Service\AuthorizationService;
     use OCA\FlzBqPlanning\Service\PlanningSettingsService;
     use OCA\FlzBqPlanning\Service\RunService;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
     use OCP\AppFramework\Http\TemplateResponse;
     use OCP\AppFramework\Utility\ITimeFactory;
-    use OCP\Capabilities\ICapabilitiesManager;
+    use OC\CapabilitiesManager;
     use OCP\IAppConfig;
     use OCP\IGroup;
     use OCP\IGroupManager;
@@ -64,9 +65,9 @@ namespace FlzBqPlanning\Tests {
     use OCP\Server;
     use Psr\Log\LoggerInterface;
 
-    final class OverlayGateCapabilities implements ICapabilitiesManager {
+    final class OverlayGateCapabilities extends CapabilitiesManager {
         public function __construct(public array $capabilities = [], public bool $fail = false) {}
-        public function getCapabilities(): array {
+        public function getCapabilities(bool $public = false, bool $initialState = false): array {
             if ($this->fail) {
                 throw new \RuntimeException('capabilities unavailable');
             }
@@ -89,9 +90,9 @@ namespace FlzBqPlanning\Tests {
 
     /**
      * Native admin without active grant and without privacy-officer membership:
-     * currentAdminNeedsGrant() === true, canManage() === false, hasAnyAccess() === false.
+     * currentAdminNeedsGrant() === true, canManageGrants() === false, hasAnyAccess() === false.
      */
-    function overlayGatePageController(ICapabilitiesManager $capabilities): PageController {
+    function overlayGatePageController(CapabilitiesManager $capabilities): PageController {
         Server::$service = $capabilities;
         $database = new InMemoryDatabase();
         $clock = new class implements ITimeFactory {
@@ -107,10 +108,11 @@ namespace FlzBqPlanning\Tests {
             public function revokeActive(string $targetUid, string $revokedBy, DateTimeImmutable $revokedAt): bool { return false; }
             public function activeFor(string $targetUid, DateTimeImmutable $at): ?array { return null; }
             public function history(): array { return []; }
+            public function historyForUid(string $uid, int $limit): array { return []; }
         };
         $session = new FrameworkSession(new FrameworkUser('admin-a'));
         $groups = new OverlayGateGroups();
-        $temporaryAdminAccess = new TemporaryAdminAccessService($session, $groups, $repository, $clock, $logger);
+        $temporaryAdminAccess = new TemporaryAdminAccessService($session, $groups, $repository, $clock, $logger, new GroupTemporaryAdminAccessManagerPolicy($groups, 'Datenschutzbeauftragte'));
         $authorization = new AuthorizationService($session, $groups, new OverlayGateConfig(), $temporaryAdminAccess);
         $templates = new CurriculumTemplateRepository($database, $clock);
         return new PageController(

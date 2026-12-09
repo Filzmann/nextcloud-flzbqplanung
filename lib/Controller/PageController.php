@@ -11,7 +11,7 @@ use OCA\FlzBqPlanning\Repository\TeachingRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
-use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -29,7 +29,7 @@ final class PageController extends Controller {
         private TeachingRepository $teaching,
         private RunService $runService,
         private AuthorizationService $authorization,
-        private TemporaryAdminAccessService $temporaryAdminAccess,
+        private TemporaryAdminAccessManager $temporaryAdminAccess,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -38,7 +38,7 @@ final class PageController extends Controller {
     #[NoAdminRequired]
     public function index(): TemplateResponse {
         $hasBqAccess = $this->authorization->hasAnyAccess();
-        $canManageAdminAccess = $this->temporaryAdminAccess->canManage();
+        $canManageAdminAccess = $this->temporaryAdminAccess->canManageGrants();
         $showMissingAdminGrant = $this->temporaryAdminAccess->currentAdminNeedsGrant() && $this->privacyAppActive();
         if (!$hasBqAccess && !$canManageAdminAccess && !$showMissingAdminGrant) {
             return new TemplateResponse('core', '403', [], 'guest', Http::STATUS_FORBIDDEN);

@@ -99,6 +99,15 @@ namespace OCP {
     interface INavigationManager { public const TYPE_APPS = 'link'; public function add(callable $entry): void; }
 }
 
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
+            /** @return array<string, mixed> */
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
+        }
+    }
+}
+
 namespace OCP\AppFramework\Http\Attribute {
     use Attribute;
 
@@ -132,7 +141,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Contract\OrganizationSnapshotSource;
     use OCA\FlzBqPlanning\Service\AuthorizationService;
     use OCA\FlzBqPlanning\Service\OrganizationRolePolicy;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessChecker;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessChecker;
     use OCP\App\IAppManager;
     use OCP\EventDispatcher\Event;
     use OCP\IURLGenerator;
@@ -201,6 +210,11 @@ namespace FlzBqPlanning\Tests {
         public function t(string $text, array $parameters = []): string { return $text; }
     }
 
+    final class FrameworkCapabilities extends \OC\CapabilitiesManager {
+        public function __construct(private array $capabilities = []) {}
+        public function getCapabilities(bool $public = false, bool $initialState = false): array { return $this->capabilities; }
+    }
+
     final class FrameworkGrants implements TemporaryAdminAccessChecker {
         public function __construct(private array $active = ['admin-a']) {}
         public function hasActiveGrant(string $uid): bool { return in_array($uid,$this->active,true); }
@@ -246,6 +260,7 @@ namespace FlzBqPlanning\Tests {
             new FrameworkSession(new FrameworkUser('admin-a')),
             new FrameworkAppManager(),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
             new FrameworkL10n(),
         );
@@ -266,6 +281,7 @@ namespace FlzBqPlanning\Tests {
             new FrameworkSession(new FrameworkUser('user-a')),
             new FrameworkAppManager(true),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
             new FrameworkL10n(),
         );
