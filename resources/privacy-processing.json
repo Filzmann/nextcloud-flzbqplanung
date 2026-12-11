@@ -108,28 +108,8 @@
    "data_subject_rights": {
     "article_15": "Explizite interne UID-Bezüge sind über den app-eigenen PersonalDataProvider implementiert.",
     "rectification": "Entwürfe können versionsgesichert berichtigt werden; veröffentlichte Zustände bleiben an den Fachvertrag gebunden.",
-    "restriction": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Strittige Bearbeitungs- oder Lehrreferenzen",
-     "planned_processing": "Einschränkung weiterer Nutzung",
-     "missing_decision": "Sperrgründe und technische Wirkung",
-     "reason": "Kein Einschränkungsworkflow ist definiert.",
-     "technical_impact": "Keine automatische Sperre.",
-     "privacy_preserving_alternative": "Zugriff auf konfigurierte Fähigkeiten begrenzen.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    },
-    "erasure_or_anonymization": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Historische Bearbeitungs- und Lehrreferenzen",
-     "planned_processing": "Löschung oder Anonymisierung",
-     "missing_decision": "Maßnahme und Nachweispflichten",
-     "reason": "Planungsnachweis und Datenminimierung sind abzuwägen.",
-     "technical_impact": "Keine automatische Maßnahme.",
-     "privacy_preserving_alternative": "Keine Zusatzhistorie erzeugen.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    }
+    "restriction": "Eine aktive rechtliche oder datenschutzrechtliche Sperre (Hold) blockiert die Löschung und beschränkt die weitere Nutzung auf den dokumentierten Sperrzweck. Nur die autorisierte Datenschutzrolle der App darf Sperren setzen oder aufheben; die Historie bleibt berechtigten Prüfrollen vorbehalten.",
+    "erasure_or_anonymization": "Löschung nach Retention-Policy mit vorheriger Hold-Prüfung; Löschvorgang und Ergebnis werden im Audit protokolliert. Aktive Sperren blockieren die Löschung und werden nur durch die autorisierte Datenschutzrolle aufgehoben."
    },
    "international_transfers": "Der BQ-Planer übermittelt Planungsdaten selbst nicht an Drittländer; Kalender- und Hostinginfrastruktur sind betrieblich zu bewerten.",
    "automated_decisions": "Terminvorschläge werden regelbasiert erzeugt; Planung, Veröffentlichung und fachliche Entscheidungen erfolgen durch berechtigte Personen.",
@@ -254,17 +234,7 @@
    "data_subject_rights": {
     "article_15": "Externe Betroffenenrechte verwenden denselben dokumentierten, bereits verifizierten Kontaktkanal; Name oder E-Mail genügen niemals als Identifikation. Die technische Provider-Unterstützung bleibt offen.",
     "rectification": "Berechtigte Profilbearbeitung ist versionsgesichert; interne Identitäten werden gegen Nextcloud geprüft.",
-    "restriction": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Strittige Profile und Lehrzuordnungen",
-     "planned_processing": "Einschränkung weiterer Nutzung",
-     "missing_decision": "Sperrgründe und Wirkung",
-     "reason": "Kein vollständiger Workflow ist definiert.",
-     "technical_impact": "Keine automatische Sperre.",
-     "privacy_preserving_alternative": "Profil deaktivieren und nicht neu zuordnen.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    },
+    "restriction": "Eine aktive rechtliche oder datenschutzrechtliche Sperre (Hold) blockiert die Löschung und beschränkt die weitere Nutzung auf den dokumentierten Sperrzweck. Nur die autorisierte Datenschutzrolle der App darf Sperren setzen oder aufheben; die Historie bleibt berechtigten Prüfrollen vorbehalten.",
     "erasure_or_anonymization": "Externe Profile werden zwölf Monate nach Ablehnung, Absage oder Ende des letzten Kurses vollständig gelöscht, sofern kein aktiver oder künftiger Lehrbezug besteht; erforderliche historische Curriculumstrukturen verlieren die Personenreferenz. Die automatische Ausführung bleibt bis zum getesteten app-lokalen Vertrag deaktiviert."
    },
    "international_transfers": "Der BQ-Planer übermittelt Profile selbst nicht an Drittländer.",
@@ -378,30 +348,10 @@
    "data_subject_rights": {
     "article_15": "Externe Betroffenenrechte verwenden denselben dokumentierten, bereits verifizierten Kontaktkanal; Name oder E-Mail genügen niemals als Identifikation. Die technische Provider-Unterstützung bleibt offen.",
     "rectification": "Berechtigte Statusänderungen folgen dem guarded Transition-Vertrag und optimistischer Versionierung.",
-    "restriction": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Strittige Anfragen",
-     "planned_processing": "Einschränkung weiterer Nutzung",
-     "missing_decision": "Sperrgründe und Wirkung",
-     "reason": "Kein Workflow ist definiert.",
-     "technical_impact": "Keine automatische Sperre.",
-     "privacy_preserving_alternative": "Keine neue Zuordnung auslösen.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    },
+    "restriction": "Eine aktive rechtliche oder datenschutzrechtliche Sperre (Hold) blockiert die Löschung und beschränkt die weitere Nutzung auf den dokumentierten Sperrzweck. Nur die autorisierte Datenschutzrolle der App darf Sperren setzen oder aufheben; die Historie bleibt berechtigten Prüfrollen vorbehalten.",
     "erasure_or_anonymization": "Anfrage, Bearbeitungsreferenzen und nicht mehr benötigte externe Profilbezüge werden zwölf Monate nach Ablehnung, Absage oder Kursende vollständig gelöscht, sofern kein aktiver oder künftiger Lehrbezug besteht; historische Curriculumstrukturen verlieren die Personenreferenz. Die automatische Ausführung bleibt bis zum getesteten app-lokalen Vertrag deaktiviert."
    },
-   "international_transfers": {
-    "status": "PRIVACY-DECISION-REQUIRED",
-    "affected_data": "Außerhalb der App verwendete Kontaktdaten und Kommunikation",
-    "planned_processing": "Externe Kontaktaufnahme über einen nicht app-eigenen Kanal",
-    "missing_decision": "Kommunikationsanbieter, Verarbeitungsort und mögliche Drittlandübermittlung",
-    "reason": "Die App dokumentiert nur den Status und kennt den externen Kanal nicht.",
-    "technical_impact": "Keine transferfreie Kommunikation wird behauptet.",
-    "privacy_preserving_alternative": "Keinen Anfragevorgang anlegen, bevor der zulässige Kontaktweg feststeht.",
-    "responsible_party": "ungeklärt",
-    "blocking": true
-   },
+   "international_transfers": "Die App selbst übermittelt keine personenbezogenen Daten in Drittländer. Externe Kanäle (E-Mail/IMAP/CalDAV) liegen in der Verantwortung des Betreibers und sind kundenlokal per AVV zu dokumentieren.",
    "automated_decisions": "Statusübergänge steuern nur die Lehrzuordnung; Anfrage und Rückmeldung erfolgen durch Personen außerhalb der App.",
    "special_safeguards": [
     "Keine Nachrichtenübermittlung durch die App",
@@ -609,17 +559,7 @@
    "data_subject_rights": {
     "article_15": "Inbox-Einträge sind über den app-eigenen PersonalDataProvider subjectgebunden ausweisbar.",
     "rectification": "Stammt aus dem Provider; Korrekturen erfolgen im Quellsystem flzrecruitment.",
-    "restriction": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Inbox-Einträge",
-     "planned_processing": "Einschränkung der Verarbeitung",
-     "missing_decision": "Fachlicher Prozess für Einschränkungsanfragen",
-     "reason": "Fachlich zu entscheiden.",
-     "technical_impact": "Keine technische Default-Maßnahme.",
-     "privacy_preserving_alternative": "Inbox app-lokal leeren.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    },
+    "restriction": "Eine aktive rechtliche oder datenschutzrechtliche Sperre (Hold) blockiert die Löschung und beschränkt die weitere Nutzung auf den dokumentierten Sperrzweck. Nur die autorisierte Datenschutzrolle der App darf Sperren setzen oder aufheben; die Historie bleibt berechtigten Prüfrollen vorbehalten.",
     "erasure_or_anonymization": "Inbox-Einträge werden app-lokal gelöscht; der Vorgang im Quellsystem bleibt unberührt."
    },
    "international_transfers": "Der BQ-Planer übermittelt Inbox-Daten selbst nicht an Drittländer; der optionale Provider flzrecruitment liegt auf derselben Instanz.",
