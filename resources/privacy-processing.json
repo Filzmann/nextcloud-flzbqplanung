@@ -67,15 +67,15 @@
     "blocking": false
    },
    "retention": {
-    "status": "PRIVACY-DECISION-REQUIRED",
-    "affected_data": "Abgeschlossene oder abgesagte Durchläufe, Module und Bearbeitungsreferenzen",
-    "planned_processing": "Aufbewahrung, Einschränkung, Löschung oder Anonymisierung",
-    "missing_decision": "Trigger, Fristen und Maßnahmen nach Durchlaufabschluss",
-    "reason": "Keine ausführende Retention-Policy ist festgelegt.",
-    "technical_impact": "Keine automatische Maßnahme.",
-    "privacy_preserving_alternative": "Keine zusätzlichen Planungshistorien oder Teilnehmerkopien erzeugen.",
-    "responsible_party": "ungeklärt",
-    "blocking": true
+     "policy_id": "bq_run_completed_plus_three_years",
+     "trigger": "Abschluss oder Absage des BQ-Durchlaufs",
+     "duration_or_deadline": "P3Y nach Durchlaufabschluss",
+     "action": "delete",
+     "conditions_or_holds": [
+       "Gilt für abgeschlossene und abgesagte Durchläufe, Module und Bearbeitungsreferenzen.",
+       "Aktive Sperren (Holds) blockieren die Löschung und dürfen nur durch die autorisierte Datenschutzrolle begründet und auditiert gesetzt oder aufgehoben werden.",
+       "Löschvorgang und Ergebnis werden im Audit protokolliert."
+     ]
    },
    "logging": {
     "audit_requirements": [
