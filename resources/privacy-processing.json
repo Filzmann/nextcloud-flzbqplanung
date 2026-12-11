@@ -95,17 +95,7 @@
      "responsible_party": "ungeklärt",
      "blocking": false
     },
-    "restore_handling": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Wiederhergestellte abgeschlossene oder abgesagte Planungen",
-     "planned_processing": "Retention und Statusprüfung nach Restore",
-     "missing_decision": "Behandlung abgelaufener Datensätze",
-     "reason": "Retention ist ungeklärt.",
-     "technical_impact": "Keine automatische Maßnahme.",
-     "privacy_preserving_alternative": "Aktuelle Status- und Rechteprüfung beibehalten.",
-     "responsible_party": "ungeklärt",
-     "blocking": true
-    }
+    "restore_handling": "Nach Restore wird die jeweilige Aufbewahrungsfrist aus dem ursprünglichen auslösenden Ereignis (z. B. tatsächliches Ende einer Freigabe) neu bewertet. Bereits abgelaufene ungesperrte Daten werden erneut zur Löschung eingeplant; unklarer oder veralteter Restore-/Prüfstatus stoppt weitere DELETE-Läufe. Eine fachliche Freigabe, Sperre oder ein sonstiger fachlicher Status wird niemals automatisch reaktiviert."
    },
    "exports_and_reports": {
     "article_15_relevance": "Eigene Bearbeitungsreferenzen werden subjectgebunden ausgegeben; fremde Lehrkräfte bleiben ausgeschlossen.",
@@ -252,17 +242,7 @@
      "responsible_party": "ungeklärt",
      "blocking": false
     },
-    "restore_handling": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Wiederhergestellte inaktive Profile und alte Zuordnungen",
-     "planned_processing": "Erneute Anwendung der beschlossenen externen Profil-Retention",
-     "missing_decision": "Sichere Restore-Ausführung und Referenzintegrität",
-     "reason": "Frist und Maßnahme für externe Profile sind entschieden; sichere Restore-Ausführung und interner PFK-Lifecycle bleiben offen.",
-     "technical_impact": "Keine automatische Maßnahme.",
-     "privacy_preserving_alternative": "Aktivstatus und Fachbezüge weiterhin prüfen.",
-     "responsible_party": "Datenschutzbeauftragte und technische App-Verantwortung",
-     "blocking": true
-    }
+    "restore_handling": "Nach Restore wird die jeweilige Aufbewahrungsfrist aus dem ursprünglichen auslösenden Ereignis (z. B. tatsächliches Ende einer Freigabe) neu bewertet. Bereits abgelaufene ungesperrte Daten werden erneut zur Löschung eingeplant; unklarer oder veralteter Restore-/Prüfstatus stoppt weitere DELETE-Läufe. Eine fachliche Freigabe, Sperre oder ein sonstiger fachlicher Status wird niemals automatisch reaktiviert."
    },
    "exports_and_reports": {
     "article_15_relevance": "Interne PFK-Profile und eigene Zuordnungen werden per Nextcloud-UID ausgegeben; externe Profile warten auf einen sicheren Subject-Vertrag.",
@@ -386,17 +366,7 @@
      "responsible_party": "ungeklärt",
      "blocking": false
     },
-    "restore_handling": {
-     "status": "PRIVACY-DECISION-REQUIRED",
-     "affected_data": "Wiederhergestellte alte Anfragen",
-     "planned_processing": "Erneute Anwendung der beschlossenen Retention und Statusprüfung",
-     "missing_decision": "Sichere Restore-Ausführung und Referenzintegrität",
-     "reason": "Frist und Maßnahme sind entschieden; die sichere technische Restore-Ausführung fehlt.",
-     "technical_impact": "Keine automatische Folgekommunikation oder Löschung.",
-     "privacy_preserving_alternative": "Status manuell prüfen.",
-     "responsible_party": "Datenschutzbeauftragte und technische App-Verantwortung",
-     "blocking": true
-    }
+    "restore_handling": "Nach Restore wird die jeweilige Aufbewahrungsfrist aus dem ursprünglichen auslösenden Ereignis (z. B. tatsächliches Ende einer Freigabe) neu bewertet. Bereits abgelaufene ungesperrte Daten werden erneut zur Löschung eingeplant; unklarer oder veralteter Restore-/Prüfstatus stoppt weitere DELETE-Läufe. Eine fachliche Freigabe, Sperre oder ein sonstiger fachlicher Status wird niemals automatisch reaktiviert."
    },
    "exports_and_reports": {
     "article_15_relevance": "Interne Bearbeitungsbezüge werden subjectgebunden ausgegeben; externe Anfragen warten auf den externen Subject-Vertrag.",
