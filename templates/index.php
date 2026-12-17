@@ -166,16 +166,16 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <?php if ($hasBqAccess): ?>
     <nav class="bq-tabs" role="tablist" aria-label="BQ-Planungsbereiche">
         <?php if ($hasRunAccess): ?>
-        <button type="button" id="bq-tab-runs" class="bq-tab" role="tab" aria-controls="bq-panel-runs" aria-selected="true" tabindex="0" data-tab-target="bq-panel-runs">Durchläufe</button>
+        <button type="button" id="bq-tab-runs" class="bq-tab" role="tab" aria-controls="bq-panel-runs" aria-selected="<?php p($activeTab === 'runs' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'runs' ? '0' : '-1'); ?>" data-tab-target="bq-panel-runs">Durchläufe</button>
         <?php endif; ?>
-        <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-templates" class="bq-tab" role="tab" aria-controls="bq-panel-templates" aria-selected="<?php p($hasRunAccess ? 'false' : 'true'); ?>" tabindex="<?php p($hasRunAccess ? '-1' : '0'); ?>" data-tab-target="bq-panel-templates"><?php p($l->t('Vorlagen')); ?></button><?php endif; ?>
-        <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?><button type="button" id="bq-tab-lecturers" class="bq-tab" role="tab" aria-controls="bq-panel-lecturers" aria-selected="<?php p($hasRunAccess || $capabilities['planning'] ? 'false' : 'true'); ?>" tabindex="<?php p($hasRunAccess || $capabilities['planning'] ? '-1' : '0'); ?>" data-tab-target="bq-panel-lecturers">Dozentinnen</button><?php endif; ?>
-        <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-ibf" class="bq-tab" role="tab" aria-controls="bq-panel-ibf" aria-selected="false" tabindex="-1" data-tab-target="bq-panel-ibf"><?php p($l->t('IBF-Fortbildungen')); ?></button><?php endif; ?>
-        <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-settings" class="bq-tab" role="tab" aria-controls="bq-panel-settings" aria-selected="false" tabindex="-1" data-tab-target="bq-panel-settings">Einstellungen</button><?php endif; ?>
+        <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-templates" class="bq-tab" role="tab" aria-controls="bq-panel-templates" aria-selected="<?php p($activeTab === 'vorlagen' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'vorlagen' ? '0' : '-1'); ?>" data-tab-target="bq-panel-templates"><?php p($l->t('Vorlagen')); ?></button><?php endif; ?>
+        <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?><button type="button" id="bq-tab-lecturers" class="bq-tab" role="tab" aria-controls="bq-panel-lecturers" aria-selected="<?php p($activeTab === 'lecturers' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'lecturers' ? '0' : '-1'); ?>" data-tab-target="bq-panel-lecturers">Dozentinnen</button><?php endif; ?>
+        <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-ibf" class="bq-tab" role="tab" aria-controls="bq-panel-ibf" aria-selected="<?php p($activeTab === 'ibf' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'ibf' ? '0' : '-1'); ?>" data-tab-target="bq-panel-ibf"><?php p($l->t('IBF-Fortbildungen')); ?></button><?php endif; ?>
+        <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-settings" class="bq-tab" role="tab" aria-controls="bq-panel-settings" aria-selected="<?php p($activeTab === 'settings' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'settings' ? '0' : '-1'); ?>" data-tab-target="bq-panel-settings">Einstellungen</button><?php endif; ?>
     </nav>
 
     <?php if ($capabilities['planning']): ?>
-    <section id="bq-panel-ibf" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-ibf" hidden>
+    <section id="bq-panel-ibf" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-ibf"<?php if ($activeTab !== 'ibf'): ?> hidden<?php endif; ?>>
         <section class="bq-card" aria-label="<?php p($l->t('IBF-Fortbildungen aus WordPress')); ?>">
             <h2><?php p($l->t('IBF-Fortbildungen')); ?></h2>
             <p><?php p($l->t('Synchronisierte Fortbildungen aus dem WordPress-Plugin flz_ibf_anmeldung inklusive Anmeldungen. Statusänderungen werden signiert an WordPress zurückgemeldet.')); ?></p>
@@ -337,7 +337,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <?php endif; ?>
 
     <?php if ($capabilities['admin']): ?>
-    <section id="bq-panel-settings" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-settings" hidden>
+    <section id="bq-panel-settings" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-settings"<?php if ($activeTab !== 'settings'): ?> hidden<?php endif; ?>>
         <section class="bq-grid" aria-label="BQ-Konfiguration">
         <form class="bq-card bq-form" data-endpoint="/api/settings" data-method="PUT">
             <h2>Planungsregeln</h2>
@@ -368,7 +368,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <?php endif; ?>
 
     <?php if ($hasRunAccess): ?>
-    <section id="bq-panel-runs" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-runs" data-runs-months="<?php p($runsMonthsJson); ?>">
+    <section id="bq-panel-runs" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-runs"<?php if ($activeTab !== 'runs'): ?> hidden<?php endif; ?> data-runs-months="<?php p($runsMonthsJson); ?>">
         <?php if ($capabilities['planning']): ?>
         <input type="hidden" id="bq-runs-months" value="<?php p($runsMonthsJson); ?>">
         <?php endif; ?>
@@ -596,7 +596,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <?php endif; ?>
 
     <?php if ($capabilities['planning']): ?>
-    <section id="bq-panel-templates" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-templates" <?php if ($hasRunAccess): ?>hidden<?php endif; ?>>
+    <section id="bq-panel-templates" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-templates"<?php if ($activeTab !== 'vorlagen'): ?> hidden<?php endif; ?>>
         <section class="bq-templates-head" aria-labelledby="bq-templates-title">
             <h2 id="bq-templates-title"><?php p($l->t('Curriculum-Vorlagen')); ?></h2>
             <?php if ($curriculumTemplates === []): ?>
@@ -735,7 +735,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <?php endif; ?>
 
     <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?>
-    <section id="bq-panel-lecturers" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-lecturers" <?php if ($hasRunAccess): ?>hidden<?php endif; ?>>
+    <section id="bq-panel-lecturers" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-lecturers"<?php if ($activeTab !== 'lecturers'): ?> hidden<?php endif; ?>>
         <section class="bq-runs" aria-labelledby="bq-assignments-title">
             <h2 id="bq-assignments-title"><?php p($l->t('Dozentinnen-Zuordnungen')); ?></h2>
             <p><?php p($l->t('Welche Dozentin ist welchem Durchlauf und Modul zugeordnet; Haupt-PFK je Durchlauf.')); ?></p>

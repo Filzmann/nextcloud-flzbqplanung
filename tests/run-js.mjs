@@ -491,9 +491,15 @@ assert.equal(tabs[1].attributes['aria-selected'], 'true')
 assert.equal(panels[1].hidden, false, 'Panel des ausgewaehlten Tabs muss sichtbar sein (hidden=false)')
 assert.equal(panels[0].hidden, true, 'Panel des vorherigen Tabs muss hidden sein')
 assert.equal(tabs[0].attributes['aria-selected'], 'false')
-// Initialzustand laut Vorlage: genau ein Tab aria-selected="true" (runs), zugehoeriges Panel ohne hidden.
-assert.equal(template.match(/aria-selected="true"/g)?.length, 1, 'genau ein initial ausgewaehlter Tab in der Vorlage')
-assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden/)
+// Initialzustand laut Vorlage: aria-selected/hidden kommen dynamisch aus $activeTab (Default runs, Z29).
+const z29TabValues = { runs: 'runs', templates: 'vorlagen', lecturers: 'lecturers', ibf: 'ibf', settings: 'settings' }
+for (const [tab, value] of Object.entries(z29TabValues)) {
+    assert.ok(template.includes(`$activeTab === '${value}' ? 'true' : 'false'`), 'Z29: Tab ' + tab + ' aria-selected dynamisch aus $activeTab')
+    assert.ok(template.includes(`$activeTab !== '${value}'`), 'Z29: Panel ' + tab + ' hidden dynamisch aus $activeTab')
+}
+const pageController = await readFile(path.join(root, 'lib/Controller/PageController.php'), 'utf8')
+assert.ok(pageController.includes("'activeTab' =>"), 'Z29: PageController liefert activeTab an das Template')
+assert.ok(pageController.includes("getParam('tab'"), 'Z29: PageController liest GET-Param tab')
 
 const form = {
     dataset: { endpoint: '/api/runs', method: 'POST' },
@@ -2597,3 +2603,50 @@ assert.equal(z28Dialogs.length, 0, 'Z28: disabled-Button bei central darf keinen
 assert.equal(requests.length, 0, 'Z28: disabled-Button bei central darf keinen Request feuern')
 globalThis.fetch = z28Fetch
 console.log('Z28 Vorlagen anlegen/löschen (Dropdown __new + confirmDestructive + central-Schutz) JS contracts passed')
+
+/* ---------- Z29: Vorlagen-Navigation landet auf Tab "Vorlagen" (?tab=vorlagen&template=<key>) ---------- */
+// (a) Dropdown-Wechsel auf andere Vorlage -> URL mit tab=vorlagen + template=key
+assignedUrls.length = 0
+templateSelectEl.value = 'vorplanung'
+templateSelectEl.fire('change')
+await flush()
+assert.equal(assignedUrls.length, 1, 'Z29: change am Dropdown loest eine Navigation aus')
+assert.ok(assignedUrls[0].includes('tab=vorlagen'), 'Z29: URL enthaelt tab=vorlagen, got ' + assignedUrls[0])
+assert.ok(assignedUrls[0].includes('template=vorplanung'), 'Z29: URL enthaelt template=vorplanung, got ' + assignedUrls[0])
+
+// (b) create-Pfad (__new) -> Navigation auf tab=vorlagen + template=<newKey>
+const z29Fetch = globalThis.fetch
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    if (String(url).includes('/api/curriculum-template/create')) {
+        return { ok: true, status: 200, json: async () => ({ data: { key: 'neue-vorlage', template_key: 'neue-vorlage' } }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ data: {} }) }
+}
+assignedUrls.length = 0
+templateSelectEl.value = '__new'
+templateSelectEl.fire('change')
+await flush()
+assert.equal(assignedUrls.length, 1, 'Z29: __new loest eine Navigation aus')
+assert.ok(assignedUrls[0].includes('tab=vorlagen'), 'Z29: create-Navigation enthaelt tab=vorlagen, got ' + assignedUrls[0])
+assert.ok(assignedUrls[0].includes('template=neue-vorlage'), 'Z29: create-Navigation enthaelt template=neue-vorlage, got ' + assignedUrls[0])
+
+// (c) delete-Pfad -> Navigation auf tab=vorlagen + template=central
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    return { ok: true, status: 200, json: async () => ({ data: { deleted: true } }) }
+}
+globalThis.OC.dialogs = {
+    YES_NO_BUTTONS: ['yes', 'no'],
+    confirmDestructive: (msg, heading, buttons, cb) => { cb(true) },
+}
+templatesBarEl.dataset.selectedTemplateKey = 'vorplanung-2027'
+templateDeleteBtnEl.disabled = false
+assignedUrls.length = 0
+templateDeleteBtnEl.fire('click')
+await flush()
+assert.equal(assignedUrls.length, 1, 'Z29: delete loest eine Navigation aus')
+assert.ok(assignedUrls[0].includes('tab=vorlagen'), 'Z29: delete-Navigation enthaelt tab=vorlagen, got ' + assignedUrls[0])
+assert.ok(assignedUrls[0].includes('template=central'), 'Z29: delete-Navigation enthaelt template=central, got ' + assignedUrls[0])
+globalThis.fetch = z29Fetch
+console.log('Z29 Vorlagen-Navigation mit tab=vorlagen JS contracts passed')

@@ -54,6 +54,35 @@ final class PageController extends Controller {
             ?? $this->curriculumTemplates->current();
     }
 
+    /**
+     * Z29: Aktiver Sekundär-Tab per GET-Param ?tab=<name> (runs|vorlagen|
+     * lecturers|ibf|settings), gegen die Berechtigungen validiert. Default:
+     * erster verfügbarer Tab (mit Run-Zugriff "runs", sonst z. B. "vorlagen").
+     */
+    private function activeTab(array $capabilities, bool $hasRunAccess): string {
+        $allowed = [];
+        if ($hasRunAccess) {
+            $allowed[] = 'runs';
+        }
+        if ($capabilities['planning']) {
+            $allowed[] = 'vorlagen';
+        }
+        if ($capabilities['teaching'] || $capabilities['pfkPool']) {
+            $allowed[] = 'lecturers';
+        }
+        if ($capabilities['planning']) {
+            $allowed[] = 'ibf';
+        }
+        if ($capabilities['admin']) {
+            $allowed[] = 'settings';
+        }
+        $requested = (string)$this->request->getParam('tab', '');
+        if (in_array($requested, $allowed, true)) {
+            return $requested;
+        }
+        return $allowed[0] ?? 'runs';
+    }
+
     #[NoCSRFRequired]
     #[NoAdminRequired]
     public function index(): TemplateResponse {
@@ -93,6 +122,8 @@ final class PageController extends Controller {
             'showMissingAdminGrant' => $showMissingAdminGrant,
             'showAdminAccessLink' => $canManageAdminAccess && $showMissingAdminGrant,
             'hasBqAccess' => $hasBqAccess,
+            // Z29: aktiver Tab per ?tab=<name> steuerbar
+            'activeTab' => $this->activeTab($capabilities, $hasRunAccess),
             'hasRunAccess' => $hasRunAccess,
             'ibfFortbildungen' => $capabilities['planning'] ? $this->ibfSync->listFortbildungen() : [],
             'ibfAnmeldungen' => $capabilities['planning'] ? $this->ibfSync->listAnmeldungen() : [],

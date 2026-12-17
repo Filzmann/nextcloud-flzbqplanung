@@ -116,7 +116,9 @@ namespace FlzBqPlanning\Tests {
         $authorization = new AuthorizationService($session, $groups, new OverlayGateConfig(), $temporaryAdminAccess);
         $templates = new CurriculumTemplateRepository($database, $clock, new OverlayGateConfig());
         return new PageController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             new RunRepository($database, $clock, $templates),
             $templates,
             new PlanningSettingsService(new OverlayGateConfig()),

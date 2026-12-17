@@ -75,7 +75,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const templateSelect = app.querySelector('[data-template-select]')
     const templatesBar = app.querySelector('[data-templates-bar]')
     const navigateToTemplate = (key) => {
+        // Z29: Vorlagen-Wechsel landet auf dem Tab "Vorlagen" (?tab=vorlagen&template=<key>)
         const url = new URL(location.href)
+        url.searchParams.set('tab', 'vorlagen')
         url.searchParams.set('template', key || 'central')
         location.assign(url.toString())
     }
