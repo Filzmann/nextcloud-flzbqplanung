@@ -9,6 +9,7 @@ script(Application::APP_ID, 'admin-access');
 if ($_['hasBqAccess'] ?? false) {
     script(Application::APP_ID, 'shared/tabs');
     script(Application::APP_ID, 'shared/ui');
+    script(Application::APP_ID, 'color-swatches');
     script(Application::APP_ID, 'main');
     script(Application::APP_ID, 'ibf');
 }
@@ -35,9 +36,9 @@ while ($planerIdx < $planerWorkdayCount) {
     }
     $planerWd = $planerWd % 7 + 1;
 }
-// Grid-Spalten: Zeitachse (52px) + eine Spalte pro Kurstag (120px), Sonntag-Marker schmal (44px).
+// Grid-Spalten: Zeitachse (52px) + eine Spalte pro Kurstag (140px, Platz fuer sichtbaren Modultitel), Sonntag-Marker schmal (44px).
 $planerGridColumns = '52px ' . implode(' ', array_map(
-    static fn(array $col): string => $col['dayIndex'] === null ? '44px' : '120px',
+    static fn(array $col): string => $col['dayIndex'] === null ? '44px' : '140px',
     $planerColumns
 ));
 $lecturers = is_array($_['lecturers'] ?? null) ? $_['lecturers'] : [];
@@ -45,6 +46,15 @@ $teachingRequests = is_array($_['teachingRequests'] ?? null) ? $_['teachingReque
 $capabilities = is_array($_['capabilities'] ?? null) ? $_['capabilities'] : ['admin' => false, 'planning' => false, 'teaching' => false, 'publishing' => false, 'pfkPool' => false];
 $curriculumTemplate = is_array($_['curriculumTemplate'] ?? null) ? $_['curriculumTemplate'] : null;
 $curriculumTemplates = is_array($_['curriculumTemplates'] ?? null) ? $_['curriculumTemplates'] : [];
+// Z17: Vorlagen-Dropdown — gewaehlte Vorlage (GET ?template=key, serverseitig validiert)
+$selectedTemplateKey = (string)($_['selectedTemplateKey'] ?? 'central');
+$selectedTemplateMeta = ['version' => 0, 'moduleCount' => 0];
+foreach ($curriculumTemplates as $templateEntry) {
+    if ((string)($templateEntry['key'] ?? '') === $selectedTemplateKey) {
+        $selectedTemplateMeta = ['version' => (int)($templateEntry['version'] ?? 0), 'moduleCount' => (int)($templateEntry['moduleCount'] ?? 0)];
+        break;
+    }
+}
 $curriculumTemplateModules = is_array($curriculumTemplate['modules'] ?? null) ? $curriculumTemplate['modules'] : [];
 if ($curriculumTemplateModules === []) {
     $curriculumTemplateModules = [['moduleKey' => '', 'title' => '', 'minutes' => '']];
@@ -574,42 +584,31 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
 
     <?php if ($capabilities['planning']): ?>
     <section id="bq-panel-templates" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-templates" <?php if ($hasRunAccess): ?>hidden<?php endif; ?>>
-        <section class="bq-runs" aria-labelledby="bq-templates-title">
+        <section class="bq-templates-head" aria-labelledby="bq-templates-title">
             <h2 id="bq-templates-title"><?php p($l->t('Curriculum-Vorlagen')); ?></h2>
-            <p><?php p($l->t('Übersicht aller Curriculum-Vorlagen. Vorlagen sind versioniert; jeder Durchlauf verwendet einen eigenen Snapshot.')); ?></p>
             <?php if ($curriculumTemplates === []): ?>
             <p class="bq-empty"><?php p($l->t('Noch keine Curriculum-Vorlage gespeichert.')); ?></p>
             <?php else: ?>
-            <div class="bq-table-wrap" tabindex="0" role="region" aria-label="<?php p($l->t('Übersicht aller Curriculum-Vorlagen')); ?>">
-            <table id="bq-templates-list">
-                <thead><tr><th scope="col"><?php p($l->t('Bezeichnung')); ?></th><th scope="col"><?php p($l->t('Version')); ?></th><th scope="col"><?php p($l->t('Modulanzahl')); ?></th></tr></thead>
-                <tbody>
+            <div class="bq-templates-bar">
+                <label for="bq-template-select"><?php p($l->t('Aktive Vorlage')); ?></label>
+                <select id="bq-template-select" data-template-select aria-label="<?php p($l->t('Aktive Vorlage')); ?>">
                 <?php foreach ($curriculumTemplates as $template): ?>
-                    <tr data-template-key="<?php p((string)($template['key'] ?? '')); ?>">
-                        <td><?php p((string)($template['title'] ?? '')); ?></td>
-                        <td><?php p((string)($template['version'] ?? 0)); ?></td>
-                        <td><?php p((string)($template['moduleCount'] ?? 0)); ?></td>
-                    </tr>
+                    <option value="<?php p((string)($template['key'] ?? '')); ?>"<?php if ((string)($template['key'] ?? '') === $selectedTemplateKey): ?> selected<?php endif; ?>><?php p((string)($template['title'] ?? '')); ?></option>
                 <?php endforeach; ?>
-                </tbody>
-            </table>
+                </select>
+                <span class="bq-template-meta" data-template-meta><?php p($l->t('Version %s · %s Modul', [(string)$selectedTemplateMeta['version'], (string)$selectedTemplateMeta['moduleCount']])); ?></span>
+                <form id="bq-template-title-form" class="bq-form bq-template-title-form" data-curriculum-template-form data-endpoint="/api/curriculum-template" data-method="PUT" aria-label="<?php p($l->t('Bezeichnung der Vorlage')); ?>">
+                    <label for="bq-template-title-input"><?php p($l->t('Bezeichnung der Vorlage')); ?></label>
+                    <input id="bq-template-title-input" name="title" maxlength="128" required value="<?php p((string)($curriculumTemplate['title'] ?? 'Basisqualifizierung')); ?>">
+                    <input name="expectedVersion" type="hidden" value="<?php p((string)($curriculumTemplate['version'] ?? 0)); ?>">
+                    <button type="submit" class="primary"><?php p($l->t('Vorlagenname speichern')); ?></button>
+                </form>
             </div>
             <?php endif; ?>
         </section>
-        <form id="bq-template-title-form" class="bq-card bq-form bq-template-title-form" data-curriculum-template-form data-endpoint="/api/curriculum-template" data-method="PUT" aria-labelledby="bq-template-title-heading">
-            <h2 id="bq-template-title-heading"><?php p($l->t('Curriculum-Vorlage')); ?></h2>
-            <p class="bq-template-title-row">
-                <label for="bq-template-title-input"><?php p($l->t('Bezeichnung der Vorlage')); ?></label>
-                <input id="bq-template-title-input" name="title" maxlength="128" required value="<?php p((string)($curriculumTemplate['title'] ?? 'Basisqualifizierung')); ?>">
-                <input name="expectedVersion" type="hidden" value="<?php p((string)($curriculumTemplate['version'] ?? 0)); ?>">
-                <button type="submit" class="primary"><?php p($l->t('Vorlagenname speichern')); ?></button>
-                <span class="bq-template-version"><?php p($l->t('Version')); ?> <?php p((string)($curriculumTemplate['version'] ?? 0)); ?></span>
-            </p>
-        </form>
-        <section class="bq-card" data-planer aria-labelledby="bq-planer-title">
-            <h2 id="bq-planer-title"><?php p($l->t('Wochenplaner')); ?></h2>
-            <p><?php p($l->t('Module per Drag & Drop in der Wochentabelle platzieren: horizontal wechselt den Tag, vertikal die Startzeit (15-Minuten-Raster). Tastatur: Modul fokussieren, Pfeiltasten ←/→ wechseln den Tag, ↑/↓ verschieben die Startzeit um 15 Minuten. Die Zuordnung wird sofort serverseitig gespeichert.')); ?></p>
-            <p class="bq-planer-span-note"><?php p($l->t('Kurstage 1-%s ab %s (Sonntage ausgeschlossen). Jede Spalte mit Tag-Nummer ist ein buchbarer Kurstag; duenne Sonntags-Spalten sind reine Marker.', [(string)$planerWorkdayCount, $l->t($planerWeekdays[$planerStartWeekday])])); ?></p>
+        <section class="bq-card bq-planer-card" data-planer aria-labelledby="bq-templates-title">
+            <p class="bq-planer-help"><?php p($l->t('Drag & Drop: horizontal Tag wechseln, vertikal Startzeit (15-Minuten-Raster) — wird sofort serverseitig gespeichert.')); ?></p>
+            <p class="bq-planer-span-note"><?php p($l->t('Kurstage 1-%s ab %s (Sonntage ausgeschlossen).', [(string)$planerWorkdayCount, $l->t($planerWeekdays[$planerStartWeekday])])); ?></p>
             <div class="bq-planer-day-times">
                 <label><?php p($l->t('Tagesbeginn (alle Tage)')); ?> <input type="time" data-planer-day-time="start" value="<?php p($planerDayTimes['start']); ?>" aria-label="<?php p($l->t('Tagesbeginn (alle Tage)')); ?>"></label>
                 <span aria-hidden="true">–</span>
@@ -619,7 +618,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <div class="bq-planer-side">
                 <button type="button" data-planer-new class="button bq-planer-new-btn"><?php p($l->t('Neues Modul')); ?></button>
                 <details class="bq-planer-pool" data-planer-zone data-day-index="" data-planer-pool open aria-expanded="true">
-                    <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span></summary>
+                    <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span> <span class="bq-planer-pool-count" data-planer-pool-count><?php p((string)count(array_filter($curriculumTemplateModules, static fn ($m) => ($m['id'] ?? 0) > 0 && ($m['dayIndex'] ?? null) === null))); ?></span></summary>
                     <?php foreach ($curriculumTemplateModules as $module): ?><?php if (($module['id'] ?? 0) > 0 && ($module['dayIndex'] ?? null) === null): ?>
                     <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['id'] ?? 0)); ?>" data-day-index="" data-starts-at="" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)($module['minutes'] ?? 0)); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
                         <span class="bq-planer-chip" data-planer-chip<?php if (($module['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$module['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
@@ -684,8 +683,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                         <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['id'] ?? 0)); ?>" data-day-index="<?php p((string)$dayIndex); ?>" data-starts-at="<?php p((string)($module['startsAt'] ?? '')); ?>" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)$blockMinutes); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
                             <button type="button" class="bq-planer-time-btn bq-planer-time-btn-up" data-planer-earlier aria-label="<?php p($l->t('Startzeit 15 Minuten früher')); ?>" title="<?php p($l->t('Startzeit 15 Minuten früher')); ?>"><span class="bq-planer-chevron bq-planer-chevron-up" aria-hidden="true"></span></button>
                             <span class="bq-planer-chip" data-planer-chip<?php if (($module['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$module['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
-                            <span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span>
-                            <span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span>
+                            <span class="bq-planer-module-line"><span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span></span>
                             <button type="button" class="bq-ibf-icon-btn" data-planer-edit aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
                             <button type="button" class="bq-planer-time-btn bq-planer-time-btn-down" data-planer-later aria-label="<?php p($l->t('Startzeit 15 Minuten später')); ?>" title="<?php p($l->t('Startzeit 15 Minuten später')); ?>"><span class="bq-planer-chevron bq-planer-chevron-down" aria-hidden="true"></span></button>
                         </div>

@@ -62,6 +62,15 @@ document.addEventListener('DOMContentLoaded', () => {
     })
 
 
+    // ---- Z17: Vorlagen-Dropdown — gewaehlte Vorlage per ?template=<key> laden ----
+    const templateSelect = app.querySelector('[data-template-select]')
+    templateSelect?.addEventListener('change', () => {
+        const key = templateSelect.value || 'central'
+        const url = new URL(location.href)
+        url.searchParams.set('template', key)
+        location.assign(url.toString())
+    })
+
     // ---- Vorlagen-Planer: Wochenansicht, Drag & Drop + tastatur-Alternative ----
     const planerZones = Array.from(app.querySelectorAll('[data-planer-zone]') || [])
     // Modul-Pool ein-/ausklappbar (details/summary); Zustand lokal merken.
@@ -85,6 +94,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const planerDialog = app.querySelector('[data-planer-dialog]')
     const planerForm = app.querySelector('[data-planer-form]')
+    // Z19: Preset-Farb-Swatches am Modul-Farb-Input (Planer-Overlay)
+    const planerColorInput = planerForm ? planerForm.querySelector('[name="color"]') : null
+    if (planerColorInput) globalThis.OCA.FlzBqPlanning.ColorSwatches?.attach(planerColorInput)
     const planerDialogStatus = app.querySelector('[data-planer-dialog-status]')
     // Belegbare Kurstage: day_index 1..workdayCount (aus den Planungs-Settings,
     // im Scroll-Wrapper als data-workday-count). Sonntag-Spalten und Spalten
@@ -92,8 +104,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const planerScroll = app.querySelector('.bq-planer-scroll')
     const planerWorkdayCount = Math.max(1, Number(planerScroll?.dataset.workdayCount ?? 7))
     const planerDays = Array.from({ length: planerWorkdayCount }, (_, i) => i + 1)
-    const zoneOf = (dayIndex) => planerZones.find(zone => String(zone.dataset.dayIndex || '') === String(dayIndex ?? '')) || null
-    const isDroppableZone = (zone) => !!zone && zone.dataset.planerDisabled !== '1' && zone.dataset.dayIndex !== ''
+    // Z20: zoneOf('') liefert die Pool-Zone (nicht die deaktivierten Sonntags-Marker).
+    const zoneOf = (dayIndex) => planerZones.find(zone => String(zone.dataset.dayIndex || '') === String(dayIndex ?? '') && (String(dayIndex ?? '') !== '' || zone.dataset.planerDisabled !== '1')) || null
+    // Z20: Pool (dayIndex '') ist zulaessiges Drop-Ziel; deaktivierte Zonen (Sonntag) nicht.
+    const isDroppableZone = (zone) => !!zone && zone.dataset.planerDisabled !== '1'
     // Zeitachse der Wochentabelle (aus den data-Attributen des Planer-Rasters gelesen;
     // jede Wochenzeile hat eine identische Achse).
     const planerWeeks = Array.from(app.querySelectorAll('[data-planer-week]') || [])
@@ -169,6 +183,11 @@ document.addEventListener('DOMContentLoaded', () => {
         title.textContent = dayIndex === '' ? `${module.title || ''} (${module.minutes || 0} ${translate('flzbqplanung', 'Min.')})` : `${module.title || ''}`
         const timeLabel = document.createElement('span')
         timeLabel.className = 'bq-planer-module-time'
+        // Z18: Titel + Zeit in EINE Textzeile (Titel vor Zeit) — im Block einzeilig mit Ellipsis,
+        // damit der Titel nicht auf 0px Breite gequetscht wird (CSS: .bq-planer-module-line).
+        const line = document.createElement('span')
+        line.className = 'bq-planer-module-line'
+        line.append(title, timeLabel)
         const edit = document.createElement('button')
         edit.type = 'button'
         edit.className = 'bq-ibf-icon-btn'
@@ -179,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
         editIcon.className = 'icon icon-edit'
         editIcon.setAttribute('aria-hidden', 'true')
         edit.append(editIcon)
-        chip.append(badge, title, timeLabel, edit)
+        chip.append(badge, line, edit)
         if (dayIndex !== '') {
             // Z16: dreieckige Chevron-Zeit-Buttons an oberer/unterer Blockkante (volle Breite)
             const earlier = document.createElement('button')
@@ -210,7 +229,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const movePlanerModule = async (moduleId, dayIndex, beforeModuleId, startsAt) => {
         const payload = { dayIndex: dayIndex === '' || dayIndex === null ? null : Number(dayIndex), beforeModuleId: beforeModuleId ? Number(beforeModuleId) : null }
-        if (startsAt) payload.startsAt = String(startsAt)
+        // Z20: startsAt null explizit mitsenden (Pool = ungeplant ohne Zeit); undefined = unveraendert lassen.
+        if (startsAt !== undefined) payload.startsAt = startsAt === null ? null : String(startsAt)
         const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/modules/${encodeURIComponent(moduleId)}/move`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
@@ -230,6 +250,12 @@ document.addEventListener('DOMContentLoaded', () => {
             else if (serverModule.weekday !== undefined) chip.dataset.dayIndex = serverModule.weekday === null ? '' : String(serverModule.weekday)
             if (serverModule.startsAt !== undefined) chip.dataset.startsAt = serverModule.startsAt === null ? '' : String(serverModule.startsAt)
             if (serverModule.minutes !== undefined) chip.dataset.minutes = String(serverModule.minutes)
+            // Z18: Titel konsistent mitfuehren (Block: nur Titel, Pool: "Titel (N Min.)")
+            if (serverModule.title !== undefined) {
+                chip.dataset.title = String(serverModule.title)
+                const titleEl = chip.querySelector?.('.bq-planer-module-title')
+                if (titleEl) titleEl.textContent = chip.dataset.dayIndex === '' ? `${serverModule.title} (${chip.dataset.minutes || 0} ${translate('flzbqplanung', 'Min.')})` : String(serverModule.title)
+            }
         }
         // Z16: Label + kompakte Sortierung der Zone werden immer neu berechnet,
         // auch wenn die Server-Antwort das Modul nicht echo't.
@@ -240,10 +266,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const zone = zoneOf(dayIndex)
         if (!zone) return
         chip.dataset.dayIndex = dayIndex === null || dayIndex === undefined ? '' : String(dayIndex)
+        // Z20: Block-Layout nur in Tages-Spalten, im Pool einfacher Chip
+        chip.classList?.toggle('bq-planer-block', dayIndex !== '')
         const beforeChip = beforeModuleId ? zone.querySelector?.(`[data-planer-module][data-module-id="${beforeModuleId}"]`) : null
         zone.append(chip)
         if (beforeChip && beforeChip !== chip && zone.insertBefore) zone.insertBefore(chip, beforeChip)
         positionChip(chip)
+        // Z20: Pool-Zaehler sofort aktualisieren (ohne Reload)
+        const poolCount = app.querySelector('[data-planer-pool-count]')
+        if (poolCount) {
+            const pool = zoneOf('')
+            poolCount.textContent = String(pool && pool.children ? pool.children.length : '')
+        }
     }
     if (planerZones.length > 0) {
         app.addEventListener('dragstart', event => {
@@ -258,10 +292,20 @@ document.addEventListener('DOMContentLoaded', () => {
             event.preventDefault()
             event.dataTransfer.dropEffect = 'move'
         })
+        // Z20: visuelles Feedback beim Drag ueber einer Drop-Zone (inkl. Pool)
+        app.addEventListener('dragenter', event => {
+            const zone = event.target?.closest?.('[data-planer-zone]')
+            if (isDroppableZone(zone) && zone.classList) zone.classList.add('bq-planer-dragover')
+        })
+        app.addEventListener('dragleave', event => {
+            const zone = event.target?.closest?.('[data-planer-zone]')
+            if (zone && zone.classList) zone.classList.remove('bq-planer-dragover')
+        })
         app.addEventListener('drop', event => {
             const zone = event.target?.closest?.('[data-planer-zone]')
             if (!isDroppableZone(zone)) return
             event.preventDefault()
+            zone.classList?.remove?.('bq-planer-dragover')
             const moduleId = event.dataTransfer?.getData('text/plain') || ''
             const chip = app.querySelector(`[data-planer-module][data-module-id="${moduleId}"]`)
             if (!chip || moduleId === '') return
@@ -269,14 +313,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const beforeModuleId = beforeChip && beforeChip !== chip ? beforeChip.dataset.moduleId : null
             const dayIndex = zone.dataset.dayIndex || ''
             // Vertikales Dropziel: Startzeit aus der Mausposition (15-Minuten-Raster, im Tagesbereich geklemmt).
+            // Z20: Im Pool (dayIndex '') wird keine Startzeit berechnet — das Modul landet ungeplant ohne Zeit.
             let startsAt = null
-            if (typeof event.clientY === 'number' && typeof zone.getBoundingClientRect === 'function') {
+            if (dayIndex !== '' && typeof event.clientY === 'number' && typeof zone.getBoundingClientRect === 'function') {
                 const rect = zone.getBoundingClientRect()
                 const raw = planerRangeStart + ((event.clientY - rect.top) / planerPxPerMin)
                 startsAt = clockOfMinutes(clampStartForZone(zone, chip, snapQuarter(raw)))
             }
             if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
-            movePlanerModule(moduleId, dayIndex, beforeModuleId, startsAt).then(data => {
+            // Z20: Pool -> startsAt null (ungeplant ohne Zeit); Tages-Zone ohne Maus-Y -> startsAt unveraendert (undefined).
+            movePlanerModule(moduleId, dayIndex, beforeModuleId, dayIndex === '' ? null : (startsAt === null ? undefined : startsAt)).then(data => {
                 placeChip(chip, dayIndex, beforeModuleId)
                 applyServerModule(chip, data)
                 if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
@@ -286,6 +332,23 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         // Tastatur-Alternative ohne Dropdown: ←/→ wechseln den Tag, ↑/↓ die Startzeit um 15 Minuten.
         app.addEventListener('keydown', event => {
+            // Z20: Taste P verschiebt ein Modul aus einem Kurstag zurueck in den Pool (ungeplant, ohne Zeit).
+            if (event.key === 'p' || event.key === 'P') {
+                const chip = event.target?.closest?.('[data-planer-module]')
+                if (!chip) return
+                if (chip.dataset.dayIndex === '' || chip.dataset.dayIndex === undefined || chip.dataset.dayIndex === null) return
+                event.preventDefault()
+                if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
+                movePlanerModule(chip.dataset.moduleId, null, null, null).then(data => {
+                    placeChip(chip, '', null)
+                    applyServerModule(chip, data)
+                    chip.focus?.()
+                    if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
+                }).catch(error => {
+                    if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
+                })
+                return
+            }
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
             const chip = event.target?.closest?.('[data-planer-module]')
             if (!chip) return
@@ -355,6 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
             planerForm.querySelector('[name="title"]').value = ds.title || ''
             planerForm.querySelector('[name="minutes"]').value = ds.minutes || '45'
             planerForm.querySelector('[name="color"]').value = ds.color || '#4a90d9'
+            globalThis.OCA.FlzBqPlanning.ColorSwatches?.sync(planerForm.querySelector('[name="color"]'))
             planerForm.querySelector('[name="dayIndex"]').value = ds.dayIndex || ds.weekday || ''
             if (planerDialogTitle) planerDialogTitle.textContent = translate('flzbqplanung', 'Modul bearbeiten')
             if (planerDialogStatus) planerDialogStatus.textContent = ''
@@ -496,11 +560,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         chip.dataset.title = String(module.title ?? payload.module.title)
                         chip.dataset.minutes = String(module.minutes ?? payload.module.minutes)
                         chip.dataset.color = String(module.color ?? payload.module.color)
-                        const titleEl = chip.querySelector?.('.bq-planer-module-title')
-                        if (titleEl) titleEl.textContent = `${chip.dataset.title} (${chip.dataset.minutes} ${translate('flzbqplanung', 'Min.')})`
                         const badge = chip.querySelector?.('[data-planer-chip]')
                         if (badge) badge.style.backgroundColor = chip.dataset.color ? String(chip.dataset.color) : ''
                         const di = module.dayIndex === null || module.dayIndex === undefined ? (module.weekday === null || module.weekday === undefined ? '' : String(module.weekday)) : String(module.dayIndex)
+                        const titleEl = chip.querySelector?.('.bq-planer-module-title')
+                        if (titleEl) titleEl.textContent = di === '' ? `${chip.dataset.title} (${chip.dataset.minutes} ${translate('flzbqplanung', 'Min.')})` : String(chip.dataset.title)
                         if (module.startsAt !== undefined) chip.dataset.startsAt = module.startsAt === null ? '' : String(module.startsAt)
                         setChipTimeLabel(chip)
                         if (di !== chip.dataset.dayIndex) placeChip(chip, di, null)

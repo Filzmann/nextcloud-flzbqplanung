@@ -16,7 +16,7 @@ use OCP\IDBConnection;
 use Throwable;
 
 final class CurriculumTemplateRepository implements CurriculumTemplateStore {
-    private const CENTRAL_KEY = 'central';
+    public const CENTRAL_KEY = 'central';
 
     public function __construct(
         private IDBConnection $db,
@@ -26,10 +26,17 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
     }
 
     public function current(): ?array {
+        return $this->findByKey(self::CENTRAL_KEY);
+    }
+
+    /**
+     * Z17: Vorlage anhand ihres Schluessels laden (Vorlagen-Dropdown im Vorlagen-Tab).
+     */
+    public function findByKey(string $key): ?array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')
             ->from('flz_bq_templates')
-            ->where($qb->expr()->eq('template_key', $qb->createNamedParameter(self::CENTRAL_KEY)))
+            ->where($qb->expr()->eq('template_key', $qb->createNamedParameter($key)))
             ->executeQuery();
         try {
             $row = $result->fetchAssociative();

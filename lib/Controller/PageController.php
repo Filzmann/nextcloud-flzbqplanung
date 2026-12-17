@@ -36,6 +36,24 @@ final class PageController extends Controller {
         parent::__construct(Application::APP_ID, $request);
     }
 
+    /**
+     * Z17: Per GET-Param ?template=<key> gewaehlte Vorlage (validiert gegen die Liste,
+     * Fallback: zentrale Vorlage).
+     */
+    private function selectedTemplateKey(): string {
+        $requested = (string)$this->request->getParam('template', CurriculumTemplateRepository::CENTRAL_KEY);
+        $keys = array_map(static fn (array $template): string => (string)($template['key'] ?? ''), $this->curriculumTemplates->list());
+        if (in_array($requested, $keys, true)) {
+            return $requested;
+        }
+        return CurriculumTemplateRepository::CENTRAL_KEY;
+    }
+
+    private function selectedTemplate(): ?array {
+        return $this->curriculumTemplates->findByKey($this->selectedTemplateKey())
+            ?? $this->curriculumTemplates->current();
+    }
+
     #[NoCSRFRequired]
     #[NoAdminRequired]
     public function index(): TemplateResponse {
@@ -60,8 +78,11 @@ final class PageController extends Controller {
             }, $this->runs->runs()) : [];
         return new TemplateResponse(Application::APP_ID, 'index', [
             'runs' => $runs,
-            'curriculumTemplate' => $capabilities['planning'] ? $this->curriculumTemplates->current() : null,
+            // Z17: Vorlagen-Dropdown — angezeigte Vorlage per GET-Param ?template=<key>
+            // (gegen die Liste validiert, Fallback zentrale Vorlage).
+            'curriculumTemplate' => $capabilities['planning'] ? $this->selectedTemplate() : null,
             'curriculumTemplates' => $capabilities['planning'] ? $this->curriculumTemplates->list() : [],
+            'selectedTemplateKey' => $capabilities['planning'] ? $this->selectedTemplateKey() : CurriculumTemplateRepository::CENTRAL_KEY,
             'settings' => $capabilities['admin'] || $capabilities['planning'] ? $this->settingsService->current() : [],
             'lecturers' => $capabilities['teaching']
                 ? $this->teaching->lecturers()

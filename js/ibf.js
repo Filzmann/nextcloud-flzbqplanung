@@ -63,6 +63,8 @@ const initIbf = () => {
     const farbeInput = form ? form.querySelector('[name="farbe"]') : null
     farbeInput?.addEventListener('input', () => { farbeTouched = true })
     farbeInput?.addEventListener('change', () => { farbeTouched = true })
+    // Z19: Preset-Farb-Swatches am IBF-Farb-Input
+    if (farbeInput) globalThis.OCA?.FlzBqPlanning?.ColorSwatches?.attach?.(farbeInput)
     if (rte) {
         rte.addEventListener('input', syncRte)
         rte.addEventListener('blur', syncRte)
@@ -298,6 +300,7 @@ const initIbf = () => {
             if (farbeInput) {
                 farbeInput.dataset.originalFarbe = ds.farbe || ''
                 farbeInput.value = ds.farbe || '#cccccc'
+                globalThis.OCA?.FlzBqPlanning?.ColorSwatches?.sync?.(farbeInput)
             }
             const sichtbar = form.querySelector('[name="sichtbar"]')
             if (sichtbar) sichtbar.checked = ds.sichtbar === '1'
@@ -330,6 +333,7 @@ const initIbf = () => {
         if (farbeInput) {
             farbeInput.dataset.originalFarbe = ''
             farbeInput.value = '#cccccc'
+            globalThis.OCA?.FlzBqPlanning?.ColorSwatches?.sync?.(farbeInput)
         }
         if (rte) rte.innerHTML = ''
         if (rteHidden) rteHidden.value = ''

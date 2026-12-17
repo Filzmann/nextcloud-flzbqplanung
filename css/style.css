@@ -558,15 +558,48 @@
     font-size: 0.9em;
 }
 /* Titelfeld oben im Vorlagen-Tab: normaler Dokumentfluss, kein Overlap */
-.bq-template-title-form {
-    margin-bottom: 12px;
+/* Z17: kompakte Kopfzeile im Vorlagen-Tab — Dropdown + Meta + Titelfeld in einer Zeile */
+#bq-panel-templates > section {
+    margin-bottom: 10px;
 }
-.bq-template-title-row {
+#bq-panel-templates h2 {
+    margin: 0 0 4px;
+}
+.bq-templates-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin: 6px 0 0;
+    gap: 6px 10px;
+    margin: 2px 0 6px;
+}
+.bq-templates-bar form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+.bq-template-meta {
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+.bq-template-title-form {
+    margin-bottom: 0;
+}
+.bq-planer-card {
+    margin-top: 4px;
+    padding-top: 8px;
+}
+.bq-planer-help {
+    margin: 0 0 2px;
+    font-size: 0.85em;
+    color: var(--color-text-maxcontrast, #767676);
+}
+.bq-planer-span-note {
+    margin: 0 0 6px;
+    font-size: 0.78em;
+    color: var(--color-text-maxcontrast, #767676);
 }
 .bq-template-title-row label {
     font-weight: bold;
@@ -719,10 +752,10 @@
     overflow: hidden;
     font-size: 0.78em;
     padding-top: 13px;    /* Platz fuer die Zeit-Chevron-Streifen an oberer/unterer Kante */
-    padding-right: 4px;
+    padding-right: 3px;
     padding-bottom: 13px;
-    padding-left: 4px;
-    gap: 4px;
+    padding-left: 3px;
+    gap: 3px;
     border-radius: 4px;
     cursor: grab;
 }
@@ -759,12 +792,37 @@
 }
 .bq-planer-chevron-up { border-bottom: 7px solid currentColor; }
 .bq-planer-chevron-down { border-top: 7px solid currentColor; }
-.bq-planer-block .bq-planer-module-title {
+/* Z18: Titel + Zeit in EINER einzeiligen Textzeile (Titel vor Zeit, Ellipsis am Zeilenende),
+   damit der Titel im Block sichtbar bleibt und nicht auf 0px Breite gequetscht wird. */
+.bq-planer-block .bq-planer-module-line {
+    display: block;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
-    flex: 1 1 auto;
+    text-overflow: ellipsis;
+}
+.bq-planer-block .bq-planer-module-title {
+    display: inline;
+    white-space: nowrap;
+}
+.bq-planer-block .bq-planer-module-time {
+    display: inline;
+    white-space: nowrap;
+}
+.bq-planer-block .bq-planer-module-time::before {
+    content: " — ";
+}
+/* Z18: kompaktere Neben-Elemente im Block, damit der Textzeile mehr Platz bleibt */
+.bq-planer-block .bq-planer-chip {
+    width: 10px;
+    height: 10px;
+}
+.bq-planer-block .bq-ibf-icon-btn {
+    width: 22px;
+    height: 22px;
+    min-height: 0; /* NC-Core setzt min-height auf <button> — Icon-Button im Block bleibt schmal */
+    margin-right: 0;
 }
 .bq-planer-module-time {
     flex: 0 0 auto;
@@ -855,4 +913,56 @@
 .bq-planer-span-note {
     font-size: 0.85em;
     opacity: 0.8;
+}
+
+/* Z19: Preset-Farb-Swatches (NC-Office-Stil) an Farb-Inputs */
+.bq-color-swatches {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+.bq-color-swatch {
+    width: 20px;
+    height: 20px;
+    min-height: 0; /* NC-Core min-height auf <button> neutralisieren */
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-border-dark, #999);
+    border-radius: 50%;
+    cursor: pointer;
+}
+.bq-color-swatch:hover {
+    border-color: var(--color-main-text, #222);
+}
+.bq-color-swatch-selected {
+    outline: 2px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+.bq-color-swatch:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+
+/* Z20: Modul zurueck in den Pool ziehen (Pool als Drop-Zone) */
+[data-planer-zone].bq-planer-dragover {
+    outline: 2px dashed var(--color-primary, #2271b1);
+    outline-offset: -2px;
+    background: var(--color-primary-element-light, rgba(34, 113, 177, 0.08));
+}
+/* Im Pool (kein Block) duerfen die Chevron-Zeitstreifen nicht sichtbar sein */
+.bq-planer-module:not(.bq-planer-block) .bq-planer-time-btn {
+    display: none;
+}
+.bq-planer-pool-count {
+    display: inline-block;
+    min-width: 1.4em;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--color-background-dark, #ededed);
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+    text-align: center;
 }

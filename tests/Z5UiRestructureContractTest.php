@@ -164,7 +164,7 @@ namespace FlzBqPlanning\Tests {
                 assertTrue($posCurriculumForm < $posLecturersPanel, 'Curriculum-Formular liegt nicht mehr nach dem Runs-Panel (Dozentinnen)');
 
                 // Vorlagen-Uebersicht: Liste aller Vorlagen mit Bezeichnung/Version/Modulanzahl
-                assertTrue(str_contains($template, 'bq-templates-list'), 'Vorlagen-Liste im Template verankert');
+                assertTrue(str_contains($template, 'bq-template-select'), 'Vorlagen-Dropdown im Template verankert (Z17: statt Tabelle)');
 
                 // Dozentinnen-Zuordnungen im Lecturers-Panel
                 $posAssignments = strpos($template, 'bq-lecturer-assignments');
