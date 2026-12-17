@@ -131,6 +131,13 @@ beim direkten Öffnen dieses App-Repositories.
 
 - Die lokalen Skills `work-in-nextcloud-app` und `test-driven-change` sind
   verbindlich.
+- **Klammerstil (app-lokale Präzisierung der Parent-Allman-Regel):** Diese
+  Nextcloud-App folgt der Nextcloud-Konvention PSR-12 — die öffnende
+  geschweifte Klammer steht in derselben Zeile (`function foo() {`). Das ist
+  eine zulässige app-lokale Konkretisierung der Parent-Regel (lokale Regeln
+  dürfen konkretisieren, nicht abschwächen). Gilt on-touch: neuer oder ohnehin
+  bearbeiteter Code in dieser App wird in PSR-12 gehalten; Bestandscode wird
+  **nicht** massenhaft umformatiert.
 - Neue Funktionen und Verhaltensänderungen folgen Red–Green–Refactor.
 - Schnelle Prüfungen: `php tests/run.php` und `node tests/run-js.mjs`.
 - Migrationen benötigen Fresh-Install-, Wiederholungs- und Integritätsnachweise

@@ -851,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
         proxy.className = 'app-horizontal-scroll-proxy'
         proxy.tabIndex = 0
         proxy.setAttribute('role', 'region')
-        proxy.setAttribute('aria-label', 'Horizontal durch die sichtbare BQ-Ansicht scrollen')
+        proxy.setAttribute('aria-label', translate('flzbqplanung', 'Horizontal durch die sichtbare BQ-Ansicht scrollen'))
         const track = document.createElement('div')
         track.className = 'app-horizontal-scroll-proxy__track'
         track.setAttribute('aria-hidden', 'true')
@@ -895,10 +895,10 @@ document.addEventListener('DOMContentLoaded', () => {
     bindPersistentHorizontalScroll()
 
     const sourceStatusLabel = source => {
-        if (source.complete) return 'vollständig'
-        if (source.status === 'stale') return 'veraltet, nicht vollständig'
-        if (source.status === 'incompatible') return 'inkompatibel, nicht verwendbar'
-        return 'nicht verfügbar'
+        if (source.complete) return translate('flzbqplanung', 'vollständig')
+        if (source.status === 'stale') return translate('flzbqplanung', 'veraltet, nicht vollständig')
+        if (source.status === 'incompatible') return translate('flzbqplanung', 'inkompatibel, nicht verwendbar')
+        return translate('flzbqplanung', 'nicht verfügbar')
     }
     const renderCalendarSources = sources => {
         if (!calendarSources) return
@@ -934,7 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 options?.replaceChildren(...entries)
                 if (status) status.textContent = candidates.length === 0
                     ? translate('flzbqplanung', 'Keine passenden Mitglieder der Organigrammrolle Pflegefachkräfte gefunden.')
-                    : `${candidates.length} passende PFK-Auswahlmöglichkeiten gefunden.`
+                    : translate('flzbqplanung', '{count} passende PFK-Auswahlmöglichkeiten gefunden.', { count: candidates.length })
             } catch (error) {
                 options?.replaceChildren()
                 if (status) status.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die PFK-Suche ist nicht verfügbar.')
@@ -1011,12 +1011,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 const response = await fetch(`${url}?year=${year}`)
                 const result = await response.json()
                 if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Jahresvorschau konnte nicht erstellt werden.'))
-                const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+                const monthNames = [
+                    translate('flzbqplanung', 'Januar'), translate('flzbqplanung', 'Februar'), translate('flzbqplanung', 'März'),
+                    translate('flzbqplanung', 'April'), translate('flzbqplanung', 'Mai'), translate('flzbqplanung', 'Juni'),
+                    translate('flzbqplanung', 'Juli'), translate('flzbqplanung', 'August'), translate('flzbqplanung', 'September'),
+                    translate('flzbqplanung', 'Oktober'), translate('flzbqplanung', 'November'), translate('flzbqplanung', 'Dezember'),
+                ]
                 const rows = result.data.map(month => {
                     const row = document.createElement('tr')
                     const monthCell = document.createElement('th')
                     monthCell.scope = 'row'
-                    monthCell.textContent = monthNames[month.month - 1] || `Monat ${month.month}`
+                    monthCell.textContent = monthNames[month.month - 1] || translate('flzbqplanung', 'Monat {month}', { month: month.month })
                     const proposalCell = document.createElement('td')
                     proposalCell.textContent = month.proposal
                         ? `${formatDateDe(month.proposal.startsOn)} bis ${formatDateDe(month.proposal.endsOn)}`
@@ -1060,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return row
                 })
                 if (yearProposalRows) yearProposalRows.replaceChildren(...rows)
-                if (yearProposalStatus) yearProposalStatus.textContent = `Jahresvorschau ${year} mit ${rows.length} Monaten erstellt.`
+                if (yearProposalStatus) yearProposalStatus.textContent = translate('flzbqplanung', 'Jahresvorschau {year} mit {count} Monaten erstellt.', { year: year, count: rows.length })
             } catch (error) {
                 if (yearProposalStatus) yearProposalStatus.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Jahresvorschau konnte nicht erstellt werden.')
             }

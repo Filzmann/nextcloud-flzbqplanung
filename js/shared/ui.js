@@ -4,6 +4,9 @@
     window.OCA.FlzBqPlanning.Shared = window.OCA.FlzBqPlanning.Shared || {};
     const shared = window.OCA.FlzBqPlanning.Shared;
 
+    // globales NC-t, sonst lokale Interpolation (gleiches Muster wie main.js)
+    const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((acc, [k, v]) => acc.split('{' + k + '}').join(String(v)), text)
+
     function byId(id) {
         return document.getElementById(id);
     }
@@ -23,7 +26,7 @@
         return text === '' ? null : text;
     }
 
-    function errorMessage(error, fallback = 'Die Aktion konnte nicht ausgeführt werden.') {
+    function errorMessage(error, fallback = translate('flzbqplanung', 'Die Aktion konnte nicht ausgeführt werden.')) {
         if (typeof error === 'string') {
             return textOrNull(error) || fallback;
         }
@@ -71,7 +74,7 @@
         info(message) { this.show(message, 'info'); }
         success(message) { this.show(message, 'success'); }
         warning(message) { this.show(message, 'warning'); }
-        error(error, fallback = 'Die Aktion konnte nicht ausgeführt werden.') { this.show(errorMessage(error, fallback), 'error'); }
+        error(error, fallback = translate('flzbqplanung', 'Die Aktion konnte nicht ausgeführt werden.')) { this.show(errorMessage(error, fallback), 'error'); }
         clear() { this.show(''); }
     }
 

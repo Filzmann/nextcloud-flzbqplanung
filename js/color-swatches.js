@@ -13,21 +13,21 @@
     g.OCA = g.OCA || {}
     g.OCA.FlzBqPlanning = g.OCA.FlzBqPlanning || {}
 
-    // NC-Office-aehnliche Preset-Palette (Namen sind l10n-Keys).
-    const PRESETS = [
-        { hex: '#0082c9', name: 'Blau' },
-        { hex: '#46ba61', name: 'Grün' },
-        { hex: '#f5c211', name: 'Gelb' },
-        { hex: '#e8862e', name: 'Orange' },
-        { hex: '#e9322d', name: 'Rot' },
-        { hex: '#8f4fb8', name: 'Lila' },
-        { hex: '#8d6e63', name: 'Braun' },
-        { hex: '#9e9e9e', name: 'Grau' },
-    ]
-
     // gleiches Muster wie main.js/ibf.js: globales NC-t, sonst lokale Interpolation
     const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
     const tr = (key, params) => translate('flzbqplanung', key, params)
+
+    // NC-Office-aehnliche Preset-Palette (Namen sind l10n-Keys).
+    const PRESETS = [
+        { hex: '#0082c9', name: translate('flzbqplanung', 'Blau') },
+        { hex: '#46ba61', name: translate('flzbqplanung', 'Grün') },
+        { hex: '#f5c211', name: translate('flzbqplanung', 'Gelb') },
+        { hex: '#e8862e', name: translate('flzbqplanung', 'Orange') },
+        { hex: '#e9322d', name: translate('flzbqplanung', 'Rot') },
+        { hex: '#8f4fb8', name: translate('flzbqplanung', 'Lila') },
+        { hex: '#8d6e63', name: translate('flzbqplanung', 'Braun') },
+        { hex: '#9e9e9e', name: translate('flzbqplanung', 'Grau') },
+    ]
 
     const wrapOf = (input) => input.__bqColorSwatches || null
 
@@ -58,7 +58,7 @@
             btn.className = 'bq-color-swatch'
             btn.style.backgroundColor = preset.hex
             btn.dataset.color = preset.hex
-            const label = translate('flzbqplanung', 'Farbe {name} ({hex})', { name: tr(preset.name), hex: preset.hex })
+            const label = translate('flzbqplanung', 'Farbe {name} ({hex})', { name: preset.name, hex: preset.hex })
             btn.setAttribute('aria-label', label)
             btn.setAttribute('aria-pressed', 'false')
             btn.title = label

@@ -128,16 +128,16 @@ foreach ($runs as $run) {
 $lecturerLabel = static fn (array $lecturer): string => ($lecturer['kind'] ?? '') === 'internal'
     ? (string)($lecturer['nextcloudUid'] ?? '')
     : (string)($lecturer['displayName'] ?? '');
-$weekdayNames = [1 => 'Montag', 2 => 'Dienstag', 3 => 'Mittwoch', 4 => 'Donnerstag', 5 => 'Freitag', 6 => 'Samstag'];
+$weekdayNames = [1 => $l->t('Montag'), 2 => $l->t('Dienstag'), 3 => $l->t('Mittwoch'), 4 => $l->t('Donnerstag'), 5 => $l->t('Freitag'), 6 => $l->t('Samstag')];
 $statusNames = [
-    'draft' => 'Entwurf',
-    'published' => 'Veröffentlicht',
-    'confirmed' => 'Bestätigt',
-    'running' => 'Laufend',
-    'completed' => 'Abgeschlossen',
-    'cancelled' => 'Abgesagt',
+    'draft' => $l->t('Entwurf'),
+    'published' => $l->t('Veröffentlicht'),
+    'confirmed' => $l->t('Bestätigt'),
+    'running' => $l->t('Laufend'),
+    'completed' => $l->t('Abgeschlossen'),
+    'cancelled' => $l->t('Abgesagt'),
 ];
-$requestStatusNames = ['requested' => 'Angefragt', 'confirmed' => 'Zugesagt', 'declined' => 'Abgelehnt', 'cancelled' => 'Abgesagt'];
+$requestStatusNames = ['requested' => $l->t('Angefragt'), 'confirmed' => $l->t('Zugesagt'), 'declined' => $l->t('Abgelehnt'), 'cancelled' => $l->t('Abgesagt')];
 // Belegte Monate ("JJJJ-MM" aus dem Run-Startdatum) fuer die UI-Markierung der Vorschlaege.
 $runsMonths = [];
 foreach ($runs as $run) {
@@ -150,16 +150,16 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <div class="orgsuite-host" data-orgsuite data-suite="flz" data-current-app="flzbqplanung"></div>
     <header class="bq-hero">
         <p class="bq-eyebrow">Basisqualifizierung</p>
-        <div class="bq-title-row"><h1 id="bq-page-title">BQ-Planer</h1><?php if ($_['showMissingAdminGrant'] ?? false): ?><button type="button" id="bq-admin-grant-warning" class="flz-shared-warn-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="flz-bq-admin-access-overlay" aria-label="Fehlender fachlicher Admin-Vollzugriff: Freigabesteuerung im Overlay öffnen"><span aria-hidden="true">⚠</span></button><?php endif; ?></div>
-        <p>Termine, Curriculum, Dozentinnen und Praxisreflexionen verlässlich vorbereiten.</p>
+        <div class="bq-title-row"><h1 id="bq-page-title">BQ-Planer</h1><?php if ($_['showMissingAdminGrant'] ?? false): ?><button type="button" id="bq-admin-grant-warning" class="flz-shared-warn-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="flz-bq-admin-access-overlay" aria-label="<?php p($l->t('Fehlender fachlicher Admin-Vollzugriff: Freigabesteuerung im Overlay öffnen')); ?>"><span aria-hidden="true">⚠</span></button><?php endif; ?></div>
+        <p><?php p($l->t('Termine, Curriculum, Dozentinnen und Praxisreflexionen verlässlich vorbereiten.')); ?></p>
     </header>
 
     <p id="bq-feedback" class="bq-feedback" role="status" aria-live="polite"></p>
 
     <?php if ($_['showMissingAdminGrant'] ?? false): ?>
         <aside hidden class="bq-access-notice" role="status">
-            <strong>Für dieses Administrationskonto ist kein zeitlich begrenzter fachlicher Vollzugriff aktiv.</strong>
-            <?php if ($_['showAdminAccessLink'] ?? false): ?><button type="button" data-open-admin-access>Freigabesteuerung öffnen</button><?php endif; ?>
+            <strong><?php p($l->t('Für dieses Administrationskonto ist kein zeitlich begrenzter fachlicher Vollzugriff aktiv.')); ?></strong>
+            <?php if ($_['showAdminAccessLink'] ?? false): ?><button type="button" data-open-admin-access><?php p($l->t('Freigabesteuerung öffnen')); ?></button><?php endif; ?>
         </aside>
     <?php endif; ?>
 
@@ -351,17 +351,15 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <?php endforeach; ?>
                 </select>
             </label>
-            <label>Standardkapazität
-                <input name="defaultCapacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
+            <label><?php p($l->t('Standardkapazität')); ?><input name="defaultCapacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
             </label>
             <label>Praxisreflexionen nach Monaten
                 <input name="reflectionMonthOffsets" inputmode="numeric" required value="<?php p(implode(',', $settings['reflectionMonthOffsets'] ?? [1, 3, 4])); ?>">
             </label>
-            <label>Brückentage
-                <input name="bridgeDays" inputmode="numeric" value="<?php p(implode(',', $settings['bridgeDays'] ?? [])); ?>" placeholder="2026-05-15,2026-12-24">
+            <label><?php p($l->t('Brückentage')); ?><input name="bridgeDays" inputmode="numeric" value="<?php p(implode(',', $settings['bridgeDays'] ?? [])); ?>" placeholder="2026-05-15,2026-12-24">
                 <small>Kommagetrennte Daten im Format JJJJ-MM-TT.</small>
             </label>
-            <button type="submit" class="primary">Regeln speichern</button>
+            <button type="submit" class="primary"><?php p($l->t('Regeln speichern')); ?></button>
         </form>
         </section>
     </section>
@@ -375,9 +373,9 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
 
         <?php /* Zentrale Ansicht: Uebersicht der aktuellen BQ-Durchlaeufe (Default) */ ?>
     <section class="bq-runs" aria-labelledby="bq-runs-title">
-        <h2 id="bq-runs-title">BQ-Durchläufe</h2>
+        <h2 id="bq-runs-title"><?php p($l->t('BQ-Durchläufe')); ?></h2>
         <?php if ($runs === []): ?>
-            <p class="bq-empty">Noch keine Durchläufe angelegt.</p>
+            <p class="bq-empty"><?php p($l->t('Noch keine Durchläufe angelegt.')); ?></p>
         <?php endif; ?>
         <?php foreach ($runs as $run): ?>
             <?php
@@ -395,7 +393,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <header>
                     <div>
                         <h3><?php p((string)$run['label']); ?></h3>
-                        <p><?php p($flzDatumDe((string)$run['startsOn'])); ?> bis <?php p($flzDatumDe((string)$run['endsOn'])); ?> · <?php p((string)$run['capacity']); ?>/10 reguläre Plätze</p>
+                        <p><?php p($flzDatumDe((string)$run['startsOn'])); ?> bis <?php p($flzDatumDe((string)$run['endsOn'])); ?> · <?php p((string)$run['capacity']); ?><?php p($l->t('/10 reguläre Plätze')); ?></p>
                         <p><?php p($l->t('Modul-Fortschritt: %s von %s terminiert', [$scheduledModules, count($run['modules'] ?? [])])); ?></p>
                         <p>Haupt-PFK: <?php
                             $lead = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null;
@@ -407,34 +405,34 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
 
                 <?php if (($run['status'] ?? '') === 'draft' && $capabilities['planning']): ?>
                     <details class="bq-module-editor">
-                        <summary>Durchlauf bearbeiten</summary>
+                        <summary><?php p($l->t('Durchlauf bearbeiten')); ?></summary>
                         <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>" data-method="PUT">
                             <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
                             <label>Bezeichnung <input name="label" maxlength="128" required value="<?php p((string)$run['label']); ?>"></label>
                             <label>Beginn <input name="startsOn" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$run['startsOn']); ?>"></label>
                             <label>Ende <input name="endsOn" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$run['endsOn']); ?>"></label>
-                            <label>Reguläre Plätze <input name="capacity" type="number" min="1" max="10" required value="<?php p((string)$run['capacity']); ?>"></label>
-                            <button type="submit">Durchlauf speichern</button>
+                            <label><?php p($l->t('Reguläre Plätze')); ?><input name="capacity" type="number" min="1" max="10" required value="<?php p((string)$run['capacity']); ?>"></label>
+                            <button type="submit"><?php p($l->t('Durchlauf speichern')); ?></button>
                         </form>
                     </details>
                 <?php endif; ?>
 
                 <div class="bq-table-wrap">
                     <table>
-                        <thead><tr><th>Modul</th><th>Termin</th><th>Dauer</th><th>Dozentin</th><th>Nachholplätze</th><th>Status</th></tr></thead>
+                        <thead><tr><th><?php p($l->t('Modul')); ?></th><th><?php p($l->t('Termin')); ?></th><th>Dauer</th><th><?php p($l->t('Dozentin')); ?></th><th><?php p($l->t('Nachholplätze')); ?></th><th><?php p($l->t('Status')); ?></th></tr></thead>
                         <tbody>
                         <?php foreach (($run['modules'] ?? []) as $moduleIndex => $module): ?>
                             <tr>
                                 <td><?php p((string)$module['title']); ?></td>
-                                <td><?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?><span class="bq-state">Noch nicht terminiert</span><?php else: ?><?php p((string)$module['date']); ?>, <?php p((string)$module['startsAt']); ?>–<?php p((string)$module['endsAt']); ?><?php endif; ?></td>
-                                <td><?php p((string)$module['minutes']); ?> Minuten</td>
+                                <td><?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?><span class="bq-state"><?php p($l->t('Noch nicht terminiert')); ?></span><?php else: ?><?php p((string)$module['date']); ?>, <?php p((string)$module['startsAt']); ?>–<?php p((string)$module['endsAt']); ?><?php endif; ?></td>
+                                <td><?php p((string)$module['minutes']); ?><?php p($l->t('Minuten')); ?></td>
                                 <td><?php
                                     $moduleLecturer = $lecturersById[(int)($module['lecturerId'] ?? 0)] ?? $lead;
                                     p($moduleLecturer === null ? 'Haupt-PFK offen' : $lecturerLabel($moduleLecturer));
                                 ?></td>
                                 <td><?php p((string)$module['additionalCapacity']); ?></td>
                                 <td>
-                                    <?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?>Termin offen<?php elseif (isset($conflictingModuleIds[(int)$module['id']])): ?><span class="bq-conflict">Terminüberschneidung</span><?php else: ?>Keine Überschneidung<?php endif; ?>
+                                    <?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?><?php p($l->t('Termin offen')); ?><?php elseif (isset($conflictingModuleIds[(int)$module['id']])): ?><span class="bq-conflict"><?php p($l->t('Terminüberschneidung')); ?></span><?php else: ?><?php p($l->t('Keine Überschneidung')); ?><?php endif; ?>
                                     <?php if (($run['status'] ?? '') === 'draft' && $capabilities['planning']): ?>
                                         <div class="bq-inline-actions" aria-label="Reihenfolge von <?php p((string)$module['title']); ?> ändern">
                                             <?php foreach (['up' => 'Nach oben', 'down' => 'Nach unten'] as $direction => $directionLabel): ?>
@@ -461,17 +459,17 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <?php if ($capabilities['planning']): ?>
                     <?php foreach (($run['modules'] ?? []) as $module): ?>
                         <details class="bq-module-editor">
-                            <summary>Modul bearbeiten: <?php p((string)$module['title']); ?></summary>
+                            <summary><?php p($l->t('Modul bearbeiten:')); ?><?php p((string)$module['title']); ?></summary>
                             <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules/<?php p((string)$module['id']); ?>" data-method="PUT">
                                 <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
                                 <input name="moduleVersion" type="hidden" value="<?php p((string)$module['version']); ?>">
-                                <label>Titel <input name="title" maxlength="128" required value="<?php p((string)$module['title']); ?>"></label>
-                                <label>Datum <input name="date" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$module['date']); ?>"></label>
+                                <label><?php p($l->t('Titel')); ?><input name="title" maxlength="128" required value="<?php p((string)$module['title']); ?>"></label>
+                                <label><?php p($l->t('Datum')); ?><input name="date" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$module['date']); ?>"></label>
                                 <label>Beginn <input name="startsAt" type="time" required value="<?php p((string)$module['startsAt']); ?>"></label>
                                 <label>Ende <input name="endsAt" type="time" required value="<?php p((string)$module['endsAt']); ?>"></label>
-                                <label>Minuten <input name="minutes" type="number" min="1" max="600" required value="<?php p((string)$module['minutes']); ?>"></label>
-                                <label>Nachholplätze <input name="additionalCapacity" type="number" min="0" max="10" required value="<?php p((string)$module['additionalCapacity']); ?>"></label>
-                                <button type="submit">Änderungen speichern</button>
+                                <label><?php p($l->t('Minuten')); ?><input name="minutes" type="number" min="1" max="600" required value="<?php p((string)$module['minutes']); ?>"></label>
+                                <label><?php p($l->t('Nachholplätze')); ?><input name="additionalCapacity" type="number" min="0" max="10" required value="<?php p((string)$module['additionalCapacity']); ?>"></label>
+                                <button type="submit"><?php p($l->t('Änderungen speichern')); ?></button>
                             </form>
                         </details>
                     <?php endforeach; ?>
@@ -492,14 +490,14 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <?php if ($capabilities['planning']): ?>
                     <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules" data-method="POST">
                         <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
-                        <label>Modulschlüssel <input name="moduleKey" pattern="[a-z0-9][a-z0-9-]{0,63}" required placeholder="pflege-1"></label>
-                        <label>Titel <input name="title" maxlength="128" required placeholder="Pflege 1"></label>
-                        <label>Datum <input name="date" type="date" required placeholder="tt.mm.jjjj"></label>
+                        <label><?php p($l->t('Modulschlüssel')); ?><input name="moduleKey" pattern="[a-z0-9][a-z0-9-]{0,63}" required placeholder="pflege-1"></label>
+                        <label><?php p($l->t('Titel')); ?><input name="title" maxlength="128" required placeholder="Pflege 1"></label>
+                        <label><?php p($l->t('Datum')); ?><input name="date" type="date" required placeholder="tt.mm.jjjj"></label>
                         <label>Beginn <input name="startsAt" type="time" required></label>
                         <label>Ende <input name="endsAt" type="time" required></label>
-                        <label>Minuten <input name="minutes" type="number" min="1" max="600" required></label>
-                        <label>Nachholplätze <input name="additionalCapacity" type="number" min="0" max="10" value="0" required></label>
-                        <button type="submit">Modul hinzufügen</button>
+                        <label><?php p($l->t('Minuten')); ?><input name="minutes" type="number" min="1" max="600" required></label>
+                        <label><?php p($l->t('Nachholplätze')); ?><input name="additionalCapacity" type="number" min="0" max="10" value="0" required></label>
+                        <button type="submit"><?php p($l->t('Modul hinzufügen')); ?></button>
                     </form>
                     <?php endif; ?>
                     <?php if ($capabilities['teaching'] && $externalLecturers !== []): ?>
@@ -507,7 +505,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <form class="bq-inline-form" data-endpoint="/api/modules/<?php p((string)$module['id']); ?>/teaching-requests" data-method="POST">
                                 <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
                                 <input name="moduleVersion" type="hidden" value="<?php p((string)$module['version']); ?>">
-                                <label>Externe Dozentin für <?php p((string)$module['title']); ?>
+                                <label><?php p($l->t('Externe Dozentin für')); ?><?php p((string)$module['title']); ?>
                                     <select name="lecturerId" required>
                                         <?php foreach ($externalLecturers as $lecturer): ?>
                                             <option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option>
@@ -521,7 +519,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <?php if ($capabilities['publishing']): ?>
                     <form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/publish" data-method="POST">
                         <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
-                        <button type="submit" class="primary">Terminplanung veröffentlichen</button>
+                        <button type="submit" class="primary"><?php p($l->t('Terminplanung veröffentlichen')); ?></button>
                     </form>
                     <?php endif; ?>
                 <?php endif; ?>
@@ -535,20 +533,20 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <section class="bq-planning" aria-labelledby="bq-planning-title">
             <h2 id="bq-planning-title"><?php p($l->t('Planung')); ?></h2>
             <p><?php p($l->t('Jahresprüfung ist nur für Jahre sinnvoll, in denen noch nicht alle BQ-Durchläufe angelegt sind.')); ?></p>
-        <section class="bq-grid" aria-label="Neuen BQ-Durchlauf vorbereiten">
+        <section class="bq-grid" aria-label="<?php p($l->t('Neuen BQ-Durchlauf vorbereiten')); ?>">
         <form class="bq-card bq-form" data-proposal-form>
-            <h2>Monat vorschlagen</h2>
+            <h2><?php p($l->t('Monat vorschlagen')); ?></h2>
             <label>Planungsmonat
                 <input name="proposalMonth" type="month" required>
             </label>
-            <button type="submit">Terminvorschlag prüfen</button>
+            <button type="submit"><?php p($l->t('Terminvorschlag prüfen')); ?></button>
             <p id="bq-proposal-result" role="status" aria-live="polite"></p>
             <button type="button" id="bq-proposal-accept" data-proposal-accept hidden><?php p($l->t('Vorschlag übernehmen')); ?></button>
-            <ul id="bq-calendar-sources" class="bq-source-status" aria-label="Vollständigkeit der geprüften Kalenderquellen"></ul>
+            <ul id="bq-calendar-sources" class="bq-source-status" aria-label="<?php p($l->t('Vollständigkeit der geprüften Kalenderquellen')); ?>"></ul>
         </form>
 
         <form class="bq-card bq-form" data-endpoint="/api/runs" data-method="POST">
-            <h2>Durchlauf anlegen</h2>
+            <h2><?php p($l->t('Durchlauf anlegen')); ?></h2>
             <p class="bq-hint"><?php p($l->t('Bezeichnung wird automatisch vergeben (Schema: BQ JJJJ-MM).')); ?></p>
             <label>Beginn
                 <input name="startsOn" type="date" required placeholder="tt.mm.jjjj">
@@ -556,10 +554,9 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             <label>Ende
                 <input name="endsOn" type="date" required placeholder="tt.mm.jjjj">
             </label>
-            <label>Reguläre Plätze
-                <input name="capacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
+            <label><?php p($l->t('Reguläre Plätze')); ?><input name="capacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
             </label>
-            <button type="submit" class="primary">Entwurf anlegen</button>
+            <button type="submit" class="primary"><?php p($l->t('Entwurf anlegen')); ?></button>
         </form>
         </section>
 
@@ -569,12 +566,12 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <label>Planungsjahr
                     <input name="proposalYear" type="number" min="2000" max="2200" required value="<?php p(date('Y')); ?>">
                 </label>
-                <button type="submit">Jahr vollständig prüfen</button>
+                <button type="submit"><?php p($l->t('Jahr vollständig prüfen')); ?></button>
             </form>
-            <p id="bq-year-proposal-status" role="status" aria-live="polite">Noch keine Jahresvorschau erstellt.</p>
+            <p id="bq-year-proposal-status" role="status" aria-live="polite"><?php p($l->t('Noch keine Jahresvorschau erstellt.')); ?></p>
             <div class="bq-table-wrap">
                 <table>
-                    <thead><tr><th>Monat</th><th>Vorschlag</th><th>Konflikte/Status</th></tr></thead>
+                    <thead><tr><th><?php p($l->t('Monat')); ?></th><th>Vorschlag</th><th><?php p($l->t('Konflikte/Status')); ?></th></tr></thead>
                     <tbody id="bq-year-proposal-rows"></tbody>
                 </table>
             </div>
@@ -584,13 +581,13 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
 
     <section class="bq-notice" aria-labelledby="bq-recruitment-title">
         <h2 id="bq-recruitment-title">Teilnehmerinnen aus Recruitment</h2>
-        <p>Maximal zehn reguläre Plätze, keine Warteliste. Das Personalreferat ordnet Bewerberinnen in Filzmann Recruitment zu und kann sie zwischen früheren und späteren BQs umbuchen.</p>
-        <p>Nachholplätze werden ausschließlich für einzelne Curriculum-Module geplant und verändern die reguläre BQ-Kapazität nicht.</p>
+        <p><?php p($l->t('Maximal zehn reguläre Plätze, keine Warteliste. Das Personalreferat ordnet Bewerberinnen in Filzmann Recruitment zu und kann sie zwischen früheren und späteren BQs umbuchen.')); ?></p>
+        <p><?php p($l->t('Nachholplätze werden ausschließlich für einzelne Curriculum-Module geplant und verändern die reguläre BQ-Kapazität nicht.')); ?></p>
     </section>
 
     <section class="bq-notice" aria-labelledby="bq-calendar-title">
         <h2 id="bq-calendar-title">Kalenderstatus</h2>
-        <p>Automatische Vorschläge werden erst als konfliktfrei bezeichnet, wenn eine vollständige Ferien-, Feiertags- und Sperrtagsquelle vorliegt.</p>
+        <p><?php p($l->t('Automatische Vorschläge werden erst als konfliktfrei bezeichnet, wenn eine vollständige Ferien-, Feiertags- und Sperrtagsquelle vorliegt.')); ?></p>
     </section>
     </section>
     <?php endif; ?>
@@ -774,26 +771,26 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <input name="email" type="hidden" value="">
                     <label>PFK suchen <input name="nextcloudUid" maxlength="64" required autocomplete="off" list="bq-pfk-candidates" data-pfk-search data-pfk-options="bq-pfk-candidates" data-pfk-status="bq-pfk-search-status" placeholder="Name oder Nextcloud-UID"></label>
                     <datalist id="bq-pfk-candidates"></datalist>
-                    <p id="bq-pfk-search-status" role="status" aria-live="polite">Die Auswahl ist auf vorhandene Mitglieder der Organigrammrolle Pflegefachkräfte begrenzt.</p>
+                    <p id="bq-pfk-search-status" role="status" aria-live="polite"><?php p($l->t('Die Auswahl ist auf vorhandene Mitglieder der Organigrammrolle Pflegefachkräfte begrenzt.')); ?></p>
                     <button type="submit">PFK aufnehmen</button>
                 </form>
                 <?php endif; ?>
                 <?php if ($capabilities['teaching']): ?>
                 <form class="bq-card bq-form" data-endpoint="/api/lecturers" data-method="POST">
-                    <h3>Externe Dozentin aufnehmen</h3>
+                    <h3><?php p($l->t('Externe Dozentin aufnehmen')); ?></h3>
                     <input name="kind" type="hidden" value="external">
                     <input name="nextcloudUid" type="hidden" value="">
                     <label>Name <input name="displayName" maxlength="128" required></label>
                     <label>E-Mail <input name="email" type="email" maxlength="254" required></label>
-                    <button type="submit">Dozentin aufnehmen</button>
+                    <button type="submit"><?php p($l->t('Dozentin aufnehmen')); ?></button>
                 </form>
                 <?php endif; ?>
             </div>
-            <?php if ($lecturers === []): ?><p class="bq-empty">Noch keine Dozentinnen im Pool.</p><?php endif; ?>
+            <?php if ($lecturers === []): ?><p class="bq-empty"><?php p($l->t('Noch keine Dozentinnen im Pool.')); ?></p><?php endif; ?>
             <?php if ($lecturers !== []): ?>
                 <div class="bq-table-wrap"><table>
-                    <caption>Dozentinnenstatus. Aktiv bedeutet für neue Zuordnungen auswählbar; inaktiv bewahrt bestehende Planungsbezüge, verhindert aber neue Zuordnungen.</caption>
-                    <thead><tr><th>Typ</th><th>Referenz</th><th>Kontakt</th><th>Status</th></tr></thead>
+                    <caption><?php p($l->t('Dozentinnenstatus. Aktiv bedeutet für neue Zuordnungen auswählbar; inaktiv bewahrt bestehende Planungsbezüge, verhindert aber neue Zuordnungen.')); ?></caption>
+                    <thead><tr><th>Typ</th><th>Referenz</th><th>Kontakt</th><th><?php p($l->t('Status')); ?></th></tr></thead>
                     <tbody><?php foreach ($lecturers as $lecturer): ?><tr>
                         <td><?php p(($lecturer['kind'] ?? '') === 'internal' ? 'Interne PFK' : 'Extern'); ?></td>
                         <td><?php p($lecturerLabel($lecturer)); ?></td>
@@ -803,13 +800,13 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <?php if ($canChangeLecturer): ?>
                             <form class="bq-inline-form" data-endpoint="/api/lecturers/<?php p((string)$lecturer['id']); ?>/status" data-method="POST">
                                 <input name="version" type="hidden" value="<?php p((string)$lecturer['version']); ?>">
-                                <label><span class="bq-visually-hidden">Dozentinnenstatus für <?php p($lecturerLabel($lecturer)); ?></span>
+                                <label><span class="bq-visually-hidden"><?php p($l->t('Dozentinnenstatus für')); ?><?php p($lecturerLabel($lecturer)); ?></span>
                                     <select name="targetStatus">
                                         <option value="active" <?php if ($lecturer['active'] ?? false): ?>selected<?php endif; ?>>Aktiv</option>
                                         <option value="inactive" <?php if (!($lecturer['active'] ?? false)): ?>selected<?php endif; ?>>Inaktiv</option>
                                     </select>
                                 </label>
-                                <button type="submit">Status speichern</button>
+                                <button type="submit"><?php p($l->t('Status speichern')); ?></button>
                             </form>
                             <?php else: ?><?php p(($lecturer['active'] ?? false) ? 'Aktiv' : 'Inaktiv'); ?><?php endif; ?>
                         </td>
@@ -821,7 +818,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <?php if ($capabilities['teaching']): ?>
         <section class="bq-runs" aria-labelledby="bq-requests-title">
             <h2 id="bq-requests-title">Externe Anfragen</h2>
-            <?php if ($teachingRequests === []): ?><p class="bq-empty">Noch keine externen Dozentinnen angefragt.</p><?php endif; ?>
+            <?php if ($teachingRequests === []): ?><p class="bq-empty"><?php p($l->t('Noch keine externen Dozentinnen angefragt.')); ?></p><?php endif; ?>
             <?php foreach ($teachingRequests as $request): ?>
                 <?php $requestLecturer = $lecturersById[(int)$request['lecturerId']] ?? null; ?>
                 <article class="bq-request">
@@ -855,30 +852,30 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <div id="flz-bq-admin-access-overlay" class="flz-shared-overlay" hidden>
         <div class="flz-shared-overlay__panel" role="dialog" aria-modal="true" aria-labelledby="flz-bq-admin-access-overlay-title">
             <div class="flz-shared-overlay__head">
-                <h2 id="flz-bq-admin-access-overlay-title">Zeitlich begrenzter Admin-Vollzugriff</h2>
-                <button type="button" id="flz-bq-admin-access-overlay-close" aria-label="Schließen" title="Schließen">×</button>
+                <h2 id="flz-bq-admin-access-overlay-title"><?php p($l->t('Zeitlich begrenzter Admin-Vollzugriff')); ?></h2>
+                <button type="button" id="flz-bq-admin-access-overlay-close" aria-label="<?php p($l->t('Schließen')); ?>" title="<?php p($l->t('Schließen')); ?>">×</button>
             </div>
             <div class="flz-shared-overlay__content">
                 <?php if ($_['showMissingAdminGrant'] ?? false): ?>
                     <div class="flz-shared-overlay__warning">
-                        <p><strong>Kein fachlicher Admin-Vollzugriff.</strong></p>
-                        <p>Native Nextcloud-Administration erteilt keinen fachlichen Vollzugriff. Es fehlt eine aktive app-lokale Freigabe.</p>
-                        <p>Freigaben können ausschließlich Mitglieder von Datenschutzbeauftragte erteilen oder widerrufen, höchstens für 24 Stunden.</p>
+                        <p><strong><?php p($l->t('Kein fachlicher Admin-Vollzugriff.')); ?></strong></p>
+                        <p><?php p($l->t('Native Nextcloud-Administration erteilt keinen fachlichen Vollzugriff. Es fehlt eine aktive app-lokale Freigabe.')); ?></p>
+                        <p><?php p($l->t('Freigaben können ausschließlich Mitglieder von Datenschutzbeauftragte erteilen oder widerrufen, höchstens für 24 Stunden.')); ?></p>
                     </div>
                 <?php endif; ?>
                 <?php if ($_['canManageAdminAccess'] ?? false): ?>
                     <section id="flz-bq-full-access" class="bq-card bq-access-card" aria-labelledby="flz-bq-full-access-heading">
                         <h2 id="flz-bq-full-access-heading">Freigabesteuerung</h2>
                         <div class="bq-access-card__content">
-                        <p>Ausschließlich Mitglieder der Gruppe Datenschutzbeauftragte dürfen aktuellen Nextcloud-Administrationskonten fachlichen Vollzugriff erteilen. Maximal 24 Stunden sind zulässig.</p>
+                        <p><?php p($l->t('Ausschließlich Mitglieder der Gruppe Datenschutzbeauftragte dürfen aktuellen Nextcloud-Administrationskonten fachlichen Vollzugriff erteilen. Maximal 24 Stunden sind zulässig.')); ?></p>
                         <form id="flz-bq-full-access-form" class="bq-form">
-                            <label>Admin-Benutzerkennung <input name="targetUid" required maxlength="64" autocomplete="off"></label>
+                            <label><?php p($l->t('Admin-Benutzerkennung')); ?><input name="targetUid" required maxlength="64" autocomplete="off"></label>
                             <label>Dauer <select name="durationMinutes" required><option value="60">1 Stunde</option><option value="240">4 Stunden</option><option value="480">8 Stunden</option><option value="1440">24 Stunden</option></select></label>
-                            <label><input id="flz-bq-full-access-enabled" name="enabled" type="checkbox" required> Vollzugriff für diesen Zeitraum aktivieren</label>
-                            <button type="submit" class="primary">Freigabe aktivieren</button>
+                            <label><input id="flz-bq-full-access-enabled" name="enabled" type="checkbox" required><?php p($l->t('Vollzugriff für diesen Zeitraum aktivieren')); ?></label>
+                            <button type="submit" class="primary"><?php p($l->t('Freigabe aktivieren')); ?></button>
                         </form>
                         <p id="flz-bq-full-access-status" role="status" aria-live="polite"></p>
-                        <div class="bq-table-wrap" tabindex="0" role="region" aria-label="Protokollierte Admin-Vollzugriffszeiträume"><table><caption>Protokollierte Admin-Vollzugriffszeiträume</caption><thead><tr><th>Ziel-Admin</th><th>Freigegeben von</th><th>Von</th><th>Geplant bis</th><th>Tatsächlich bis / Status</th><th>Aktion</th></tr></thead><tbody id="flz-bq-full-access-history"><tr><td colspan="6">Freigaben werden geladen.</td></tr></tbody></table></div>
+                        <div class="bq-table-wrap" tabindex="0" role="region" aria-label="<?php p($l->t('Protokollierte Admin-Vollzugriffszeiträume')); ?>"><table><caption><?php p($l->t('Protokollierte Admin-Vollzugriffszeiträume')); ?></caption><thead><tr><th><?php p($l->t('Ziel-Admin')); ?></th><th><?php p($l->t('Freigegeben von')); ?></th><th>Von</th><th>Geplant bis</th><th><?php p($l->t('Tatsächlich bis / Status')); ?></th><th>Aktion</th></tr></thead><tbody id="flz-bq-full-access-history"><tr><td colspan="6"><?php p($l->t('Freigaben werden geladen.')); ?></td></tr></tbody></table></div>
                         </div>
                     </section>
                 <?php endif; ?>

@@ -12,10 +12,10 @@ $settings = is_array($_['permissionSettings'] ?? null) ? $_['permissionSettings'
 $selection = is_array($_['roleSelection'] ?? null) ? $_['roleSelection'] : [];
 $options = is_array($selection['options'] ?? null) ? $selection['options'] : [];
 $permissionSections = [
-    'planningRoles[]' => ['planningRoles', 'Durchläufe planen', 'Plant Durchläufe und pflegt Curriculum-Snapshots.'],
-    'teachingRoles[]' => ['teachingRoles', 'Lehre verwalten', 'Verwaltet Lehrzuordnungen sowie externe Dozentinnen und Anfragen.'],
-    'publishingRoles[]' => ['publishingRoles', 'Durchläufe veröffentlichen', 'Gibt geprüfte und vollständige Durchläufe frei.'],
-    'pfkPoolRoles[]' => ['pfkPoolRoles', 'Internen PFK-Pool verwalten', 'Nimmt ausschließlich Mitglieder der Organigrammrolle Pflegefachkräfte in den internen Pool auf.'],
+    'planningRoles[]' => ['planningRoles', $l->t('Durchläufe planen'), $l->t('Plant Durchläufe und pflegt Curriculum-Snapshots.')],
+    'teachingRoles[]' => ['teachingRoles', $l->t('Lehre verwalten'), $l->t('Verwaltet Lehrzuordnungen sowie externe Dozentinnen und Anfragen.')],
+    'publishingRoles[]' => ['publishingRoles', $l->t('Durchläufe veröffentlichen'), $l->t('Gibt geprüfte und vollständige Durchläufe frei.')],
+    'pfkPoolRoles[]' => ['pfkPoolRoles', $l->t('Internen PFK-Pool verwalten'), $l->t('Nimmt ausschließlich Mitglieder der Organigrammrolle Pflegefachkräfte in den internen Pool auf.')],
 ];
 ?>
 <section id="flz-bq-admin" class="section bq-card" aria-labelledby="flz-bq-admin-heading">

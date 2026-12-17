@@ -163,8 +163,10 @@ Unbekannte Status werden mit Fehlercode `invalid_status` abgelehnt.
   dokumentierten Begründung: Maschinen-Endpunkt ohne Session; Authentifizierung
   ausschließlich über HMAC-Signatur (§3) + serverseitige Rechteprüfung
   (deny by default). Alle anderen Schreibrouten der App bleiben CSRF-geschützt.
-- `GET /index.php/apps/flzbqplanung/api/ibf-sync/health`
+- `POST /index.php/apps/flzbqplanung/api/ibf-sync/health`
   Signierter Healthcheck (WP prüft damit die NC-Erreichbarkeit; Schwelle 5 Minuten).
+  **POST** — siehe §13 (v1.3, Doku-Korrektur; die Implementierung nutzt von Beginn
+  an POST: Route `ibfWebhook#health` mit `verb => POST`, WP-Client `wp_remote_post`).
 
 ### 6.2 NC→WP Webhook (WP-seitig)
 
@@ -270,6 +272,16 @@ unverändert gültig.
   (nie ungeprüft persistieren). Die Felder sind in WP im Admin-Metabox
   editierbar und in der NC-IBF-Übersicht als Kategorie-Chip mit Farbfeld
   sichtbar.
+
+## 13. Dokumentationskorrektur (v1.3 — Vertragsname bleibt `ibf-wp-sync-v1`)
+
+Reine Doku-Korrektur, keine Vertragsänderung: §6.1 nannte den NC-seitigen
+Healthcheck fälschlich als `GET`. Die Implementierung nutzt von Beginn an
+**POST** (`ibfWebhook#health`, `verb => 'POST'` in `appinfo/routes.php`;
+WP-seitig `Flz_Ibf_Sync_Client::healthcheck()` via `wp_remote_post` mit
+`method => 'POST'` und signiertem Body). §6.1 ist entsprechend korrigiert.
+Alle übrigen Festlegungen (Signatur, Schwelle 5 Minuten, deny by default)
+bleiben unverändert.
 
 ## 10. Umgebungen
 

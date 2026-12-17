@@ -55,7 +55,7 @@ namespace FlzBqPlanning\Tests {
         $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
         assertTrue(!str_contains($tpl, 'min(5, (int)($settings[\'startWeekday\']'), 'planerStartWeekday darf nicht mehr auf min(5,...) geklemmt sein');
         assertTrue(str_contains($tpl, 'min(6, (int)($settings[\'startWeekday\']'), 'planerStartWeekday klemmt auf 1-6 (Samstag erlaubt)');
-        assertTrue(preg_match('/\$weekdayNames\s*=\s*\[[^\]]*6\s*=>\s*.Samstag/s', $tpl) === 1, 'Settings-Select braucht Samstag (6) als Option');
+        assertTrue(preg_match('/\$weekdayNames\s*=\s*\[[^\]]*6\s*=>\s*\$l->t\(\'Samstag\'\)/s', $tpl) === 1, 'Settings-Select braucht Samstag (6) als Option (l10n via $l->t)');
     });
 
     TestRunner::test('Z7.2 Migration: day_start/day_end auf flz_bq_templates additiv + idempotent (Z11), weekday_times bleibt Altbestand', static function (): void {

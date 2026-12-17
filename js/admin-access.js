@@ -2,6 +2,7 @@
     'use strict';
 
     const shared = window.OCA.FlzBqPlanning?.Shared?.ui;
+    const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((acc, [k, v]) => acc.split('{' + k + '}').join(String(v)), text)
     if (!shared?.AdminAccessOverlay) return;
 
     const request = async (path, options = {}) => {
@@ -9,7 +10,7 @@
         if (options.method && options.method !== 'GET') headers.requesttoken = OC.requestToken;
         const response = await fetch(OC.generateUrl('/apps/flzbqplanung' + path), { credentials: 'same-origin', ...options, headers });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || 'Anfrage fehlgeschlagen.');
+        if (!response.ok) throw new Error(payload.message || translate('flzbqplanung', 'Anfrage fehlgeschlagen.'));
         return payload;
     };
 
