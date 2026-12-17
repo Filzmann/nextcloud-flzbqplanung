@@ -20,7 +20,7 @@ final class PlanningSettingsService {
             explode(',', $this->config->getValueString(Application::APP_ID, 'reflection_month_offsets', '1,3,4')),
         ), static fn (int $value): bool => $value > 0));
         $rules = new PlanningRules(
-            $this->config->getValueInt(Application::APP_ID, 'workday_count', 7),
+            $this->config->getValueInt(Application::APP_ID, 'workday_count', 10),
             $this->config->getValueInt(Application::APP_ID, 'start_weekday', 5),
             $offsets,
         );

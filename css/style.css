@@ -733,9 +733,8 @@
     /* Z16: kompakte, nicht-lineare Anordnung (flzcalendar-artig) — Bloecke stapeln sich
        als eigene Zeilen (feste kompakte Hoehe, minimaler Abstand), statt linear pro Minute.
        Das Stundenraster bleibt als dezentes Hintergrundmuster erhalten. */
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: block; /* Z22: Anker (position: relative) fuer die absolut positionierten Modul-Bloecke */
+    position: relative;
     padding: 2px;
     min-height: 160px;
     background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--color-border, #e5e5e5) 59px, var(--color-border, #e5e5e5) 60px);
@@ -744,8 +743,9 @@
     background-color: var(--color-background-dark, #f0f0f0);
 }
 .bq-planer-module.bq-planer-block {
-    position: relative; /* Z16: im Fluss (kompakt gestapelt); Anker fuer die Chevron-Streifen */
-    flex: 0 0 auto;
+    position: absolute; /* Z22: vertikale Position (top, per JS) bildet die Startzeit ab; Anker fuer die Chevron-Streifen */
+    left: 2px;
+    right: 2px;
     min-height: 40px;
     margin-bottom: 0;
     flex-wrap: nowrap;
@@ -792,8 +792,8 @@
 }
 .bq-planer-chevron-up { border-bottom: 7px solid currentColor; }
 .bq-planer-chevron-down { border-top: 7px solid currentColor; }
-/* Z18: Titel + Zeit in EINER einzeiligen Textzeile (Titel vor Zeit, Ellipsis am Zeilenende),
-   damit der Titel im Block sichtbar bleibt und nicht auf 0px Breite gequetscht wird. */
+/* Z18/Z22: Titel + Zeit in EINER einzeiligen Textzeile — ZEIT vor Titel, Ellipsis am Zeilenende,
+   damit die Startzeit nie abgeschnitten wird und der Titel nicht auf 0px Breite gequetscht wird. */
 .bq-planer-block .bq-planer-module-line {
     display: block;
     flex: 1 1 auto;
@@ -810,7 +810,7 @@
     display: inline;
     white-space: nowrap;
 }
-.bq-planer-block .bq-planer-module-time::before {
+.bq-planer-block .bq-planer-module-title::before {
     content: " — ";
 }
 /* Z18: kompaktere Neben-Elemente im Block, damit der Textzeile mehr Platz bleibt */
@@ -965,4 +965,18 @@
     color: var(--color-text-maxcontrast, #767676);
     font-size: 0.85em;
     text-align: center;
+}
+
+/* Z21: Klick-Select eines Modul-Blocks (sichtbarer Ring, exklusiv) */
+.bq-planer-module-selected {
+    outline: 2px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+.bq-planer-module-selected::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-primary, #2271b1);
+    flex: 0 0 auto;
 }

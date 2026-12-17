@@ -1,4 +1,13 @@
 const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
+// Z23: Deutsches Datumsformat tt.mm.jjjj (z. B. 17.12.2026) für alle sichtbaren
+// Datums-Ausgaben. Reine Ziffern-Umstellung (identisch zu de-DE/tt.mm.jjjj,
+// locale-unabhängig). Als guarded global, damit ibf.js (separates Bundle) mitnutzt.
+globalThis.flzBqFormatDateDe = globalThis.flzBqFormatDateDe || ((iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso || ''))
+    if (!m) return String(iso || '')
+    return `${m[3]}.${m[2]}.${m[1]}` + (m[4] ? ` ${m[4]}:${m[5]}` : '')
+})
+const formatDateDe = globalThis.flzBqFormatDateDe
 document.addEventListener('DOMContentLoaded', () => {
     const app = document.getElementById('flzbqplanung-app')
     const feedback = document.getElementById('bq-feedback')
@@ -102,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // im Scroll-Wrapper als data-workday-count). Sonntag-Spalten und Spalten
     // jenseits der Kursdauer tragen data-planer-disabled und sind keine Drop-Ziele.
     const planerScroll = app.querySelector('.bq-planer-scroll')
-    const planerWorkdayCount = Math.max(1, Number(planerScroll?.dataset.workdayCount ?? 7))
+    const planerWorkdayCount = Math.max(1, Number(planerScroll?.dataset.workdayCount ?? 10))
     const planerDays = Array.from({ length: planerWorkdayCount }, (_, i) => i + 1)
     // Z20: zoneOf('') liefert die Pool-Zone (nicht die deaktivierten Sonntags-Marker).
     const zoneOf = (dayIndex) => planerZones.find(zone => String(zone.dataset.dayIndex || '') === String(dayIndex ?? '') && (String(dayIndex ?? '') !== '' || zone.dataset.planerDisabled !== '1')) || null
@@ -128,22 +137,38 @@ document.addEventListener('DOMContentLoaded', () => {
         const minutes = Number(chip.dataset.minutes || 0)
         return Math.min(Math.max(startMinutes, dayStart), Math.max(dayStart, dayEnd - minutes))
     }
-    // Z16: Modul-Bloecke werden nicht mehr linear pro Minute positioniert (top/height in px),
-    // sondern kompakt gestapelt (flzcalendar-artig): Der Block liegt im normalen Fluss der
-    // Tages-Spalte, die Zone sortiert ihre Bloecke nach Startzeit.
-    const sortZoneChips = (zone) => {
+    // Z22: Die vertikale Position eines Modul-Blocks bildet seine Startzeit ab
+    // (top = max(zeitbasierter Offset, bisheriges Block-Ende)): spaetere Starts sitzen
+    // sichtbar tiefer, zeitlich nahe beieinanderliegende Bloecke ueberlappen nie, aber
+    // stapeln kompakt (flzcalendar-artig, keine riesigen Luecken). Nach einem Drop sitzt
+    // der Block dort, wo er losgelassen wurde (top = clientY - Zonen-Top).
+    const layoutZone = (zone) => {
         if (!zone || typeof zone.querySelectorAll !== 'function' || typeof zone.append !== 'function') return
         const chips = Array.from(zone.querySelectorAll('[data-planer-module]'))
         chips.sort((a, b) => (minutesOfClock(a.dataset?.startsAt) ?? Infinity) - (minutesOfClock(b.dataset?.startsAt) ?? Infinity))
-        chips.forEach(c => zone.append(c))
+        let cursor = 0
+        for (const chip of chips) {
+            const start = minutesOfClock(chip.dataset?.startsAt)
+            const timeOffset = start === null ? 0 : Math.max(0, (start - planerRangeStart) * planerPxPerMin)
+            const top = Math.max(timeOffset, cursor)
+            if (chip.style) chip.style.top = top + 'px'
+            const height = typeof chip.offsetHeight === 'number' && chip.offsetHeight > 0 ? chip.offsetHeight : 40
+            cursor = top + height + 2
+            zone.append(chip)
+        }
+        if (zone.style) {
+            const rangeHeight = (planerRangeEnd - planerRangeStart) * planerPxPerMin
+            zone.style.height = Math.max(rangeHeight, cursor) + 'px'
+        }
     }
     const positionChip = (chip) => {
-        if (!chip || !chip.style) return
-        chip.style.top = ''
-        chip.style.height = ''
+        if (!chip) return
         const zone = chip.closest?.('[data-planer-zone]')
-        if (zone) sortZoneChips(zone)
+        if (zone) layoutZone(zone)
     }
+    // Z22: initiales Layout — serverseitig gerenderte Bloecke haben kein inline-top;
+    // ohne diesen Lauf wuerden alle Bloecke oben in der Spalte kleben (top: auto = 0).
+    for (const zone of planerZones) layoutZone(zone)
     const setChipTimeLabel = (chip) => {
         const label = chip.querySelector?.('.bq-planer-module-time')
         if (!label) return
@@ -183,15 +208,16 @@ document.addEventListener('DOMContentLoaded', () => {
         title.textContent = dayIndex === '' ? `${module.title || ''} (${module.minutes || 0} ${translate('flzbqplanung', 'Min.')})` : `${module.title || ''}`
         const timeLabel = document.createElement('span')
         timeLabel.className = 'bq-planer-module-time'
-        // Z18: Titel + Zeit in EINE Textzeile (Titel vor Zeit) — im Block einzeilig mit Ellipsis,
-        // damit der Titel nicht auf 0px Breite gequetscht wird (CSS: .bq-planer-module-line).
+        // Z18/Z22: Titel + Zeit in EINE Textzeile — ZEIT vor TITEL, im Block einzeilig mit
+        // Ellipsis am Zeilenende, damit die Startzeit nie abgeschnitten wird (CSS: .bq-planer-module-line).
         const line = document.createElement('span')
         line.className = 'bq-planer-module-line'
-        line.append(title, timeLabel)
+        line.append(timeLabel, title)
         const edit = document.createElement('button')
         edit.type = 'button'
         edit.className = 'bq-ibf-icon-btn'
         edit.setAttribute('data-planer-edit', '')
+        edit.setAttribute('draggable', 'false') // Z22: Button darf den Block-Drag nicht abfangen
         edit.setAttribute('aria-label', translate('flzbqplanung', 'Modul bearbeiten'))
         edit.title = translate('flzbqplanung', 'Modul bearbeiten')
         const editIcon = document.createElement('span')
@@ -205,6 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
             earlier.type = 'button'
             earlier.className = 'bq-planer-time-btn bq-planer-time-btn-up'
             earlier.setAttribute('data-planer-earlier', '')
+            earlier.setAttribute('draggable', 'false') // Z22: Chevron-Streifen darf den Block-Drag nicht abfangen
             earlier.setAttribute('aria-label', translate('flzbqplanung', 'Startzeit 15 Minuten früher'))
             earlier.title = translate('flzbqplanung', 'Startzeit 15 Minuten früher')
             const earlierIcon = document.createElement('span')
@@ -215,6 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             later.type = 'button'
             later.className = 'bq-planer-time-btn bq-planer-time-btn-down'
             later.setAttribute('data-planer-later', '')
+            later.setAttribute('draggable', 'false') // Z22: Chevron-Streifen darf den Block-Drag nicht abfangen
             later.setAttribute('aria-label', translate('flzbqplanung', 'Startzeit 15 Minuten später'))
             later.title = translate('flzbqplanung', 'Startzeit 15 Minuten später')
             const laterIcon = document.createElement('span')
@@ -381,6 +409,18 @@ document.addEventListener('DOMContentLoaded', () => {
             }).catch(error => {
                 if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
             })
+        })
+        // Z21: Klick auf einen Modul-Block markiert ihn exklusiv (selected-Ring);
+        // Klicks auf Buttons (Chevron/Edit) sollen den Select-Zustand nicht aendern.
+        app.addEventListener('click', event => {
+            if (event.target?.closest?.('button')) return
+            const chip = event.target?.closest?.('[data-planer-module]')
+            if (!chip) return
+            const on = !chip.classList.contains('bq-planer-module-selected')
+            for (const other of app.querySelectorAll('[data-planer-module]')) {
+                other.classList?.remove?.('bq-planer-module-selected')
+            }
+            if (on && chip.classList) chip.classList.add('bq-planer-module-selected')
         })
         // Z16: Chevron-Zeit-Buttons (▲/▼ an den Block-Kanten, −15/+15 Min.) als mausbedienbare Alternative zu ↑/↓.
         app.addEventListener('click', event => {
@@ -724,7 +764,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : (calendar?.status === 'stale'
                         ? translate('flzbqplanung', 'Kalenderstand eingeschränkt (veraltet) — der Vorschlag ist nur eingeschränkt konfliktfrei.')
                         : translate('flzbqplanung', 'Kalenderstand eingeschränkt.'))
-                if (proposalResult) proposalResult.textContent = `${prefix} Vorschlag: ${proposal.startsOn} bis ${proposal.endsOn}. ${calendar?.message || ''}`
+                if (proposalResult) proposalResult.textContent = `${prefix} Vorschlag: ${formatDateDe(proposal.startsOn)} bis ${formatDateDe(proposal.endsOn)}. ${calendar?.message || ''}`
                 if (proposalAccept) {
                     proposalAccept.hidden = false
                     proposalAccept.dataset.year = String(Number(match[1]))
@@ -764,7 +804,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     monthCell.textContent = monthNames[month.month - 1] || `Monat ${month.month}`
                     const proposalCell = document.createElement('td')
                     proposalCell.textContent = month.proposal
-                        ? `${month.proposal.startsOn} bis ${month.proposal.endsOn}`
+                        ? `${formatDateDe(month.proposal.startsOn)} bis ${formatDateDe(month.proposal.endsOn)}`
                         : translate('flzbqplanung', 'Kein automatischer Vorschlag')
                     const statusCell = document.createElement('td')
                     const sourceText = (month.calendar?.sources || [])

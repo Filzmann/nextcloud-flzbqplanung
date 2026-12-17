@@ -42,10 +42,10 @@ namespace FlzBqPlanning\Tests {
         }
     }
 
-    TestRunner::test('planning defaults are seven weekdays from Friday with capacity ten', static function (): void {
+    TestRunner::test('planning defaults are ten weekdays from Friday with capacity ten (Z22: workday_count-Default 10)', static function (): void {
         $settings = new PlanningSettingsService(new MemoryAppConfig());
         $current = $settings->current();
-        assertSame(7, $current['workdayCount']);
+        assertSame(10, $current['workdayCount']);
         assertSame(5, $current['startWeekday']);
         assertSame(10, $current['defaultCapacity']);
         assertSame([1, 3, 4], $current['reflectionMonthOffsets']);

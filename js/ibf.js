@@ -1,6 +1,13 @@
 (function () {
     'use strict'
 const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
+// Z23: Deutsches Datumsformat tt.mm.jjjj als guarded global (main.js definiert ihn zuerst).
+globalThis.flzBqFormatDateDe = globalThis.flzBqFormatDateDe || ((iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso || ''))
+    if (!m) return String(iso || '')
+    return `${m[3]}.${m[2]}.${m[1]}` + (m[4] ? ` ${m[4]}:${m[5]}` : '')
+})
+const formatDateDe = globalThis.flzBqFormatDateDe
 const initIbf = () => {
     const app = document.getElementById('flzbqplanung-app')
     if (!app) return
@@ -85,7 +92,7 @@ const initIbf = () => {
         row.className = 'bq-ibf-termin-row'
         row.setAttribute('data-ibf-termin-row', '')
         row.innerHTML =
-            '<label>' + translate('flzbqplanung', 'Datum') + ' <input type="date" name="termin_datum[]" required></label>' +
+            '<label>' + translate('flzbqplanung', 'Datum') + ' <input type="date" name="termin_datum[]" required placeholder="tt.mm.jjjj"></label>' +
             '<label>' + translate('flzbqplanung', 'Beginn') + ' <input type="time" name="termin_beginn[]" required></label>' +
             '<label>' + translate('flzbqplanung', 'Ende') + ' <input type="time" name="termin_ende[]" required></label>' +
             '<button type="button" data-ibf-termin-remove>' + translate('flzbqplanung', 'Terminblock entfernen') + '</button>'

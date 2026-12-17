@@ -31,7 +31,11 @@ final class ControllerBlockedPeriodProvider implements BlockedPeriodProvider {
 }
 
 final class ProposalControllerConfig implements IAppConfig {
-    public function getValueInt(string $appId, string $key, int $default): int { return $default; }
+    public function getValueInt(string $appId, string $key, int $default): int {
+        // Z22: Szenario fix auf 7 Kurstage pinnen, unabhaengig vom Service-Default (aktuell 10).
+        if ($key === 'workday_count') return 7;
+        return $default;
+    }
     public function getValueString(string $appId, string $key, string $default): string { return $default; }
     public function setValueInt(string $appId, string $key, int $value): void {}
     public function setValueString(string $appId, string $key, string $value): void {}

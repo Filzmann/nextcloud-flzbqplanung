@@ -22,7 +22,20 @@ $settings = is_array($_['settings'] ?? null) ? $_['settings'] : [];
 // und als duenne Marker-Spalten OHNE day_index zwischen den Kurstagen gerendert.
 // Kanonisch bleiben die Wochentag-Nummern Mo=1..So=7 (data-weekday der Drop-Zonen).
 $planerStartWeekday = max(1, min(6, (int)($settings['startWeekday'] ?? 5)));
-$planerWorkdayCount = max(1, min(30, (int)($settings['workdayCount'] ?? 7)));
+$planerWorkdayCount = max(1, min(30, (int)($settings['workdayCount'] ?? 10)));
+// Z23: Deutsches Anzeigeformat tt.mm.jjjj (z. B. 17.12.2026) für alle sichtbaren
+// Datums-Ausgaben. Reine Ziffern-Umstellung (locale-unabhängig, identisch zu
+// de-DE); ISO (JJJJ-MM-TT) bleibt intern/technisch und in data-Attributen.
+$flzDatumDe = static function (string $iso): string {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/', trim($iso), $m)) {
+        return $iso;
+    }
+    $out = $m[3] . '.' . $m[2] . '.' . $m[1];
+    if (!empty($m[4])) {
+        $out .= ' ' . $m[4] . ':' . $m[5];
+    }
+    return $out;
+};
 $planerWeekdays = [1 => 'Montag', 2 => 'Dienstag', 3 => 'Mittwoch', 4 => 'Donnerstag', 5 => 'Freitag', 6 => 'Samstag', 7 => 'Sonntag'];
 $planerColumns = []; // list of ['weekday' => int, 'dayIndex' => ?int] — dayIndex null = Sonntag-Marker
 $planerWd = $planerStartWeekday;
@@ -191,10 +204,10 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     <tr data-ibf-fortbildung data-wp-post-id="<?php p((string)($ibfFb['wpPostId'] ?? 0)); ?>" data-title="<?php p((string)($ibfFb['title'] ?? '')); ?>" data-kurzbeschreibung="<?php p((string)($ibfFb['kurzbeschreibung'] ?? '')); ?>" data-ort="<?php p((string)($ibfFb['ort'] ?? '')); ?>" data-zielgruppe="<?php p((string)($ibfFb['zielgruppe'] ?? '')); ?>" data-kapazitaet="<?php p((string)($ibfFb['kapazitaet'] ?? 0)); ?>" data-anmeldeschluss="<?php p((string)($ibfFb['anmeldeschluss'] ?? '')); ?>" data-sichtbar="<?php p(!empty($ibfFb['sichtbar']) ? '1' : '0'); ?>" data-kategorie="<?php p($ibfKat); ?>" data-farbe="<?php p($ibfFarbe); ?>" data-termine="<?php p((string)json_encode($ibfFb['termine'] ?? [], JSON_UNESCAPED_UNICODE)); ?>" data-anmeldungen="<?php p((string)json_encode($ibfFb['anmeldungen'] ?? [], JSON_UNESCAPED_UNICODE)); ?>">
                         <td><?php p((string)($ibfFb['title'] ?? '')); ?></td>
                         <td><?php if ($ibfKat !== '' || $ibfFarbe !== ''): ?><span class="bq-ibf-kat-chip" data-ibf-kat-chip<?php if ($ibfFarbe !== ''): ?> style="background-color: <?php p($ibfFarbe); ?>; border-color: <?php p($ibfFarbe); ?>;"<?php endif; ?>><?php p($ibfKat !== '' ? $ibfKat : $l->t('Ohne Kategorie')); ?></span><?php else: ?><span class="bq-ibf-kat-chip" data-ibf-kat-chip><?php p($l->t('Ohne Kategorie')); ?></span><?php endif; ?></td>
-                        <td><?php foreach (($ibfFb['termine'] ?? []) as $termin): ?><?php p((string)($termin['datum'] ?? '')); ?> <?php p((string)($termin['beginn'] ?? '')); ?>–<?php p((string)($termin['ende'] ?? '')); ?><br><?php endforeach; ?></td>
+                        <td><?php foreach (($ibfFb['termine'] ?? []) as $termin): ?><?php p($flzDatumDe((string)($termin['datum'] ?? ''))); ?> <?php p((string)($termin['beginn'] ?? '')); ?>–<?php p((string)($termin['ende'] ?? '')); ?><br><?php endforeach; ?></td>
                         <td><?php p((string)($ibfFb['ort'] ?? '')); ?></td>
                         <td><?php p((string)($ibfFb['kapazitaet'] ?? 0)); ?></td>
-                        <td><?php p((string)($ibfFb['anmeldeschluss'] ?? '')); ?></td>
+                        <td><?php p($flzDatumDe((string)($ibfFb['anmeldeschluss'] ?? ''))); ?></td>
                         <td><?php p((string)count($ibfFb['anmeldungen'] ?? [])); ?></td>
                         <td><?php p(!empty($ibfFb['sichtbar']) ? $l->t('Ja') : $l->t('Nein')); ?></td>
                         <td class="bq-ibf-actions-cell">
@@ -244,7 +257,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <p><label for="bq-ibf-fb-kapazitaet"><?php p($l->t('Kapazität')); ?></label>
                             <input type="number" id="bq-ibf-fb-kapazitaet" name="kapazitaet" min="0" max="9999" value="0"></p>
                             <p><label for="bq-ibf-fb-anmeldeschluss"><?php p($l->t('Anmeldeschluss')); ?></label>
-                            <input type="date" id="bq-ibf-fb-anmeldeschluss" name="anmeldeschluss"></p>
+                            <input type="date" id="bq-ibf-fb-anmeldeschluss" name="anmeldeschluss" placeholder="tt.mm.jjjj"></p>
                             <p class="bq-ibf-sichtbar"><label for="bq-ibf-fb-sichtbar"><input type="checkbox" id="bq-ibf-fb-sichtbar" name="sichtbar" value="1" checked> <?php p($l->t('Sichtbar im Anmeldeformular')); ?></label></p>
                         </div>
                     </fieldset>
@@ -311,7 +324,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <?php endforeach; ?>
                             </select>
                         </td>
-                        <td><?php p((string)($ibfAn['sourceUpdatedAt'] ?? '')); ?></td>
+                        <td><?php p($flzDatumDe((string)($ibfAn['sourceUpdatedAt'] ?? ''))); ?></td>
                         <td><?php p((string)($ibfAn['notiz'] ?? '')); ?></td>
                     </tr>
                     <?php endforeach; ?>
@@ -329,7 +342,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <form class="bq-card bq-form" data-endpoint="/api/settings" data-method="PUT">
             <h2>Planungsregeln</h2>
             <label>Arbeitstage
-                <input name="workdayCount" type="number" min="1" max="30" required value="<?php p((string)($settings['workdayCount'] ?? 7)); ?>">
+                <input name="workdayCount" type="number" min="1" max="30" required value="<?php p((string)($settings['workdayCount'] ?? 10)); ?>">
             </label>
             <label>Startwochentag
                 <select name="startWeekday">
@@ -382,7 +395,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <header>
                     <div>
                         <h3><?php p((string)$run['label']); ?></h3>
-                        <p><?php p((string)$run['startsOn']); ?> bis <?php p((string)$run['endsOn']); ?> · <?php p((string)$run['capacity']); ?>/10 reguläre Plätze</p>
+                        <p><?php p($flzDatumDe((string)$run['startsOn'])); ?> bis <?php p($flzDatumDe((string)$run['endsOn'])); ?> · <?php p((string)$run['capacity']); ?>/10 reguläre Plätze</p>
                         <p><?php p($l->t('Modul-Fortschritt: %s von %s terminiert', [$scheduledModules, count($run['modules'] ?? [])])); ?></p>
                         <p>Haupt-PFK: <?php
                             $lead = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null;
@@ -398,8 +411,8 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                         <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>" data-method="PUT">
                             <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
                             <label>Bezeichnung <input name="label" maxlength="128" required value="<?php p((string)$run['label']); ?>"></label>
-                            <label>Beginn <input name="startsOn" type="date" required value="<?php p((string)$run['startsOn']); ?>"></label>
-                            <label>Ende <input name="endsOn" type="date" required value="<?php p((string)$run['endsOn']); ?>"></label>
+                            <label>Beginn <input name="startsOn" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$run['startsOn']); ?>"></label>
+                            <label>Ende <input name="endsOn" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$run['endsOn']); ?>"></label>
                             <label>Reguläre Plätze <input name="capacity" type="number" min="1" max="10" required value="<?php p((string)$run['capacity']); ?>"></label>
                             <button type="submit">Durchlauf speichern</button>
                         </form>
@@ -453,7 +466,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                                 <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
                                 <input name="moduleVersion" type="hidden" value="<?php p((string)$module['version']); ?>">
                                 <label>Titel <input name="title" maxlength="128" required value="<?php p((string)$module['title']); ?>"></label>
-                                <label>Datum <input name="date" type="date" required value="<?php p((string)$module['date']); ?>"></label>
+                                <label>Datum <input name="date" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$module['date']); ?>"></label>
                                 <label>Beginn <input name="startsAt" type="time" required value="<?php p((string)$module['startsAt']); ?>"></label>
                                 <label>Ende <input name="endsAt" type="time" required value="<?php p((string)$module['endsAt']); ?>"></label>
                                 <label>Minuten <input name="minutes" type="number" min="1" max="600" required value="<?php p((string)$module['minutes']); ?>"></label>
@@ -481,7 +494,7 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                         <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
                         <label>Modulschlüssel <input name="moduleKey" pattern="[a-z0-9][a-z0-9-]{0,63}" required placeholder="pflege-1"></label>
                         <label>Titel <input name="title" maxlength="128" required placeholder="Pflege 1"></label>
-                        <label>Datum <input name="date" type="date" required></label>
+                        <label>Datum <input name="date" type="date" required placeholder="tt.mm.jjjj"></label>
                         <label>Beginn <input name="startsAt" type="time" required></label>
                         <label>Ende <input name="endsAt" type="time" required></label>
                         <label>Minuten <input name="minutes" type="number" min="1" max="600" required></label>
@@ -538,10 +551,10 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             <h2>Durchlauf anlegen</h2>
             <p class="bq-hint"><?php p($l->t('Bezeichnung wird automatisch vergeben (Schema: BQ JJJJ-MM).')); ?></p>
             <label>Beginn
-                <input name="startsOn" type="date" required>
+                <input name="startsOn" type="date" required placeholder="tt.mm.jjjj">
             </label>
             <label>Ende
-                <input name="endsOn" type="date" required>
+                <input name="endsOn" type="date" required placeholder="tt.mm.jjjj">
             </label>
             <label>Reguläre Plätze
                 <input name="capacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
@@ -681,11 +694,11 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             $blockMinutes = max(1, (int)($module['minutes'] ?? 0));
                         ?>
                         <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['id'] ?? 0)); ?>" data-day-index="<?php p((string)$dayIndex); ?>" data-starts-at="<?php p((string)($module['startsAt'] ?? '')); ?>" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)$blockMinutes); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
-                            <button type="button" class="bq-planer-time-btn bq-planer-time-btn-up" data-planer-earlier aria-label="<?php p($l->t('Startzeit 15 Minuten früher')); ?>" title="<?php p($l->t('Startzeit 15 Minuten früher')); ?>"><span class="bq-planer-chevron bq-planer-chevron-up" aria-hidden="true"></span></button>
+                            <button type="button" class="bq-planer-time-btn bq-planer-time-btn-up" data-planer-earlier draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten früher')); ?>" title="<?php p($l->t('Startzeit 15 Minuten früher')); ?>"><span class="bq-planer-chevron bq-planer-chevron-up" aria-hidden="true"></span></button>
                             <span class="bq-planer-chip" data-planer-chip<?php if (($module['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$module['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
-                            <span class="bq-planer-module-line"><span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span></span>
-                            <button type="button" class="bq-ibf-icon-btn" data-planer-edit aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
-                            <button type="button" class="bq-planer-time-btn bq-planer-time-btn-down" data-planer-later aria-label="<?php p($l->t('Startzeit 15 Minuten später')); ?>" title="<?php p($l->t('Startzeit 15 Minuten später')); ?>"><span class="bq-planer-chevron bq-planer-chevron-down" aria-hidden="true"></span></button>
+                            <span class="bq-planer-module-line"><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span><span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span></span>
+                            <button type="button" class="bq-ibf-icon-btn" data-planer-edit draggable="false" aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
+                            <button type="button" class="bq-planer-time-btn bq-planer-time-btn-down" data-planer-later draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten später')); ?>" title="<?php p($l->t('Startzeit 15 Minuten später')); ?>"><span class="bq-planer-chevron bq-planer-chevron-down" aria-hidden="true"></span></button>
                         </div>
                         <?php endforeach; ?>
                         </div>

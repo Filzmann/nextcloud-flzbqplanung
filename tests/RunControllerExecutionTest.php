@@ -72,7 +72,7 @@ TestRunner::test('run controller executes the complete protected draft lifecycle
 
     $settings = $controller->settings();
     assertSame(200, $settings->status);
-    assertSame(7, $settings->data['data']['workdayCount']);
+    assertSame(10, $settings->data['data']['workdayCount']); // Z22: Default workday_count ist 10
     $updatedSettings = $controller->updateSettings(7, 5, 10, [1, 3, 4], ['2026-05-15']);
     assertSame(['2026-05-15'], $updatedSettings->data['data']['bridgeDays']);
 

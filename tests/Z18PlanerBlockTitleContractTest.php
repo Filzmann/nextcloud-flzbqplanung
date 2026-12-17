@@ -10,11 +10,11 @@ namespace FlzBqPlanning\Tests;
  */
 final class Z18PlanerBlockTitleContractTest {
     public static function register(): void {
-        TestRunner::test('Z18 Template: Modul-Block rendert Titel + Zeit in einer Ellipsis-Zeile (Titel vor Zeit)', static function (): void {
+        TestRunner::test('Z18/Z22 Template: Modul-Block rendert Zeit + Titel in einer Ellipsis-Zeile (Zeit vor Titel, nie abgeschnitten)', static function (): void {
             $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
             assertTrue(
-                (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-title[\s\S]{0,300}?bq-planer-module-time/', $tpl),
-                'Z18: Block braucht eine Zeile .bq-planer-module-line mit Titel VOR Zeit'
+                (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-time[\s\S]{0,300}?bq-planer-module-title/', $tpl),
+                'Z22: Block braucht eine Zeile .bq-planer-module-line mit ZEIT VOR Titel (Zeit bleibt voll lesbar)'
             );
             assertTrue(
                 (bool)preg_match('/<span class="bq-planer-module-time"><\?php p\(\$planerClockOf\(\$blockStart\) \. \' · \' \. \$blockMinutes/', $tpl),
@@ -34,8 +34,8 @@ final class Z18PlanerBlockTitleContractTest {
                 'Z18: Zeile muss schrumpfbar sein (flex 1 1 auto, min-width 0), damit der Titel nicht auf 0px faellt'
             );
             assertTrue(
-                (bool)preg_match('/\.bq-planer-block \.bq-planer-module-time::before\s*\{\s*content:\s*" — "/s', $css),
-                'Z18: Separator " — " zwischen Titel und Zeit fehlt'
+                (bool)preg_match('/\.bq-planer-block \.bq-planer-module-title::before\s*\{\s*content:\s*" — "/s', $css),
+                'Z22: Separator " — " muss vor dem TITEL stehen (Zeit steht zuerst)'
             );
             assertTrue(
                 (bool)preg_match('/\.bq-planer-block \.bq-planer-chip\s*\{[^}]*width:\s*10px/s', $css),
@@ -50,7 +50,7 @@ final class Z18PlanerBlockTitleContractTest {
         TestRunner::test('Z18 JS: buildPlanerChip baut die Textzeile; applyServerModule aktualisiert Titel + Zeit', static function (): void {
             $js = (string)file_get_contents(dirname(__DIR__) . '/js/main.js');
             assertTrue(str_contains($js, 'bq-planer-module-line'), 'Z18: buildPlanerChip baut keine bq-planer-module-line');
-            assertTrue((bool)preg_match('/line\.append\(title, timeLabel\)/', $js), 'Z18: Titel und Zeit muessen in die Zeile (line.append(title, timeLabel))');
+            assertTrue((bool)preg_match('/line\.append\(timeLabel, title\)/', $js), 'Z22: Zeit und Titel muessen in die Zeile (line.append(timeLabel, title) — Zeit vor Titel)');
             assertTrue((bool)preg_match('/serverModule\.title !== undefined/', $js), 'Z18: applyServerModule uebernimmt den Titel nicht aus der Server-Antwort');
             assertTrue((bool)preg_match('/titleEl\.textContent =/', $js), 'Z18: applyServerModule aktualisiert das Titel-Element nicht');
         });

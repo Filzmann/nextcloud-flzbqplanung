@@ -213,7 +213,15 @@ const makePlanerChip = (zone, id, dayIndex, color) => {
             return null
         },
         matches(sel) { return sel === '[data-planer-module]' },
-        classList: { toggle(cls, on) { (chip.classes = chip.classes || {})[cls] = on } },
+        classList: {
+            toggle(cls, on) { (chip.classes = chip.classes || {})[cls] = on },
+            add(cls) { (chip.classes = chip.classes || {})[cls] = true },
+            remove(cls) { if (chip.classes) delete chip.classes[cls] },
+            contains(cls) { return !!(chip.classes && chip.classes[cls]) },
+        },
+        attrs: {},
+        setAttribute(n, v) { chip.attrs[n] = String(v) },
+        getAttribute(n) { return chip.attrs[n] ?? null },
         focus() { chip.focused = true },
         get previousElementSibling() { const i = zone.children.indexOf(chip); return i > 0 ? zone.children[i - 1] : null },
         get nextElementSibling() { const i = zone.children.indexOf(chip); return i >= 0 && i < zone.children.length - 1 ? zone.children[i + 1] : null },
@@ -291,6 +299,7 @@ const app = {
         if (selector === '[data-pfk-search]') return [pfkInput]
         if (selector === '[data-planer-zone]') return planerZones
         if (selector === '[data-planer-week]') return planerWeeks
+        if (selector === '[data-planer-module]') return planerZones.flatMap(z => z.children)
         if (selector === '[data-planer-day-time="start"]') return [planerDayTimeStart]
         if (selector === '[data-planer-day-time="end"]') return [planerDayTimeEnd]
         return []
@@ -510,7 +519,7 @@ await fire('submit', { target: proposalForm, preventDefault() {} })
 assert.equal(requests[1].url, '/nextcloud/apps/flzbqplanung/api/proposals?year=2026&month=9')
 assert.match(proposalResult.textContent, /Kalender vollständig geprüft/)
 assert.match(proposalResult.textContent, /konfliktfrei/)
-assert.match(proposalResult.textContent, /2026-09-04 bis 2026-09-14/)
+assert.match(proposalResult.textContent, /04\.09\.2026 bis 14\.09\.2026/, 'Z23: Vorschlagstext muss de-DE-Format (04.09.2026 bis 14.09.2026) zeigen')
 assert.equal(proposalAccept.hidden, false, 'Accept-Button wird bei Vorschlag sichtbar')
 assert.equal(proposalAccept.dataset.year, '2026')
 assert.equal(proposalAccept.dataset.month, '9')
@@ -575,7 +584,7 @@ await fire('submit', { target: yearForm, preventDefault() {} })
 assert.equal(requests[requests.length - 1].url, '/nextcloud/apps/flzbqplanung/api/proposals/year?year=2026')
 assert.equal(yearProposalRows.children.length, 2)
 assert.equal(yearProposalRows.children[0].children[0].textContent, 'Januar')
-assert.equal(yearProposalRows.children[0].children[1].textContent, '2026-01-02 bis 2026-01-12')
+assert.equal(yearProposalRows.children[0].children[1].textContent, '02.01.2026 bis 12.01.2026', 'Z23: Jahresvorschau muss de-DE-Format zeigen')
 assert.match(yearProposalRows.children[0].children[2].textContent, /keine verworfenen Starttermine/i)
 assert.equal(yearProposalRows.children[1].children[1].textContent, 'Kein automatischer Vorschlag')
 assert.equal(yearProposalRows.children[1].children[2].textContent, 'Kein konfliktfreier Termin.')
@@ -1545,8 +1554,8 @@ assert.match(template, /data-planer-earlier/, 'Button 15 Min. frueher fehlt')
 assert.match(template, /data-planer-later/, 'Button 15 Min. spaeter fehlt')
 assert.doesNotMatch(template, /data-planer-up/, 'altes data-planer-up darf nicht mehr gerendert werden')
 assert.match(css, /\.bq-planer-week\s*\{\s*display: grid/, 'Wochentabelle als CSS-Grid fehlt')
-assert.match(css, /\.bq-planer-block\s*\{[^}]*position:\s*relative/s, 'Z16: Modul-Block im Fluss (position: relative als Chevron-Anker) fehlt')
-assert.doesNotMatch(css, /\.bq-planer-block\s*\{[^}]*position:\s*absolute/, 'Z16: Modul-Block darf nicht mehr absolute positioniert sein')
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*position:\s*relative/s, 'Z22: Tages-Canvas muss Anker (position: relative) fuer die absolut positionierten Bloecke sein')
+assert.match(css, /\.bq-planer-block\s*\{[^}]*position:\s*absolute[^}]*left:\s*2px[^}]*right:\s*2px/s, 'Z22: Modul-Block muss absolute (left/right 2px) positioniert sein, damit top die Startzeit abbildet')
 assert.match(css, /repeating-linear-gradient/, 'Stundenraster (Zeitlinien) fehlt')
 assert.match(css, /\.bq-planer-hour-label/, 'Zeitachsen-Label-CSS fehlt')
 assert.match(script, /snapQuarter|Math\.floor\(minutes \/ 15\) \* 15|\/ 15\) \* 15/, 'main.js ohne 15-Minuten-Snapping')
@@ -1846,10 +1855,10 @@ assert.doesNotMatch(template, /bq-planer-time-axis"[^>]*style="height:/s, 'Z16: 
 assert.match(template, /bq-planer-hour-label" style="top: <\?php p\(\(string\)\$planerHourTopPct\); \?>%"/, 'Z16: Stunden-Labels der Achse muessen %-Tops (nicht-linear) bekommen')
 assert.match(template, /usort\(\$colModules/, 'Z16: Module pro Tages-Spalte muessen nach startsAt sortiert werden (usort $colModules)')
 // (c) CSS: Canvas als kompakter Stack, Block im Fluss mit Chevron-Streifen oben/unten
-assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column[^}]*gap:\s*2px/s, 'Z16: Canvas als kompakter flex-Stack (column, gap 2px) fehlt')
-assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*min-height:/s, 'Z16: Canvas braucht kompakte min-height (statt linearer Vollhoehe)')
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*display:\s*block[^}]*min-height:/s, 'Z22: Canvas als Block-Container (display: block) mit min-height fehlt')
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*min-height:/s, 'Z22: Canvas braucht min-height (Anker fuer absolute Bloecke)')
 assert.match(css, /\.bq-planer-time-axis\s*\{[^}]*align-self:\s*stretch/s, 'Z16: Zeitachse muss die volle Zeilenhoehe einnehmen (align-self: stretch)')
-assert.match(css, /\.bq-planer-block\s*\{[^}]*flex:\s*0 0 auto/, 'Z16: Block als kompakte Flex-Zeile (flex: 0 0 auto) fehlt')
+assert.match(css, /\.bq-planer-module\.bq-planer-block\s*\{[^}]*position:\s*absolute/, 'Z22: Block (selektor .bq-planer-module.bq-planer-block) muss absolute positioniert sein')
 assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*position:\s*absolute[^}]*left:\s*0[^}]*right:\s*0[^}]*height:\s*\d+px/s, 'Z16: Chevron-Button als voller-width Streifen (absolute, left/right 0) fehlt')
 assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*min-height:\s*0/s, 'Z16: min-height:0 noetig (NC-Core min-height var(--default-clickable-area) wuerde den Streifen auf 34px aufblasen)')
 assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*margin:\s*0/s, 'Z16: margin:0 noetig (NC-Core button margin 3px wuerde den Streifen von der Kante ruecken)')
@@ -1866,9 +1875,11 @@ assert.match(script, /bq-planer-chevron-up/, 'Z16: main.js baut chevron-up nicht
 assert.match(script, /bq-planer-chevron-down/, 'Z16: main.js baut chevron-down nicht')
 assert.match(script, /Startzeit 15 Minuten früher/, 'Z16: aria-label "Startzeit 15 Minuten früher" fehlt in main.js')
 assert.match(script, /Startzeit 15 Minuten später/, 'Z16: aria-label "Startzeit 15 Minuten später" fehlt in main.js')
-assert.match(script, /chip\.style\.top = ''/, 'Z16: positionChip muss inline top/height leeren (kein lineares Layout mehr)')
-assert.match(script, /querySelectorAll\('\[data-planer-module\]'\)/, 'Z16: Zone-Sortierung (querySelectorAll [data-planer-module]) fehlt in main.js')
-assert.doesNotMatch(script, /chip\.style\.top = `\$\{Math\.max\(0, \(start - planerRangeStart\)/, 'Z16: lineare px-top-Berechnung darf nicht mehr in positionChip stehen')
+assert.match(script, /chip\.style\.top = top \+ 'px'/, 'Z22: layoutZone muss chip.style.top = top + \'px\' setzen (top = max(zeitOffset, cursor))')
+assert.match(script, /Math\.max\(timeOffset, cursor\)/, 'Z22: Layout-Formel top = max(zeitbasierter Offset, bisheriges Block-Ende) fehlt in main.js')
+assert.match(script, /for \(const zone of planerZones\) layoutZone\(zone\)/, 'Z22: initiales layoutZone ueber ALLE Zonen fehlt (serverseitig gerenderte Bloecke haetten sonst top:auto=0)')
+assert.match(script, /querySelectorAll\('\[data-planer-module\]'\)/, 'Z22: Zone-Sortierung (querySelectorAll [data-planer-module]) fehlt in main.js')
+assert.doesNotMatch(script, /chip\.style\.top = `\$\{Math\.max\(0, \(start - planerRangeStart\)/, 'Z22: lineare px-top-Berechnung darf nicht mehr in layoutZone stehen')
 assert.match(script, /data-planer-earlier.*data-planer-later|\[data-planer-earlier\], \[data-planer-later\]/s, 'Z16: Klick-Handler fuer Chevron-Buttons fehlt')
 assert.match(script, /ArrowUp[\s\S]{0,80}ArrowDown|ArrowDown[\s\S]{0,80}ArrowUp/, 'Z16: Tastatur-Alternative ↑/↓ fehlt')
 // (e) funktional: nach Zeit-Shift sortiert die Zone ihre Bloecke nach startsAt (kompakter Stack)
@@ -1947,19 +1958,20 @@ console.log('Z17 Vorlagen-Dropdown + kompakte Kopfzeile JS contracts passed')
 
 /* ---------- Z18: Modultitel in Planer-Bloecken sichtbar (Titel — Startzeit · Dauer, einzeilig mit Ellipsis) ---------- */
 // (a) Template: Block rendert eine Textzeile (bq-planer-module-line) mit Titel VOR Zeit; Zeit-Label enthaelt Start + Dauer
-assert.match(template, /bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-title[\s\S]{0,300}?bq-planer-module-time/, 'Z18: Block braucht Zeile (bq-planer-module-line) mit Titel vor Zeit im Template')
+assert.match(template, /bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-time[\s\S]{0,300}?bq-planer-module-title/, 'Z22: Block braucht Zeile (bq-planer-module-line) mit ZEIT vor Titel im Template (Zeit nie per Ellipsis abgeschnitten)')
 assert.match(template, /<span class="bq-planer-module-time"><\?php p\(\$planerClockOf\(\$blockStart\) \. ' · ' \. \$blockMinutes/, 'Z18: Zeit-Label im Block muss Startzeit + Dauer rendern')
 assert.match(template, /'140px'/, 'Z18: Kurstag-Spalten muessen auf 140px verbreitert sein (Platz fuer sichtbaren Titel)')
 // (b) CSS: einzeilige Ellipsis-Zeile, Separator " — " vor der Zeit, kompakte Chip/Edit-Buttons im Block
 assert.match(css, /\.bq-planer-block \.bq-planer-module-line\s*\{[^}]*white-space:\s*nowrap/s, 'Z18: Zeile muss einzeilig sein (white-space: nowrap) (CSS)')
 assert.match(css, /\.bq-planer-block \.bq-planer-module-line\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis/s, 'Z18: Ellipsis-Zeile (.bq-planer-module-line) fehlt (CSS)')
 assert.match(css, /\.bq-planer-block \.bq-planer-module-line\s*\{[^}]*flex:\s*1 1 auto[^}]*min-width:\s*0/s, 'Z18: Zeile muss schrumpfbar sein (flex 1 1 auto, min-width 0) damit Titel nicht auf 0 px faellt (CSS)')
-assert.match(css, /\.bq-planer-block \.bq-planer-module-time::before\s*\{\s*content:\s*" — "/, 'Z18: Separator " — " zwischen Titel und Zeit fehlt (CSS)')
+assert.match(css, /\.bq-planer-block \.bq-planer-module-title::before\s*\{\s*content:\s*" — "/, 'Z22: Separator " — " muss vor dem TITEL stehen (Zeit steht zuerst und bleibt voll lesbar) (CSS)')
+assert.doesNotMatch(css, /\.bq-planer-block \.bq-planer-module-time::before/, 'Z22: time::before-Separator darf nicht mehr existieren (CSS)')
 assert.match(css, /\.bq-planer-block \.bq-planer-chip\s*\{[^}]*width:\s*10px/s, 'Z18: kompakter Farb-Chip (10px) im Block fehlt (CSS)')
 assert.match(css, /\.bq-planer-block \.bq-ibf-icon-btn\s*\{[^}]*width:\s*22px/s, 'Z18: kompakter Edit-Button (22px) im Block fehlt (CSS)')
 // (c) JS: buildPlanerChip baut die Textzeile; applyServerModule uebernimmt Titel + Zeit konsistent
 assert.match(script, /bq-planer-module-line/, 'Z18: buildPlanerChip baut keine bq-planer-module-line (JS)')
-assert.match(script, /line\.append\(title, timeLabel\)/, 'Z18: Titel und Zeit muessen in die Zeile (line.append(title, timeLabel)) (JS)')
+assert.match(script, /line\.append\(timeLabel, title\)/, 'Z22: Zeit und Titel muessen in die Zeile (line.append(timeLabel, title) — Zeit vor Titel) (JS)')
 assert.match(script, /serverModule\.title !== undefined/, 'Z18: applyServerModule uebernimmt den Titel nicht aus der Server-Antwort (JS)')
 assert.match(script, /titleEl\.textContent =/, 'Z18: applyServerModule aktualisiert das Titel-Element nicht (JS)')
 // (d) funktional: nach Tastatur-Shift zeigt das Zeit-Label "HH:MM · N Min." im Block
@@ -2135,3 +2147,147 @@ await flush()
     assert.ok(planerZones[0].children.includes(chipZ20), 'Z20: Chip bleibt nach Pool->Pool im Pool')
 }
 console.log('Z20 Modul zurueck in den Pool (Drag&Drop + Taste P) JS contracts passed')
+
+/* ---------- Z21 Regression: vertikales Verschieben, Spalten-Mapping, Klick-Select ---------- */
+// (a) Vertikales Verschieben per Tastatur: auch bei Klick auf ein inneres Element (Titel-Zeile) muss der Chip gefunden werden
+{
+    planerZones[3].dataset.dayStart = '480'
+    planerZones[3].dataset.dayEnd = '960'
+    const chipZ21 = makePlanerChip(planerZones[3], 60, '3', '')
+    chipZ21.dataset.startsAt = '08:00'
+    chipZ21.dataset.minutes = '60'
+    chipZ21.dataset.title = 'Z21 Chip'
+    chipZ21.style = {}
+    const innerSpan = { closest(sel) { return sel === '[data-planer-module]' ? chipZ21 : null } } // simuliert Klick/Taste auf .bq-planer-module-line
+    requests.length = 0
+    await fire('keydown', { target: innerSpan, key: 'ArrowDown', preventDefault() {} })
+    await flush()
+    const req = requests.find(r => String(r.url).includes('/move'))
+    assert.ok(req, 'Z21: ArrowDown auf innerem Element muss Move-Request ausloesen')
+    assert.equal(JSON.parse(req.options.body).startsAt, '08:15', 'Z21: ArrowDown 08:00 -> 08:15 (15er-Raster) fehlt, got ' + (req && req.options.body))
+    assert.equal(chipZ21.dataset.startsAt, '08:15', 'Z21: chip.startsAt muss 08:15 sein')
+}
+// (b) Vertikaler Drop innerhalb derselben Tages-Spalte: clientY -> startsAt (15er-Raster, geclampt)
+{
+    const chipZ21b = makePlanerChip(planerZones[3], 61, '3', '')
+    chipZ21b.dataset.startsAt = '09:00'
+    chipZ21b.dataset.minutes = '60'
+    chipZ21b.style = {}
+    requests.length = 0
+    const dropTarget = { closest(sel) { if (sel === '[data-planer-zone]') return planerZones[3]; if (sel === '[data-planer-module]') return null; return null } }
+    await fire('drop', { target: dropTarget, dataTransfer: { getData: () => '61' }, clientY: 100 + 120, clientX: 10, preventDefault() {} }) // Zone top=100, pxPerMin=1 -> 480+120=600 -> 10:00
+    await flush()
+    const req = requests.find(r => String(r.url).includes('/move'))
+    assert.ok(req, 'Z21: vertikaler Drop in derselben Spalte muss Move-Request ausloesen')
+    const body = JSON.parse(req.options.body)
+    assert.equal(body.dayIndex, 3, 'Z21: Drop in Tag 3 muss dayIndex 3 senden')
+    assert.equal(body.startsAt, '10:00', 'Z21: vertikaler Drop clientY+120 -> 10:00 erwartet, got ' + body.startsAt)
+}
+// (c) Spalten-Mapping im Template: workdayCount buchbare Tage ab startWeekday, Sonntage als Marker ohne day_index
+assert.match(template, /\$planerStartWeekday = max\(1, min\(6,/, 'Z21: startWeekday muss auf 1..6 geclampt werden (So kein Start)')
+assert.match(template, /\$planerWorkdayCount = max\(1, min\(30,/, 'Z21: workdayCount muss geclampt werden')
+assert.match(template, /while \(\$planerIdx < \$planerWorkdayCount\)[\s\S]{0,300}?if \(\$planerWd === 7\)[\s\S]{0,120}?dayIndex' => null[\s\S]{0,200}?\$planerIdx\+\+/, 'Z21: Sonntage duerfen nicht als Kurstag zaehlen (Marker mit dayIndex null, workdayCount buchbare Tage)')
+assert.match(template, /'44px' : '140px'/, 'Z21: Sonntag-Marker 44px, Kurstag-Spalten 140px erwartet')
+// (d) Z21 NEU: Klick auf einen Modul-Block markiert ihn exklusiv (selected), Klick auf Button (Edit/Chevron) nicht
+assert.match(script, /bq-planer-module-selected/, 'Z21: Klick-Select (bq-planer-module-selected) fehlt in main.js')
+assert.match(css, /\.bq-planer-module-selected\s*\{[^}]*outline/s, 'Z21: sichtbarer Selected-Ring fehlt (CSS)')
+{
+    const chipA = makePlanerChip(planerZones[1], 70, '1', '')
+    chipA.style = {}
+    const chipB = makePlanerChip(planerZones[2], 71, '2', '')
+    chipB.style = {}
+    await fire('click', { target: chipA })
+    assert.equal(chipA.classList.contains('bq-planer-module-selected'), true, 'Z21: Klick auf Block A muss selected setzen')
+    await fire('click', { target: chipB })
+    assert.equal(chipB.classList.contains('bq-planer-module-selected'), true, 'Z21: Klick auf Block B muss selected setzen')
+    assert.equal(chipA.classList.contains('bq-planer-module-selected'), false, 'Z21: Select muss exklusiv sein (A abwaehlen)')
+    // Klick auf Chevron/Edit-Button darf den Select-Zustand nicht aendern
+    const btnTarget = { closest(sel) { if (sel === 'button') return { tagName: 'BUTTON' }; if (sel === '[data-planer-earlier], [data-planer-later]' || sel === '[data-planer-earlier], [data-planer-later], [data-planer-edit]') return { hasAttribute: () => true }; if (sel === '[data-planer-module]') return chipB; return null } }
+    await fire('click', { target: btnTarget })
+    assert.equal(chipB.classList.contains('bq-planer-module-selected'), true, 'Z21: Klick auf Button darf Select nicht loeschen')
+    // Erneuter Klick auf denselben Block -> abwaehlen (Toggle)
+    await fire('click', { target: chipB })
+    assert.equal(chipB.classList.contains('bq-planer-module-selected'), false, 'Z21: erneuter Klick auf denselben Block muss abwaehlen')
+}
+console.log('Z21 Regression (Vertikal-Move, Spalten, Klick-Select) JS contracts passed')
+
+/* ---------- Z22: Zeit-Position im Planer (top = max(zeitOffset, cursor)), Zeit vor Titel, workday_count-Default 10 ---------- */
+// (a) Template: ZEIT vor TITEL in der Block-Zeile; Buttons im Block mit draggable="false" (fangen Drag nicht ab)
+assert.match(template, /bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-time[\s\S]{0,300}?bq-planer-module-title/, 'Z22: Block-Zeile muss ZEIT vor TITEL rendern (Zeit darf nie per Ellipsis abgeschnitten werden)')
+assert.match(template, /data-planer-earlier[^>]*draggable="false"/, 'Z22: Chevron-Button oben braucht draggable="false" (sonst fängt er den Drag ab)')
+assert.match(template, /data-planer-later[^>]*draggable="false"/, 'Z22: Chevron-Button unten braucht draggable="false"')
+assert.match(template, /data-planer-edit[^>]*draggable="false"/, 'Z22: Edit-Button braucht draggable="false"')
+// (b) CSS: Canvas als Anker (relative), Block absolute; Separator vor dem Titel
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*position:\s*relative/s, 'Z22: Tages-Canvas braucht position: relative als Anker')
+assert.match(css, /\.bq-planer-module\.bq-planer-block\s*\{[^}]*position:\s*absolute[^}]*left:\s*2px[^}]*right:\s*2px/s, 'Z22: Block braucht position: absolute; left/right: 2px')
+assert.match(css, /\.bq-planer-block \.bq-planer-module-title::before\s*\{\s*content:\s*" — "/, 'Z22: Separator " — " vor dem Titel fehlt')
+// (c) JS: buildPlanerChip baut Zeit vor Titel + Buttons draggable=false; layoutZone mit max(timeOffset, cursor)
+assert.match(script, /line\.append\(timeLabel, title\)/, 'Z22: buildPlanerChip muss line.append(timeLabel, title) bauen (Zeit vor Titel)')
+assert.match(script, /setAttribute\('draggable', 'false'\)/, 'Z22: Buttons im Block muessen draggable="false" gesetzt bekommen (Drag-Flaeche bleibt der ganze Block)')
+assert.match(script, /Math\.max\(timeOffset, cursor\)/, 'Z22: Layout-Formel top = max(zeitbasierter Offset, bisheriges Block-Ende) fehlt')
+// (d) workday_count-Default 10 (JS + Template)
+assert.match(script, /dataset\.workdayCount \?\? 10/, 'Z22: JS-Default workdayCount muss 10 sein')
+assert.match(template, /\$settings\['workdayCount'\] \?\? 10/, 'Z22: Template-Default workdayCount muss 10 sein')
+// (e) funktional: Layout in Kurstag 3 — top = max(zeitOffset, cursor); spaetere Starts sitzen sichtbar tiefer
+planerWeekEl.dataset.rangeStart = '480'; planerWeekEl.dataset.rangeEnd = '1080'; planerWeekEl.dataset.pxPerMin = '1'
+planerZones[3].dataset.dayStart = '480'; planerZones[3].dataset.dayEnd = '960'
+planerZones[3].children.length = 0
+const chipZ22a = makePlanerChip(planerZones[3], 80, '3', '')
+chipZ22a.dataset.startsAt = '08:00'; chipZ22a.dataset.minutes = '60'; chipZ22a.dataset.title = 'Modul A'; chipZ22a.style = {}
+const chipZ22b = makePlanerChip(planerZones[3], 81, '3', '')
+chipZ22b.dataset.startsAt = '08:30'; chipZ22b.dataset.minutes = '60'; chipZ22b.dataset.title = 'Modul B'; chipZ22b.style = {}
+const chipZ22c = makePlanerChip(planerZones[3], 82, '3', '')
+chipZ22c.dataset.startsAt = '08:15'; chipZ22c.dataset.minutes = '60'; chipZ22c.dataset.title = 'Modul C'; chipZ22c.style = {}
+requests.length = 0
+// Drop von Modul 82 in Zone 3 bei clientY=340 (rect.top=100, pxPerMin=1 -> 480+240=720 -> 12:00)
+const dropTargetZ22 = { closest(sel) { if (sel === '[data-planer-zone]') return planerZones[3]; if (sel === '[data-planer-module]') return null; return null } }
+await fire('drop', { target: dropTargetZ22, dataTransfer: { getData: () => '82' }, clientY: 340, clientX: 10, preventDefault() {} })
+await flush()
+const z22req = requests.find(r => String(r.url).includes('/move'))
+assert.ok(z22req, 'Z22: Drop muss Move-Request ausloesen')
+assert.equal(JSON.parse(z22req.options.body).startsAt, '12:00', 'Z22: Drop clientY=340 -> startsAt 12:00 erwartet, got ' + JSON.parse(z22req.options.body).startsAt)
+// Server echo't das Modul (applyServerModule uebernimmt startsAt aus der Antwort) — Mock spiegelt nicht, daher hier setzen …
+chipZ22c.dataset.startsAt = '12:00'
+// … und Layout neu ausloesen (erneuter Drop von Modul 80 an derselben Position 08:00)
+await fire('drop', { target: dropTargetZ22, dataTransfer: { getData: () => '80' }, clientY: 100, clientX: 10, preventDefault() {} })
+await flush()
+// Layout: A 08:00 -> top 0 (cursor 42); B 08:30 -> max(30, 42) = 42 (cursor 84); C 12:00 -> max(240, 84) = 240
+assert.equal(chipZ22a.style.top, '0px', 'Z22: Block A (08:00) muss top=0px haben, got ' + chipZ22a.style.top)
+assert.equal(chipZ22b.style.top, '42px', 'Z22: Block B (08:30) muss top=max(30,42)=42px haben (kein Ueberlappen), got ' + chipZ22b.style.top)
+assert.equal(chipZ22c.style.top, '240px', 'Z22: Block C (12:00) muss top=max(240,84)=240px haben (spaeterer Start sichtbar tiefer), got ' + chipZ22c.style.top)
+// Drag-Konsistenz: top von C entspricht der Loslass-Position (clientY - rect.top = 240px)
+assert.equal(chipZ22c.style.top, '240px', 'Z22: nach Drop sitzt der Block an der Loslass-Position (clientY-rect.top)')
+console.log('Z22 Zeit-Position (max-Formel), Zeit vor Titel, workday_count=10 JS contracts passed')
+
+/* ---------- Z23: Deutsche Datums-Ausgabe (tt.mm.jjjj) in sichtbaren Oberflächen ---------- */
+// (a) JS-Helper flzBqFormatDateDe in main.js UND ibf.js (Fallback, da ibf.js separat getestet wird)
+assert.match(script, /globalThis\.flzBqFormatDateDe\s*=\s*globalThis\.flzBqFormatDateDe\s*\|\|/, 'Z23: main.js muss flzBqFormatDateDe als guarded global definieren')
+assert.match(ibfScript, /flzBqFormatDateDe/, 'Z23: ibf.js braucht flzBqFormatDateDe (Fallback/Guard)')
+// (b) sichtbare Datums-Texte im JS: Monatsvorschlag + Jahresvorschau formatiert
+assert.match(script, /formatDateDe\(proposal\.startsOn\)/, 'Z23: Monatsvorschlag-Text muss formatDateDe(proposal.startsOn) nutzen')
+assert.match(script, /formatDateDe\(proposal\.endsOn\)/, 'Z23: Monatsvorschlag-Text muss formatDateDe(proposal.endsOn) nutzen')
+assert.match(script, /formatDateDe\(month\.proposal\.startsOn\)/, 'Z23: Jahresvorschau muss formatDateDe(month.proposal.startsOn) nutzen')
+assert.match(script, /formatDateDe\(month\.proposal\.endsOn\)/, 'Z23: Jahresvorschau muss formatDateDe(month.proposal.endsOn) nutzen')
+// (c) ibf.js: Termin-Datum-Input mit Platzhalter tt.mm.jjjj
+assert.match(ibfScript, /type="date" name="termin_datum\[\]" required placeholder="tt\.mm\.jjjj"/, 'Z23: Termin-Datum-Input braucht placeholder="tt.mm.jjjj"')
+// (d) funktional: Helper liefert de-DE-Format (17.12.2026), mit/ohne Zeit
+assert.equal(globalThis.flzBqFormatDateDe('2026-12-17'), '17.12.2026', 'Z23: 2026-12-17 -> 17.12.2026')
+assert.equal(globalThis.flzBqFormatDateDe('2026-12-17T10:30:00+00:00'), '17.12.2026 10:30', 'Z23: ISO-Datetime -> 17.12.2026 10:30')
+assert.equal(globalThis.flzBqFormatDateDe('2026-12-17 10:30:00'), '17.12.2026 10:30', 'Z23: MySQL-Datetime -> 17.12.2026 10:30')
+assert.equal(globalThis.flzBqFormatDateDe(''), '', 'Z23: leer bleibt leer')
+assert.equal(globalThis.flzBqFormatDateDe('kein-datum'), 'kein-datum', 'Z23: ungültig wird durchgereicht')
+// (e) Template: sichtbare Datums-Zellen (Termine, Anmeldeschluss, Anmeldedatum, Run-Zeitraum) via $flzDatumDe
+assert.match(template, /\$flzDatumDe\s*=\s*static function/, 'Z23: Template braucht $flzDatumDe-Helper')
+assert.match(template, /\$flzDatumDe\(\(string\)\(\$termin\['datum'\] \?\? ''\)\)/, 'Z23: Termin-Datum in Übersicht muss $flzDatumDe nutzen')
+assert.match(template, /\$flzDatumDe\(\(string\)\(\$ibfFb\['anmeldeschluss'\] \?\? ''\)\)/, 'Z23: Anmeldeschluss in Übersicht muss $flzDatumDe nutzen')
+assert.match(template, /\$flzDatumDe\(\(string\)\(\$ibfAn\['sourceUpdatedAt'\] \?\? ''\)\)/, 'Z23: Anmeldedatum in Gesamtübersicht muss $flzDatumDe nutzen')
+assert.match(template, /p\(\$flzDatumDe\(\(string\)\$run\['startsOn'\]\)\); \?> bis <\?php p\(\$flzDatumDe\(\(string\)\$run\['endsOn'\]\)\)/, 'Z23: Run-Zeitraum muss $flzDatumDe nutzen')
+assert.doesNotMatch(template, /<td><\?php p\(\(string\)\(\$termin\['datum'\] \?\? ''\)\); \?>/, 'Z23: rohes Termin-Datum darf nicht mehr ausgegeben werden')
+// (f) Template: alle type="date"-Inputs mit Platzhalter tt.mm.jjjj
+{
+    const dateInputs = template.match(/<input[^>]*type="date"[^>]*>/g) || []
+    assert.ok(dateInputs.length >= 7, 'Z23: mindestens 7 date-Inputs erwartet, gefunden ' + dateInputs.length)
+    const missing = dateInputs.filter(tag => !tag.includes('placeholder="tt.mm.jjjj"'))
+    assert.equal(missing.length, 0, 'Z23: jeder date-Input braucht placeholder="tt.mm.jjjj", fehlt bei: ' + missing.join(' | ').slice(0, 200))
+}
+console.log('Z23 Deutsche Datums-Ausgabe (tt.mm.jjjj) JS contracts passed')
