@@ -77,6 +77,91 @@ final class IbfController extends Controller {
     }
 
     /**
+     * POST /api/ibf/fortbildungen — Fortbildung NC-seitig anlegen (Vertrag §11).
+     * Persistenz in flz_bq_ibf_* + signierter Rückkanal fortbildung.created an WP.
+     */
+    #[NoAdminRequired]
+    public function createFortbildung(
+        string $title = '',
+        string $kurzbeschreibung = '',
+        string $ort = '',
+        string $zielgruppe = '',
+        int $kapazitaet = 0,
+        string $anmeldeschluss = '',
+        bool $sichtbar = true,
+        array $termine = [],
+    ): JSONResponse {
+        $this->requirePlanning();
+        $result = $this->syncService->createFortbildung([
+            'title' => $title,
+            'kurzbeschreibung' => $kurzbeschreibung,
+            'ort' => $ort,
+            'zielgruppe' => $zielgruppe,
+            'kapazitaet' => $kapazitaet,
+            'anmeldeschluss' => $anmeldeschluss,
+            'sichtbar' => $sichtbar,
+            'termine' => $termine,
+        ]);
+        if (!$result['ok']) {
+            return new JSONResponse(['ok' => false, 'error' => $result['error']], 422);
+        }
+        $sync = $this->outbound->sendEvent('fortbildung.created', $result['payload']);
+        $wpPostId = (int)$result['wp_post_id'];
+        if (!empty($sync['wp_post_id']) && $wpPostId < 0) {
+            // WP hat den Post angelegt und die echte ID gemeldet (Vertrag §11).
+            if ($this->syncService->migrateFortbildungWpId($wpPostId, (int)$sync['wp_post_id'])) {
+                $wpPostId = (int)$sync['wp_post_id'];
+            }
+        }
+        return new JSONResponse([
+            'ok' => true,
+            'wp_post_id' => $wpPostId,
+            'fortbildung' => $this->syncService->getFortbildung($wpPostId) ?? $result['fortbildung'],
+            'sync' => $sync,
+        ]);
+    }
+
+    /**
+     * PUT /api/ibf/fortbildungen/{wpPostId} — Fortbildung NC-seitig bearbeiten
+     * (Vertrag §11) + signierter Rückkanal fortbildung.updated an WP.
+     */
+    #[NoAdminRequired]
+    public function updateFortbildung(
+        int $wpPostId,
+        string $title = '',
+        string $kurzbeschreibung = '',
+        string $ort = '',
+        string $zielgruppe = '',
+        int $kapazitaet = 0,
+        string $anmeldeschluss = '',
+        bool $sichtbar = true,
+        array $termine = [],
+    ): JSONResponse {
+        $this->requirePlanning();
+        $result = $this->syncService->updateFortbildung($wpPostId, [
+            'title' => $title,
+            'kurzbeschreibung' => $kurzbeschreibung,
+            'ort' => $ort,
+            'zielgruppe' => $zielgruppe,
+            'kapazitaet' => $kapazitaet,
+            'anmeldeschluss' => $anmeldeschluss,
+            'sichtbar' => $sichtbar,
+            'termine' => $termine,
+        ]);
+        if (!$result['ok']) {
+            $status = 'unknown_reference' === $result['error'] ? 404 : 422;
+            return new JSONResponse(['ok' => false, 'error' => $result['error']], $status);
+        }
+        $sync = $this->outbound->sendEvent('fortbildung.updated', $result['payload']);
+        return new JSONResponse([
+            'ok' => true,
+            'wp_post_id' => $result['wp_post_id'],
+            'fortbildung' => $result['fortbildung'],
+            'sync' => $sync,
+        ]);
+    }
+
+    /**
      * POST /api/ibf/sync/pull — initialen Vollabgleich von WP abrufen (signiert, idempotent).
      */
     #[NoAdminRequired]

@@ -87,6 +87,7 @@ final class IbfSyncRepository {
             $qb->insert('flz_bq_ibf_fortbildungen')->values([
                 'wp_post_id' => $qb->createNamedParameter((int)$fb['wp_post_id'], IQueryBuilder::PARAM_INT),
                 'title' => $qb->createNamedParameter((string)$fb['title']),
+                'kurzbeschreibung' => $qb->createNamedParameter((string)($fb['kurzbeschreibung'] ?? '')),
                 'zielgruppe' => $qb->createNamedParameter((string)($fb['zielgruppe'] ?? '')),
                 'ort' => $qb->createNamedParameter((string)($fb['ort'] ?? '')),
                 'kapazitaet' => $qb->createNamedParameter((int)($fb['kapazitaet'] ?? 0), IQueryBuilder::PARAM_INT),
@@ -102,6 +103,7 @@ final class IbfSyncRepository {
         $qb = $this->db->getQueryBuilder();
         $qb->update('flz_bq_ibf_fortbildungen')
             ->set('title', $qb->createNamedParameter((string)$fb['title']))
+            ->set('kurzbeschreibung', $qb->createNamedParameter((string)($fb['kurzbeschreibung'] ?? '')))
             ->set('zielgruppe', $qb->createNamedParameter((string)($fb['zielgruppe'] ?? '')))
             ->set('ort', $qb->createNamedParameter((string)($fb['ort'] ?? '')))
             ->set('kapazitaet', $qb->createNamedParameter((int)($fb['kapazitaet'] ?? 0), IQueryBuilder::PARAM_INT))
@@ -149,6 +151,36 @@ final class IbfSyncRepository {
             ->where($qb->expr()->eq('wp_post_id', $qb->createNamedParameter($wpPostId, IQueryBuilder::PARAM_INT)))
             ->executeStatement();
         return true;
+    }
+
+    /**
+     * Fremdschlüssel migrieren (NC-Platzhalter < 0 -> echte WP-Post-ID,
+     * Vertrag §11). Liefert true, wenn ein Datensatz umgebogen wurde.
+     */
+    public function migrateWpPostId(int $fromWpPostId, int $toWpPostId): bool {
+        if ($this->findFortbildungByWpId($toWpPostId) !== null) {
+            return false; // Ziel existiert bereits — nicht überschreiben.
+        }
+        $qb = $this->db->getQueryBuilder();
+        $qb->update('flz_bq_ibf_fortbildungen')
+            ->set('wp_post_id', $qb->createNamedParameter($toWpPostId, IQueryBuilder::PARAM_INT))
+            ->where($qb->expr()->eq('wp_post_id', $qb->createNamedParameter($fromWpPostId, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
+        return $this->findFortbildungByWpId($toWpPostId) !== null;
+    }
+
+    /**
+     * Nächste NC-seitige Platzhalter-wp_post_id (reservierter negativer Bereich,
+     * Vertrag §11): WP ersetzt sie beim Anlegen durch die echte Post-ID.
+     */
+    public function nextNegativeWpPostId(): int {
+        $max = 0;
+        foreach ($this->fortbildungen() as $fb) {
+            if ($fb['wpPostId'] < 0) {
+                $max = max($max, -$fb['wpPostId']);
+            }
+        }
+        return -($max + 1);
     }
 
     /** @return list<array<string, mixed>> */
@@ -284,6 +316,7 @@ final class IbfSyncRepository {
             'id' => (int)$row['id'],
             'wpPostId' => (int)$row['wp_post_id'],
             'title' => (string)$row['title'],
+            'kurzbeschreibung' => (string)($row['kurzbeschreibung'] ?? ''),
             'zielgruppe' => (string)$row['zielgruppe'],
             'ort' => (string)$row['ort'],
             'kapazitaet' => (int)$row['kapazitaet'],

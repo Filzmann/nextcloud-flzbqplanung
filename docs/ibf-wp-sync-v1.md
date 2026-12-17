@@ -219,6 +219,31 @@ Erfolg: `200` mit `{ "ok": true }`. Duplikate und ACKs sind idempotent.
 - LWW pro Feld: Ein Event überschreibt ein Feld nur, wenn sein `occurred_at`
   neuer ist als der gespeicherte `updated_at`-Wert des Datensatzes.
 
+## 11. Additive Erweiterungen (v1.1 — Vertragsname bleibt `ibf-wp-sync-v1`)
+
+Alle folgenden Erweiterungen sind additiv; bestehende Felder und Events bleiben
+unverändert gültig.
+
+- **Kurzbeschreibung:** Fortbildungs-Payload (§4.1) erhält das optionale Feld
+  `kurzbeschreibung` (String). Mapping: WP `post_content` ↔ NC
+  `flz_bq_ibf_fortbildungen.kurzbeschreibung` (NC-Spalte via Migration
+  `Version000006`, TEXT, Default `''`). WP→NC bei jedem Fortbildungs-Event;
+  NC→WP setzt `post_content`.
+- **NC-seitig erzeugte Fortbildungen:** Legt NC eine Fortbildung an (POST
+  `/api/ibf/fortbildungen`), vergeben NC **reservierte negative `wp_post_id`**
+  (-1, -2, …) als Platzhalter und senden `fortbildung.created` mit diesem
+  Platzhalter an WP. WP legt den Post mit einer echten positiven ID an, merkt
+  sich den Platzhalter als Post-Meta `_flz_ibf_nc_ref` und antwortet `200` mit
+  `{ "ok": true, "wp_post_id": <echte ID> }`; NC migriert daraufhin seinen
+  Datensatz auf die echte ID (UPDATE des Fremdschlüssels). Ist WP nicht
+  erreichbar, bleibt der negative Platzhalter bestehen (best effort, Retry bei
+  nächstem Event/Pull).
+- **Echo-Unterdrückung:** Wendet eine Seite ein Event der Gegenseite lokal an,
+  darf sie dabei kein Ereignis zurücksenden (WP: `Flz_Ibf_Sync::$suppress_dispatch`).
+- **UI-Rückmeldung Vollabgleich:** NC antwortet auf `POST /api/ibf/sync/pull`
+  mit `{ ok, code, fortbildungen, anmeldungen }` (Anzahlen), WP meldet das
+  Erstsync-Ergebnis als Admin-Notice mit Anzahlen.
+
 ## 10. Umgebungen
 
 Vorerst nur lokale DDEV-Instanzen (NC: `nextcloud-dev.ddev.site`, WP: DDEV unter

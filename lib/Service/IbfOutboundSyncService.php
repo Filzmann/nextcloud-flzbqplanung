@@ -52,7 +52,15 @@ final class IbfOutboundSyncService {
             if (!$ok) {
                 $this->logger->warning('IBF-Sync: Rückkanal an WP abgelehnt: HTTP {code} für {event}', ['code' => $code, 'event' => $event, 'app' => 'flzbqplanung']);
             }
-            return ['ok' => $ok, 'code' => $ok ? 'ok' : 'http_' . $code, 'http' => $code];
+            $data = json_decode((string)$response->getBody(), true);
+            $result = ['ok' => $ok, 'code' => $ok ? 'ok' : 'http_' . $code, 'http' => $code];
+            // WP liefert {"status":200,"body":{"ok":true,"wp_post_id":N}} (REST-Adapter).
+            $payload = is_array($data) ? ((array)($data['body'] ?? [])) + $data : [];
+            if ($ok && !empty($payload['wp_post_id'])) {
+                // WP meldet die echte Post-ID für NC-erzeugte Fortbildungen (Vertrag §11).
+                $result['wp_post_id'] = (int)$payload['wp_post_id'];
+            }
+            return $result;
         } catch (Throwable $e) {
             $this->logger->warning('IBF-Sync: Rückkanal an WP fehlgeschlagen: {event} ({class})', ['event' => $event, 'class' => $e::class, 'app' => 'flzbqplanung']);
             return ['ok' => false, 'code' => 'http_error', 'http' => 0];

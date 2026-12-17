@@ -49,7 +49,14 @@ final class IbfInitialSyncService {
             return $fail('http_' . $response->getStatusCode());
         }
         $data = json_decode((string)$response->getBody(), true);
-        if (!is_array($data) || ($data['contract'] ?? '') !== IbfSyncService::CONTRACT || !is_array($data['payload'] ?? null)) {
+        if (!is_array($data)) {
+            return $fail('invalid_payload');
+        }
+        // WP-REST-Adapter liefert {"status":200,"body":{...}} — beide Ebenen abbilden.
+        if (isset($data['body']) && is_array($data['body'])) {
+            $data = array_merge($data, $data['body']);
+        }
+        if (($data['contract'] ?? '') !== IbfSyncService::CONTRACT || !is_array($data['payload'] ?? null)) {
             return $fail('invalid_payload');
         }
         $error = $this->syncService->applyEvent('sync.initial', $data['payload']);

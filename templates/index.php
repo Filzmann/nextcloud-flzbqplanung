@@ -89,12 +89,41 @@ $requestStatusNames = ['requested' => 'Angefragt', 'confirmed' => 'Zugesagt', 'd
             <p><?php p($l->t('Synchronisierte Fortbildungen aus dem WordPress-Plugin flz_ibf_anmeldung inklusive Anmeldungen. Statusänderungen werden signiert an WordPress zurückgemeldet.')); ?></p>
             <p><button type="button" id="bq-ibf-pull" data-ibf-pull data-endpoint="/api/ibf/sync/pull"><?php p($l->t('Vollabgleich von WordPress abrufen')); ?></button>
             <span id="bq-ibf-pull-status" role="status" aria-live="polite"></span></p>
+            <section class="bq-card" aria-label="<?php p($l->t('Fortbildung anlegen/bearbeiten')); ?>">
+                <h2><?php p($l->t('Fortbildung anlegen/bearbeiten')); ?></h2>
+                <form id="bq-ibf-fortbildung-form" class="bq-form" data-ibf-fortbildung-form data-endpoint="/api/ibf/fortbildungen" data-method="POST" novalidate>
+                    <p><label for="bq-ibf-fb-title"><?php p($l->t('Titel')); ?></label>
+                    <input type="text" id="bq-ibf-fb-title" name="title" required maxlength="255"></p>
+                    <p><label for="bq-ibf-fb-kurzbeschreibung"><?php p($l->t('Kurzbeschreibung')); ?></label>
+                    <textarea id="bq-ibf-fb-kurzbeschreibung" name="kurzbeschreibung" rows="3"></textarea></p>
+                    <p><label for="bq-ibf-fb-ort"><?php p($l->t('Ort')); ?></label>
+                    <input type="text" id="bq-ibf-fb-ort" name="ort" maxlength="255"></p>
+                    <p><label for="bq-ibf-fb-zielgruppe"><?php p($l->t('Zielgruppe')); ?></label>
+                    <input type="text" id="bq-ibf-fb-zielgruppe" name="zielgruppe" maxlength="255"></p>
+                    <p><label for="bq-ibf-fb-kapazitaet"><?php p($l->t('Kapazität')); ?></label>
+                    <input type="number" id="bq-ibf-fb-kapazitaet" name="kapazitaet" min="0" max="9999" value="0"></p>
+                    <p><label for="bq-ibf-fb-anmeldeschluss"><?php p($l->t('Anmeldeschluss')); ?></label>
+                    <input type="date" id="bq-ibf-fb-anmeldeschluss" name="anmeldeschluss"></p>
+                    <p><label for="bq-ibf-fb-sichtbar"><input type="checkbox" id="bq-ibf-fb-sichtbar" name="sichtbar" value="1" checked> <?php p($l->t('Sichtbar im Anmeldeformular')); ?></label></p>
+                    <fieldset>
+                        <legend><?php p($l->t('Terminblöcke')); ?></legend>
+                        <div data-ibf-termine></div>
+                        <p><button type="button" data-ibf-termin-add><?php p($l->t('Terminblock hinzufügen')); ?></button></p>
+                    </fieldset>
+                    <p>
+                        <button type="submit" class="button primary"><?php p($l->t('Fortbildung speichern')); ?></button>
+                        <button type="button" data-ibf-form-reset><?php p($l->t('Zurücksetzen')); ?></button>
+                        <span id="bq-ibf-form-status" role="status" aria-live="polite"></span>
+                    </p>
+                </form>
+            </section>
             <?php if ($ibfFortbildungen === []): ?>
                 <p><?php p($l->t('Noch keine Fortbildungen synchronisiert.')); ?></p>
             <?php endif; ?>
             <?php foreach ($ibfFortbildungen as $ibfFb): ?>
-            <article class="bq-card" data-ibf-fortbildung data-wp-post-id="<?php p((string)($ibfFb['wpPostId'] ?? 0)); ?>">
+            <article class="bq-card" data-ibf-fortbildung data-wp-post-id="<?php p((string)($ibfFb['wpPostId'] ?? 0)); ?>" data-title="<?php p((string)($ibfFb['title'] ?? '')); ?>" data-kurzbeschreibung="<?php p((string)($ibfFb['kurzbeschreibung'] ?? '')); ?>" data-ort="<?php p((string)($ibfFb['ort'] ?? '')); ?>" data-zielgruppe="<?php p((string)($ibfFb['zielgruppe'] ?? '')); ?>" data-kapazitaet="<?php p((string)($ibfFb['kapazitaet'] ?? 0)); ?>" data-anmeldeschluss="<?php p((string)($ibfFb['anmeldeschluss'] ?? '')); ?>" data-sichtbar="<?php p(!empty($ibfFb['sichtbar']) ? '1' : '0'); ?>" data-termine="<?php p((string)json_encode($ibfFb['termine'] ?? [], JSON_UNESCAPED_UNICODE)); ?>">
                 <h3><?php p((string)($ibfFb['title'] ?? '')); ?></h3>
+                <p><button type="button" data-ibf-edit><?php p($l->t('Bearbeiten')); ?></button></p>
                 <p><?php p($l->t('Ort')); ?>: <?php p((string)($ibfFb['ort'] ?? '')); ?> · <?php p($l->t('Kapazität')); ?>: <?php p((string)($ibfFb['kapazitaet'] ?? 0)); ?> · <?php p($l->t('Anmeldeschluss')); ?>: <?php p((string)($ibfFb['anmeldeschluss'] ?? '')); ?></p>
                 <ul>
                 <?php foreach (($ibfFb['termine'] ?? []) as $termin): ?>

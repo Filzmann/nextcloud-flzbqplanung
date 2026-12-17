@@ -34,6 +34,8 @@ return [
         ['name' => 'ibfWebhook#health', 'url' => '/api/ibf-sync/health', 'verb' => 'POST'],
         // IBF-Planungs-API (CSRF-geschützt, Planungs-Berechtigung serverseitig).
         ['name' => 'ibf#fortbildungen', 'url' => '/api/ibf/fortbildungen', 'verb' => 'GET'],
+        ['name' => 'ibf#createFortbildung', 'url' => '/api/ibf/fortbildungen', 'verb' => 'POST'],
+        ['name' => 'ibf#updateFortbildung', 'url' => '/api/ibf/fortbildungen/{wpPostId}', 'verb' => 'PUT'],
         ['name' => 'ibf#updateAnmeldungStatus', 'url' => '/api/ibf/anmeldungen/{wpAnmeldungId}/status', 'verb' => 'POST'],
         ['name' => 'ibf#pullInitial', 'url' => '/api/ibf/sync/pull', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#status', 'url' => '/api/admin/full-access', 'verb' => 'GET'],

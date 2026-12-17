@@ -267,6 +267,128 @@ final class IbfSyncService {
     }
 
     /**
+     * NC-seitig eine Fortbildung anlegen (Vertrag §11): Platzhalter-wp_post_id
+     * aus dem reservierten negativen Bereich, Persistenz + Payload für den
+     * Rückkanal. Liefert ['ok'=>bool, ...].
+     *
+     * @return array{ok: bool, error?: string, wp_post_id?: int, payload?: array<string, mixed>, fortbildung?: array<string, mixed>}
+     */
+    public function createFortbildung(array $data): array {
+        $error = $this->validateEditableFortbildung($data);
+        if ($error !== null) {
+            return ['ok' => false, 'error' => $error];
+        }
+        $wpPostId = $this->repository->nextNegativeWpPostId();
+        $payload = $this->buildFortbildungPayload($wpPostId, $data);
+        $id = $this->repository->upsertFortbildung($payload);
+        $this->repository->replaceTermine($id, $this->sanitizeTermine((array)($payload['termine'] ?? [])));
+        return [
+            'ok' => true,
+            'wp_post_id' => $wpPostId,
+            'payload' => $payload,
+            'fortbildung' => $this->fortbildungWithTermine($wpPostId),
+        ];
+    }
+
+    /**
+     * NC-seitig eine Fortbildung bearbeiten (Vertrag §11). Unbekannte Referenz
+     * -> unknown_reference.
+     *
+     * @return array{ok: bool, error?: string, wp_post_id?: int, payload?: array<string, mixed>, fortbildung?: array<string, mixed>}
+     */
+    public function updateFortbildung(int $wpPostId, array $data): array {
+        $existing = $this->repository->findFortbildungByWpId($wpPostId);
+        if ($existing === null) {
+            return ['ok' => false, 'error' => 'unknown_reference'];
+        }
+        $merged = array_merge($existing, $data);
+        $error = $this->validateEditableFortbildung($merged);
+        if ($error !== null) {
+            return ['ok' => false, 'error' => $error];
+        }
+        $payload = $this->buildFortbildungPayload($wpPostId, $merged);
+        $id = $this->repository->upsertFortbildung($payload);
+        if (array_key_exists('termine', $data)) {
+            $this->repository->replaceTermine($id, $this->sanitizeTermine((array)($payload['termine'] ?? [])));
+        }
+        return [
+            'ok' => true,
+            'wp_post_id' => $wpPostId,
+            'payload' => $payload,
+            'fortbildung' => $this->fortbildungWithTermine($wpPostId),
+        ];
+    }
+
+    /**
+     * NC-Platzhalter-wp_post_id auf die echte WP-Post-ID migrieren (Vertrag §11).
+     */
+    public function migrateFortbildungWpId(int $fromWpPostId, int $toWpPostId): bool {
+        return $this->repository->migrateWpPostId($fromWpPostId, $toWpPostId);
+    }
+
+    /**
+     * Eine Fortbildung inkl. Terminblöcke liefern (null wenn unbekannt).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getFortbildung(int $wpPostId): ?array {
+        $fb = $this->repository->findFortbildungByWpId($wpPostId);
+        if ($fb === null) {
+            return null;
+        }
+        $fb['termine'] = $this->repository->termine((int)$fb['id']);
+        return $fb;
+    }
+
+    /** @return array<string, mixed> */
+    private function fortbildungWithTermine(int $wpPostId): array {
+        return $this->getFortbildung($wpPostId) ?? [];
+    }
+
+    /**
+     * Editierbare Fortbildungsfelder validieren (Titel Pflicht, Kapazität >= 0,
+     * Anmeldeschluss optional JJJJ-MM-TT).
+     *
+     * @return string|null Fehlercode oder null
+     */
+    private function validateEditableFortbildung(array $data): ?string {
+        if (!isset($data['title']) || trim((string)$data['title']) === '') {
+            return 'invalid_payload';
+        }
+        $kap = (int)($data['kapazitaet'] ?? 0);
+        if ($kap < 0) {
+            return 'invalid_payload';
+        }
+        $schluss = (string)($data['anmeldeschluss'] ?? '');
+        if ('' !== $schluss && preg_match('/^\d{4}-\d{2}-\d{2}$/', $schluss) !== 1) {
+            return 'invalid_payload';
+        }
+        return null;
+    }
+
+    /**
+     * Volles §4.1-Payload (inkl. kurzbeschreibung, Vertrag §11) für Persistenz
+     * und Rückkanal bauen.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildFortbildungPayload(int $wpPostId, array $data): array {
+        return [
+            'wp_post_id' => $wpPostId,
+            'title' => trim((string)$data['title']),
+            'kurzbeschreibung' => (string)($data['kurzbeschreibung'] ?? ''),
+            'zielgruppe' => (string)($data['zielgruppe'] ?? ''),
+            'ort' => (string)($data['ort'] ?? ''),
+            'kapazitaet' => max(0, (int)($data['kapazitaet'] ?? 0)),
+            'anmeldeschluss' => (string)($data['anmeldeschluss'] ?? ''),
+            'sichtbar' => !empty($data['sichtbar']),
+            'felder' => array_values((array)($data['felder'] ?? [])),
+            'termine' => $this->sanitizeTermine((array)($data['termine'] ?? [])),
+            'updated_at' => gmdate('c'),
+        ];
+    }
+
+    /**
      * Status einer Anmeldung lokal setzen (NC-seitige Änderung, wird per
      * Rückkanal an WP gemeldet).
      */
