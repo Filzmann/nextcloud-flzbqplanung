@@ -36,7 +36,7 @@ namespace FlzBqPlanning\Tests {
         public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
         public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
         public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             if ((int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');
             }
@@ -44,7 +44,7 @@ namespace FlzBqPlanning\Tests {
             $this->value['version']++;
             return $this->value;
         }
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array { $this->value['dayTimes'] = $dayTimes; $this->value['version']++; return $this->value; }
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array { $this->value['dayTimes'] = $dayTimes; $this->value['version']++; return $this->value; }
     }
 
     final class Z10VorlagenTabLayoutContractTest {
@@ -69,7 +69,7 @@ namespace FlzBqPlanning\Tests {
 
             TestRunner::test('Z10.3 Vertrag: saveTitle im Store/Repository, Controller akzeptiert modules=null als Titel-Update', static function (): void {
                 $ref = new \ReflectionMethod(\OCA\FlzBqPlanning\Contract\CurriculumTemplateStore::class, 'saveTitle');
-                assertTrue($ref->getNumberOfParameters() === 3, 'saveTitle(title, expectedVersion, actorUid)');
+                assertTrue($ref->getNumberOfParameters() === 4, 'saveTitle(title, expectedVersion, actorUid, templateKey = null) — Z32: 4. Param templateKey');
                 assertTrue(method_exists(\OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository::class, 'saveTitle'), 'Repository implementiert saveTitle');
                 $controller = file_get_contents(dirname(__DIR__) . '/lib/Controller/CurriculumTemplateController.php');
                 assertTrue(str_contains($controller, '$modules === null'), 'Controller: modules=null -> Titel-only-Pfad');

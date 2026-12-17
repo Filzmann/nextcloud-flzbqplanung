@@ -365,9 +365,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Chip nach serverseitigem Move aktualisieren (Wochentag + Startzeit aus der Antwort).
     const applyServerModule = (chip, data) => {
         const modules = Array.isArray(data?.modules) ? data.modules : []
-        const serverModule = modules.find(m => String(m.id) === String(chip.dataset.moduleId))
+        // Z31: Server-Zeile matchen per Platzierungs-ID ODER globaler Modul-ID
+        // (Pool-Chips tragen anfangs die globale ID, bis die Platzierung angelegt ist).
+        const serverModule = modules.find(m => String(m.id) === String(chip.dataset.moduleId) || String(m.moduleId ?? '') === String(chip.dataset.moduleId))
         if (serverModule) {
             if (serverModule.moduleId !== undefined) chip.dataset.globalModuleId = String(serverModule.moduleId)
+            // Z31: Platzierungs-ID uebernehmen, damit kuenftige Moves/Updates die Zeile treffen
+            chip.dataset.moduleId = String(serverModule.id)
             if (serverModule.dayIndex !== undefined) chip.dataset.dayIndex = serverModule.dayIndex === null ? '' : String(serverModule.dayIndex)
             else if (serverModule.weekday !== undefined) chip.dataset.dayIndex = serverModule.weekday === null ? '' : String(serverModule.weekday)
             if (serverModule.startsAt !== undefined) chip.dataset.startsAt = serverModule.startsAt === null ? '' : String(serverModule.startsAt)
@@ -398,7 +402,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const poolCount = app.querySelector('[data-planer-pool-count]')
         if (poolCount) {
             const pool = zoneOf('')
-            poolCount.textContent = String(pool && pool.children ? pool.children.length : '')
+            // Z31: nur Modul-Chips zaehlen (das <details>-Pool enthaelt z. B. noch das <summary>)
+            const kids = pool && pool.children ? Array.from(pool.children) : []
+            const chipCount = kids.filter(c => c.matches && c.matches('[data-planer-module]')).length
+            poolCount.textContent = String(chipCount || (pool && pool.children ? pool.children.length : ''))
         }
     }
     if (planerZones.length > 0) {
@@ -750,7 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const expectedVersion = Number(curriculumVersionInput?.value || 0)
             planerNotice.info(translate('flzbqplanung', 'Tageszeiten werden gespeichert …'))
             try {
-                const response = await fetch(OC.generateUrl('/apps/flzbqplanung/api/curriculum-template/day-times'), {
+                const response = await fetch(OC.generateUrl('/apps/flzbqplanung/api/curriculum-template/day-times' + templateQuery()), {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
                     body: JSON.stringify({ dayTimes, expectedVersion }),
@@ -1067,6 +1074,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.matches('form[data-curriculum-template-form]')) {
             // Titelfeld oben im Vorlagen-Tab: nur title + expectedVersion (Titel-only-Update, Module bleiben serverseitig unveraendert).
             payload.expectedVersion = Number(formData.get('expectedVersion'))
+            // Z32: Ziel-Vorlage aus dem Dropdown mitfuehren (?template=<key>)
+            form.dataset.endpoint = '/api/curriculum-template' + templateQuery()
         }
         for (const field of ['workdayCount', 'startWeekday', 'defaultCapacity', 'capacity', 'version', 'minutes', 'additionalCapacity', 'lecturerId', 'runVersion', 'moduleVersion', 'moduleId', 'expectedVersion']) {
             if (field in payload) payload[field] = Number(payload[field])

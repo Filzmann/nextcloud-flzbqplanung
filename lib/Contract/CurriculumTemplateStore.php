@@ -67,7 +67,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function saveTitle(string $title, int $expectedVersion, string $actorUid): array;
+    public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array;
 
     /**
      * Zentrale Tages-Uhrzeiten der Vorlage speichern (ein Paar start/end gilt
@@ -79,7 +79,7 @@ interface CurriculumTemplateStore {
      * @param array{start:string,end:string} $dayTimes
      * @return array<string,mixed>
      */
-    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array;
+    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array;
 
     /**
      * Z28: Neue, leere Curriculum-Vorlage mit eindeutigem Schluessel anlegen

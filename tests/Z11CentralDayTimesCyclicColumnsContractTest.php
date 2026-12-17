@@ -44,7 +44,7 @@ namespace FlzBqPlanning\Tests {
         public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
         public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
         public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             if ((int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');
             }
@@ -52,7 +52,7 @@ namespace FlzBqPlanning\Tests {
             $this->value['version']++;
             return $this->value;
         }
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             $this->calls[] = ['saveDayTimes', $dayTimes, $expectedVersion];
             if ((int)$this->value['version'] !== ($expectedVersion ?? (int)$this->value['version'])) {
                 throw new ConflictException('version_conflict');

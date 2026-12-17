@@ -111,8 +111,8 @@ namespace FlzBqPlanning\Tests {
             return $this->templates[$key];
         }
 
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array { return $this->templates['central']; }
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array { return $this->templates['central']; }
     }
 
     final class Z30GlobalModuleLibraryContractTest {

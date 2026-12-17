@@ -283,10 +283,16 @@ final class CurriculumTemplateService {
             throw new DomainException('Das Vorlagenmodul wurde nicht gefunden.');
         }
         $dayIndex = $this->normalizeDayIndex($dayIndex);
-        $current = $store->current();
+        // Z31: Lookup in der ZIEL-Vorlage (templateKey) — Pool-Chips tragen die
+        // globale Modul-ID, die in central als Platzierungs-ID nicht vorkommt.
+        $key = trim((string)$templateKey);
+        $current = $key === '' ? $store->current() : $store->findByKey($key);
+        if ($current === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
         $existing = null;
         foreach (is_array($current['modules'] ?? null) ? $current['modules'] : [] as $row) {
-            if ((int)($row['id'] ?? 0) === $moduleId) {
+            if ((int)($row['id'] ?? 0) === $moduleId || (int)($row['moduleId'] ?? 0) === $moduleId) {
                 $existing = $row;
                 break;
             }
@@ -328,11 +334,16 @@ final class CurriculumTemplateService {
         $color = $this->normalizeColor((string)($data['color'] ?? ''));
         $dayIndex = $this->normalizeDayIndex($data['dayIndex'] ?? ($data['weekday'] ?? null));
         $expectedVersion = isset($data['expectedVersion']) ? (int)$data['expectedVersion'] : null;
-        $current = $store->current();
+        // Z31: Ziel-Vorlage statt immer central
+        $uKey = trim((string)$templateKey);
+        $current = $uKey === '' ? $store->current() : $store->findByKey($uKey);
+        if ($current === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
         $dayTimes = $this->normalizeDayTimes($current['dayTimes'] ?? $this->defaultDayTimes());
         $existing = null;
         foreach (is_array($current['modules'] ?? null) ? $current['modules'] : [] as $row) {
-            if ((int)($row['id'] ?? 0) === $moduleId) {
+            if ((int)($row['id'] ?? 0) === $moduleId || (int)($row['moduleId'] ?? 0) === $moduleId) {
                 $existing = $row;
                 break;
             }
@@ -350,7 +361,7 @@ final class CurriculumTemplateService {
      *
      * @return array<string,mixed>
      */
-    public function rename(CurriculumTemplateStore $store, string $title, int $expectedVersion, string $actorUid): array {
+    public function rename(CurriculumTemplateStore $store, string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         $title = trim($title);
         if ($title === '' || strlen($title) > 128) {
             throw new DomainException('Die Curriculum-Vorlage benötigt einen kurzen Titel.');
@@ -362,10 +373,13 @@ final class CurriculumTemplateService {
         if ($actorUid === '') {
             throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
         }
-        if ($store->current() === null) {
+        // Z32: Ziel-Vorlage aus dem Request (templateKey), nicht immer central
+        $rKey = trim((string)$templateKey);
+        $tpl = $rKey === '' ? $store->current() : $store->findByKey($rKey);
+        if ($tpl === null) {
             throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
         }
-        return $store->saveTitle($title, $expectedVersion, $actorUid);
+        return $store->saveTitle($title, $expectedVersion, $actorUid, $rKey === '' ? null : $rKey);
     }
 
     /**
@@ -375,16 +389,19 @@ final class CurriculumTemplateService {
      * @param mixed $data
      * @return array<string,mixed>
      */
-    public function saveDayTimes(CurriculumTemplateStore $store, mixed $data, ?int $expectedVersion, string $actorUid): array {
+    public function saveDayTimes(CurriculumTemplateStore $store, mixed $data, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         $actorUid = trim($actorUid);
         if ($actorUid === '') {
             throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
         }
-        if ($store->current() === null) {
+        // Z32: Ziel-Vorlage aus dem Request (templateKey), nicht immer central
+        $dKey = trim((string)$templateKey);
+        $tpl = $dKey === '' ? $store->current() : $store->findByKey($dKey);
+        if ($tpl === null) {
             throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
         }
         $dayTimes = $this->normalizeDayTimes($data);
-        return $store->saveDayTimes($dayTimes, $expectedVersion, $actorUid);
+        return $store->saveDayTimes($dayTimes, $expectedVersion, $actorUid, $dKey === '' ? null : $dKey);
     }
 
     /**

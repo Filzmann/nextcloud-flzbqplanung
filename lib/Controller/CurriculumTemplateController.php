@@ -72,6 +72,7 @@ final class CurriculumTemplateController extends Controller {
                 $title,
                 $expectedVersion,
                 $this->authorization->actorUid(),
+                $this->templateKeyFromRequest(),
             ));
         }
         if ($title === null || $modules === null || $expectedVersion === null) {
@@ -177,6 +178,7 @@ final class CurriculumTemplateController extends Controller {
             $dayTimes,
             $expectedVersion,
             $this->authorization->actorUid(),
+            $this->templateKeyFromRequest(),
         ));
     }
 

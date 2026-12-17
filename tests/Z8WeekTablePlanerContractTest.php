@@ -81,7 +81,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             if ((int)$this->value['version'] !== $expectedVersion) {
                 throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
             }
@@ -90,7 +90,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');
             }

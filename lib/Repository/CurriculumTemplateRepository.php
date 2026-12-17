@@ -596,12 +596,13 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return true;
     }
 
-    public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+    public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         $this->db->beginTransaction();
         try {
-            $templateId = $this->centralTemplateId();
-            $current = $this->current();
-            if ($current === null || (int)$current['version'] !== $expectedVersion) {
+            // Z32: Ziel-Vorlage aus dem Request (templateKey), nicht immer central
+            $tpl = $this->requireKey($templateKey);
+            $templateId = (int)$tpl['id'];
+            if ((int)$tpl['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');
             }
             $qb = $this->db->getQueryBuilder();
@@ -615,16 +616,17 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $this->db->rollBack();
             throw $error;
         }
-        return $this->requireCurrent();
+        return $this->requireKey($templateKey);
     }
 
-    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         $this->db->beginTransaction();
         try {
-            $templateId = $this->centralTemplateId();
+            // Z32: Ziel-Vorlage aus dem Request (templateKey), nicht immer central
+            $tpl = $this->requireKey($templateKey);
+            $templateId = (int)$tpl['id'];
             if ($expectedVersion !== null) {
-                $current = $this->current();
-                if ($current === null || (int)$current['version'] !== $expectedVersion) {
+                if ((int)$tpl['version'] !== $expectedVersion) {
                     throw new ConflictException('version_conflict');
                 }
             }
@@ -640,7 +642,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $this->db->rollBack();
             throw $error;
         }
-        return $this->requireCurrent();
+        return $this->requireKey($templateKey);
     }
 
     /**

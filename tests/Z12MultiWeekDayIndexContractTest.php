@@ -96,12 +96,12 @@ namespace FlzBqPlanning\Tests {
             $this->value['version']++;
             return $this->value;
         }
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             $this->value['title'] = $title;
             $this->value['version']++;
             return $this->value;
         }
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             $this->value['dayTimes'] = $dayTimes;
             $this->value['version']++;
             return $this->value;

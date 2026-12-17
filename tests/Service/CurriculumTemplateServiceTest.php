@@ -104,7 +104,7 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
     }
 
 
-    public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+    public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         if ((int)$this->value['version'] !== $expectedVersion) {
             throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
         }
@@ -112,7 +112,7 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
         $this->value['version']++;
         return $this->value;
     }
-    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
         $this->calls[] = ['saveDayTimes', $dayTimes, $expectedVersion];
         if ($this->value === null) {
             throw new \DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');

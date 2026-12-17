@@ -55,8 +55,8 @@ namespace FlzBqPlanning\Tests {
         public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
         public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
         public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
-        public function saveTitle(string $title, int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
-        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
+        public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array { return $this->templates['central']; }
+        public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid, ?string $templateKey = null): array { return $this->templates['central']; }
     }
 
     final class Z28TemplateCreateDeleteContractTest {

@@ -696,7 +696,7 @@ globalThis.fetch = async (url, options) => {
     return { ok: true, json: async () => ({ data: { version: 3 } }) }
 }
 await fire('submit', { target: curriculumForm, preventDefault() {} })
-assert.equal(requests.at(-1).url, '/nextcloud/apps/flzbqplanung/api/curriculum-template')
+assert.equal(requests.at(-1).url, '/nextcloud/apps/flzbqplanung/api/curriculum-template?template=central', 'Z32: Titelfeld-Submit traegt ?template=central')
 assert.deepEqual(JSON.parse(requests.at(-1).options.body), {
     title: 'Live Fix Check',
     expectedVersion: 2,
@@ -2717,3 +2717,100 @@ assert.equal(requests.length, 0, 'Z30: ohne globalModuleId darf kein Request feu
 
 globalThis.fetch = z30FetchBase
 console.log('Z30 Globale Modul-Bibliothek (Pool, globalModuleId, globales Loeschen mit Dialog) JS contracts passed')
+
+/* ---------- Z31: Pool-Drag in NEUER Vorlage — globale Modul-ID wird in Ziel-Vorlage aufgeloest ---------- */
+// (a) funktional: Pool-Chip mit globaler Modul-ID (42) in Vorlage "neue-vorlage-2" auf Kurstag 3 ziehen
+{
+    const chipZ31 = makePlanerChip(planerZones[0], 42, '', '#123456')
+    chipZ31.dataset.globalModuleId = '42'
+    chipZ31.dataset.startsAt = ''
+    chipZ31.dataset.minutes = '60'
+    chipZ31.dataset.title = 'Pflege X'
+    chipZ31.style = {}
+
+    const z31FetchBase = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/modules/42/move')) {
+            return { ok: true, status: 200, json: async () => ({ data: { modules: [{ id: 99, moduleId: 42, dayIndex: 3, startsAt: '08:00', minutes: 60, title: 'Pflege X' }] } }) }
+        }
+        if (String(url).includes('/modules/99/move')) {
+            return { ok: true, status: 200, json: async () => ({ data: { modules: [{ id: 99, moduleId: 42, dayIndex: null, startsAt: null, minutes: 60, title: 'Pflege X' }] } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: {} }) }
+    }
+    templatesBarEl.dataset.selectedTemplateKey = 'neue-vorlage-2'
+
+    const dt31 = { _d: {}, setData(t, v) { this._d[t] = v }, getData(t) { return this._d[t] ?? '' }, effectAllowed: '', dropEffect: '' }
+    await fire('dragstart', { target: chipZ31, dataTransfer: dt31 })
+    assert.equal(dt31._d['text/plain'], '42', 'Z31: dragstart traegt die globale Modul-ID (42)')
+    requests.length = 0
+    await fire('dragover', { target: planerZones[3], dataTransfer: dt31, preventDefault() {} })
+    await fire('drop', { target: planerZones[3], dataTransfer: dt31, preventDefault() {} })
+    await flush()
+    const move31 = requests.find(r => r.url.includes('/api/curriculum-template/modules/42/move'))
+    assert.ok(move31, 'Z31: Move-Request mit GLOBALER Modul-ID 42 fehlt')
+    assert.ok(String(move31.url).includes('template=neue-vorlage-2'), 'Z31: Move-URL enthaelt template=neue-vorlage-2, got ' + move31.url)
+    assert.equal(move31.options.method, 'POST', 'Z31: Move ist POST')
+    assert.equal(move31.options.headers.requesttoken, OC.requestToken, 'Z31: Move traegt CSRF requesttoken')
+    assert.deepEqual(JSON.parse(move31.options.body), { dayIndex: 3, beforeModuleId: null }, 'Z31: Move-Payload dayIndex=3')
+    assert.ok(planerZones[3].children.includes(chipZ31), 'Z31: Chip liegt nach Drop in der Kurstag-3-Zone')
+    assert.equal(chipZ31.dataset.moduleId, '99', 'Z31: applyServerModule uebernimmt die Platzierungs-ID (99)')
+    assert.equal(chipZ31.dataset.globalModuleId, '42', 'Z31: globale Modul-ID bleibt 42')
+    assert.equal(chipZ31.dataset.dayIndex, '3', 'Z31: dataset.dayIndex=3 nach Server-Antwort')
+    assert.equal(poolCountEl.textContent, String(planerZones[0].children.filter(c => c.matches('[data-planer-module]')).length), 'Z31: Pool-Zaehler wird nach Drop sofort aktualisiert (nur Modul-Chips)')
+
+    // (b) zurueck in den Pool: Move mit Platzierungs-ID 99, dayIndex null, template bleibt neue-vorlage-2
+    requests.length = 0
+    await fire('dragstart', { target: chipZ31, dataTransfer: dt31 }) // neuer Drag -> ID jetzt 99 (Platzierung)
+    assert.equal(dt31._d['text/plain'], '99', 'Z31: erneuter dragstart traegt die Platzierungs-ID (99)')
+    await fire('dragover', { target: planerZones[0], dataTransfer: dt31, preventDefault() {} })
+    await fire('drop', { target: planerZones[0], dataTransfer: dt31, preventDefault() {} })
+    await flush()
+    const move31back = requests.find(r => r.url.includes('/api/curriculum-template/modules/99/move'))
+    assert.ok(move31back, 'Z31: Rueck-Move mit Platzierungs-ID 99 fehlt')
+    assert.ok(String(move31back.url).includes('template=neue-vorlage-2'), 'Z31: Rueck-Move-URL enthaelt template=neue-vorlage-2, got ' + move31back.url)
+    assert.equal(JSON.parse(move31back.options.body).dayIndex, null, 'Z31: Rueck-Move payload dayIndex=null (ungeplant)')
+    assert.ok(planerZones[0].children.includes(chipZ31), 'Z31: Chip liegt nach Rueck-Drop wieder im Pool')
+    assert.equal(chipZ31.dataset.dayIndex, '', 'Z31: dataset.dayIndex nach Rueck-Move leer (Pool)')
+
+    globalThis.fetch = z31FetchBase
+    templatesBarEl.dataset.selectedTemplateKey = 'central'
+}
+
+// (c) Struktur: applyServerModule matched Server-Zeile per moduleId-Fallback und setzt Platzierungs-ID
+{
+    const script = String(await (async () => (await import('node:fs')).promises.readFile(new URL('../js/main.js', import.meta.url), 'utf8'))())
+    assert.match(script, /String\(m\.moduleId \?\? ''\) === String\(chip\.dataset\.moduleId\)/, 'Z31: applyServerModule ohne moduleId-Fallback')
+    assert.match(script, /chip\.dataset\.moduleId = String\(serverModule\.id\)/, 'Z31: applyServerModule setzt die Platzierungs-ID nicht')
+}
+console.log('Z31 Pool-Drag in neuer Vorlage (globale ID -> Platzierung, template=key) JS contracts passed')
+
+/* ---------- Z32: Vorlagennamen/Tageszeiten speichern gegen die ausgewaehlte Vorlage (?template=<key>) ---------- */
+{
+    // (a) Titelfeld-Submit in non-central Vorlage -> URL mit ?template=vorlage-b
+    templatesBarEl.dataset.selectedTemplateKey = 'vorlage-b'
+    curriculumForm.dataset.endpoint = '/api/curriculum-template'
+    curriculumForm.fields.title = 'Vorplanung 2027'
+    curriculumForm.fields.expectedVersion = '1'
+    requests.length = 0
+    await fire('submit', { target: curriculumForm, preventDefault() {} })
+    const titleReq = requests.at(-1)
+    assert.ok(String(titleReq.url).endsWith('/api/curriculum-template?template=vorlage-b'), 'Z32: Titelfeld-URL ohne template=vorlage-b, got ' + titleReq.url)
+    assert.equal(titleReq.options.method, 'PUT', 'Z32: Titelfeld-Save ist PUT')
+    assert.equal(JSON.parse(titleReq.options.body).title, 'Vorplanung 2027', 'Z32: Titel im Payload')
+    assert.equal(JSON.parse(titleReq.options.body).expectedVersion, 1, 'Z32: expectedVersion=1 (Version der neuen Vorlage)')
+
+    // (b) zentral bleibt default
+    templatesBarEl.dataset.selectedTemplateKey = 'central'
+    curriculumForm.dataset.endpoint = '/api/curriculum-template'
+    requests.length = 0
+    await fire('submit', { target: curriculumForm, preventDefault() {} })
+    assert.ok(String(requests.at(-1).url).endsWith('/api/curriculum-template?template=central'), 'Z32: central-URL erwartet, got ' + requests.at(-1).url)
+
+    // (c) Struktur: day-times-Request traegt templateQuery()
+    const script = String(await (async () => (await import('node:fs')).promises.readFile(new URL('../js/main.js', import.meta.url), 'utf8'))())
+    assert.match(script, /day-times'\s*\+\s*templateQuery\(\)/, 'Z32: day-times-Request ohne templateQuery()')
+    assert.match(script, /data-curriculum-template-form[\s\S]{0,400}?templateQuery\(\)/, 'Z32: Titelfeld-Submit ohne templateQuery()')
+}
+console.log('Z32 Vorlagennamen speichern gegen Ziel-Vorlage (?template=<key>) JS contracts passed')
