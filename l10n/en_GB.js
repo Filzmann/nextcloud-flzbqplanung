@@ -316,4 +316,10 @@ OC.L10N.register("flzbqplanung", {
     "Der Vorlagenschlüssel ist ungültig.": "The template key is invalid.",
     "Der Vorlagenschlüssel ist bereits vergeben.": "The template key is already taken.",
     "Die angelegte Curriculum-Vorlage wurde nicht gefunden.": "The newly created curriculum template was not found.",
+    "Das Modul wurde nicht gefunden.": "The module was not found.",
+    "Der Modulschlüssel ist bereits vergeben.": "The module key is already taken.",
+    "Modul löschen": "Delete module",
+    "Modul löschen?": "Delete module?",
+    "Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.": "Module “{title}” ({minutes} min) will be deleted GLOBALLY — from the library and from ALL templates including all placements. This cannot be undone.",
+    "Das Modul konnte nicht gelöscht werden.": "The module could not be deleted.",
 }, "nplurals=2; plural=(n != 1);");

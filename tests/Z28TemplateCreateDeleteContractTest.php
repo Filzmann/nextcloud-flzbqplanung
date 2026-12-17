@@ -27,6 +27,15 @@ namespace FlzBqPlanning\Tests {
 
         public function findByKey(string $key): ?array { return $this->templates[$key] ?? null; }
 
+
+        public function poolModules(int $templateId): array {
+            $placed = array_map(static fn($m) => (string)($m['moduleId'] ?? $m['id'] ?? ''), ($this->value ?? [])['modules'] ?? ($this->templates['central']['modules'] ?? []));
+            return array_values(array_filter($this->globalModules ?? [], static fn($m) => !in_array((string)$m['id'], $placed, true)));
+        }
+        public function deleteModule(int $moduleId, string $actorUid): bool {
+            if (isset($this->value)) { $this->value['modules'] = array_values(array_filter($this->value['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } elseif (isset($this->templates)) { foreach ($this->templates as $k => $t) { $this->templates[$k]['modules'] = array_values(array_filter($t['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } }
+            return true;
+        }
         public function create(string $key, string $title, string $actorUid): array {
             if (isset($this->templates[$key])) {
                 throw new DomainException('Der Vorlagenschlüssel ist bereits vergeben.');
@@ -43,9 +52,9 @@ namespace FlzBqPlanning\Tests {
         }
 
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array { return $this->templates['central']; }
-        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array { return $this->templates['central']; }
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array { return $this->templates['central']; }
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
+        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->templates['central']; }
         public function saveTitle(string $title, int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
         public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
     }

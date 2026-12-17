@@ -33,6 +33,18 @@ final class CurriculumTemplateController extends Controller {
         parent::__construct(Application::APP_ID, $request);
     }
 
+    /**
+     * Z30: Ziel-Vorlage aus dem Request (?template=<key> bzw. Body-Feld),
+     * Default zentrale Vorlage.
+     */
+    private function templateKeyFromRequest(): ?string {
+        $key = $this->request->getParam('template', null);
+        if (is_string($key) && trim($key) !== '') {
+            return trim($key);
+        }
+        return null;
+    }
+
     /** Lokalisierung fachlicher Texte; im Test ohne IL10N identity. */
     private function t(string $text): string
     {
@@ -97,6 +109,7 @@ final class CurriculumTemplateController extends Controller {
             $this->templates,
             $module,
             $this->authorization->actorUid(),
+            $this->templateKeyFromRequest(),
         ));
     }
 
@@ -114,6 +127,7 @@ final class CurriculumTemplateController extends Controller {
             $beforeModuleId,
             $this->authorization->actorUid(),
             $startsAt,
+            $this->templateKeyFromRequest(),
         ));
     }
 
@@ -139,6 +153,7 @@ final class CurriculumTemplateController extends Controller {
             $moduleId,
             $module,
             $this->authorization->actorUid(),
+            $this->templateKeyFromRequest(),
         ));
     }
 
@@ -198,6 +213,34 @@ final class CurriculumTemplateController extends Controller {
         ));
     }
 
+    /**
+     * Z30: GET /api/curriculum-template/pool?template=<key> — Pool der
+     * Vorlage: alle globalen Module, die in dieser Vorlage noch nicht
+     * platziert sind. CSRF nicht noetig (GET, read-only), planning.
+     */
+    #[NoAdminRequired, NoCSRFRequired]
+    public function pool(): JSONResponse {
+        return $this->respond(fn (): array => ['pool' => $this->service->poolModules(
+            $this->templates,
+            $this->templateKeyFromRequest(),
+            $this->authorization->actorUid(),
+        )]);
+    }
+
+    /**
+     * Z30: DELETE /api/curriculum-template/modules/{moduleId}?template=<key> —
+     * globales Modul loeschen (inkl. aller Platzierungen in allen Vorlagen).
+     * CSRF-geschützt, planning.
+     */
+    #[NoAdminRequired]
+    public function deleteModule(int $moduleId): JSONResponse {
+        return $this->respond(fn (): array => $this->service->deleteModule(
+            $this->templates,
+            $moduleId,
+            $this->authorization->actorUid(),
+        ));
+    }
+
     private function respond(callable $callback): JSONResponse {
         try {
             return new JSONResponse([
@@ -213,6 +256,7 @@ final class CurriculumTemplateController extends Controller {
             $this->logger->error('Unexpected BQ curriculum-template failure.', [
                 'app' => Application::APP_ID,
                 'exceptionClass' => $error::class,
+                'exception' => $error,
             ]);
             return new JSONResponse(['error' => $this->t('Die Curriculum-Vorlage konnte nicht verarbeitet werden.')], 500);
         }

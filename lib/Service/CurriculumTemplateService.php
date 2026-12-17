@@ -237,7 +237,7 @@ final class CurriculumTemplateService {
      * @param array<string,mixed> $data
      * @return array<string,mixed>
      */
-    public function addModule(CurriculumTemplateStore $store, array $data, string $actorUid): array {
+    public function addModule(CurriculumTemplateStore $store, array $data, string $actorUid, ?string $templateKey = null): array {
         $actorUid = trim($actorUid);
         if ($actorUid === '') {
             throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
@@ -265,7 +265,7 @@ final class CurriculumTemplateService {
         } elseif (preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $moduleKey) !== 1 || in_array($moduleKey, $existingKeys, true)) {
             throw new DomainException('Der Modulschlüssel ist ungültig oder bereits vergeben.');
         }
-        return $store->addModule($moduleKey, $title, $minutes, $color, $dayIndex, $actorUid, $slot['startsAt'], $slot['endsAt']);
+        return $store->addModule($moduleKey, $title, $minutes, $color, $dayIndex, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey);
     }
 
     /**
@@ -274,7 +274,7 @@ final class CurriculumTemplateService {
      *
      * @return array<string,mixed>
      */
-    public function moveModule(CurriculumTemplateStore $store, int $moduleId, mixed $dayIndex, ?int $beforeModuleId, string $actorUid, mixed $startsAt = null): array {
+    public function moveModule(CurriculumTemplateStore $store, int $moduleId, mixed $dayIndex, ?int $beforeModuleId, string $actorUid, mixed $startsAt = null, ?string $templateKey = null): array {
         $actorUid = trim($actorUid);
         if ($actorUid === '') {
             throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
@@ -300,7 +300,7 @@ final class CurriculumTemplateService {
         // in den Pool (kein Wochentag) wandert das Modul ohne Zeit.
         $rawStart = $dayIndex === null ? null : ($startsAt !== null ? $startsAt : ($existing['startsAt'] ?? null));
         $slot = $this->moduleSlot($dayIndex, $rawStart, (int)($existing['minutes'] ?? 60), $dayTimes);
-        return $store->moveModule($moduleId, $dayIndex, $beforeModuleId, $actorUid, $slot['startsAt'], $slot['endsAt']);
+        return $store->moveModule($moduleId, $dayIndex, $beforeModuleId, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey);
     }
 
     /**
@@ -309,7 +309,7 @@ final class CurriculumTemplateService {
      * @param array<string,mixed> $data
      * @return array<string,mixed>
      */
-    public function updateModule(CurriculumTemplateStore $store, int $moduleId, array $data, string $actorUid): array {
+    public function updateModule(CurriculumTemplateStore $store, int $moduleId, array $data, string $actorUid, ?string $templateKey = null): array {
         $actorUid = trim($actorUid);
         if ($actorUid === '') {
             throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
@@ -341,7 +341,7 @@ final class CurriculumTemplateService {
         // erhalten; in den Pool (kein Wochentag) wandert das Modul ohne Zeit.
         $rawStart = $dayIndex === null ? null : (array_key_exists('startsAt', $data) ? $data['startsAt'] : ($existing['startsAt'] ?? null));
         $slot = $this->moduleSlot($dayIndex, $rawStart, $minutes, $dayTimes);
-        return $store->updateModule($moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $actorUid, $slot['startsAt'], $slot['endsAt']);
+        return $store->updateModule($moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey);
     }
 
     /**
@@ -385,6 +385,42 @@ final class CurriculumTemplateService {
         }
         $dayTimes = $this->normalizeDayTimes($data);
         return $store->saveDayTimes($dayTimes, $expectedVersion, $actorUid);
+    }
+
+    /**
+     * Z30: Pool einer Vorlage — alle globalen Module, die in dieser Vorlage
+     * noch nicht platziert sind.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function poolModules(CurriculumTemplateStore $store, ?string $templateKey, string $actorUid): array {
+        $actorUid = trim($actorUid);
+        if ($actorUid === '') {
+            throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
+        }
+        $key = trim((string)$templateKey);
+        $tpl = $key === '' ? $store->current() : $store->findByKey($key);
+        if ($tpl === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return $store->poolModules((int)($tpl['id'] ?? 0));
+    }
+
+    /**
+     * Z30: Globales Modul loeschen — entfernt es inkl. aller Platzierungen aus
+     * allen Vorlagen. Wirft DomainException, wenn das Modul nicht existiert.
+     *
+     * @return array<string,mixed>
+     */
+    public function deleteModule(CurriculumTemplateStore $store, int $moduleId, string $actorUid): array {
+        $actorUid = trim($actorUid);
+        if ($actorUid === '') {
+            throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
+        }
+        if ($moduleId <= 0 || !$store->deleteModule($moduleId, $actorUid)) {
+            throw new DomainException('Das Modul wurde nicht gefunden.');
+        }
+        return ['deleted' => true, 'moduleId' => $moduleId];
     }
 
     /**

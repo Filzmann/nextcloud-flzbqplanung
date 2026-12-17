@@ -314,6 +314,12 @@ OC.L10N.register("flzbqplanung", {
     "Der Vorlagenname darf höchstens 128 Zeichen lang sein.": "Der Vorlagenname darf höchstens 128 Zeichen lang sein.",
     "Die Vorlagenbearbeitung benötigt eine handelnde Person.": "Die Vorlagenbearbeitung benötigt eine handelnde Person.",
     "Die Curriculum-Vorlage wurde nicht gefunden.": "Die Curriculum-Vorlage wurde nicht gefunden.",
+    "Das Modul wurde nicht gefunden.": "Das Modul wurde nicht gefunden.",
+    "Der Modulschlüssel ist bereits vergeben.": "Der Modulschlüssel ist bereits vergeben.",
+    "Modul löschen": "Modul löschen",
+    "Modul löschen?": "Modul löschen?",
+    "Das Modul konnte nicht gelöscht werden.": "Das Modul konnte nicht gelöscht werden.",
+    "Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.": "Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.",
 }, "de_DE",
     {"pluralForm": "nplurals=2; plural=(n != 1);"}
 );

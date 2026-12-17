@@ -36,7 +36,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array;
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array;
 
     /**
      * Modul einem konkreten Kurstag zuordnen (dayIndex 1..workdayCount ab
@@ -48,7 +48,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array;
+    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array;
 
     /**
      * Modultitel/-dauer/-farbe/-kurstag/-startzeit aktualisieren
@@ -58,7 +58,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array;
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array;
 
     /**
      * Nur die Bezeichnung der zentralen Vorlage umbenennen (Module bleiben
@@ -87,6 +87,21 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
+    /**
+     * Z30: Globale Modul-Bibliothek — alle globalen Module, die in der
+     * Vorlage mit der ID $templateId noch NICHT platziert sind (Pool dieser
+     * Vorlage). Module ohne Platzierung erscheinen im Pool jeder Vorlage.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function poolModules(int $templateId): array;
+
+    /**
+     * Z30: Globales Modul loeschen (inkl. ALLER Platzierungen in allen
+     * Vorlagen). Liefert true, wenn geloescht.
+     */
+    public function deleteModule(int $moduleId, string $actorUid): bool;
+
     public function create(string $key, string $title, string $actorUid): array;
 
     /**

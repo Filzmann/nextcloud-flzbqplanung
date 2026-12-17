@@ -81,6 +81,11 @@ document.addEventListener('DOMContentLoaded', () => {
         url.searchParams.set('template', key || 'central')
         location.assign(url.toString())
     }
+    // Z30: Ziel-Vorlage (ausgewählt im Dropdown) an alle Modul-Endpunkte mitgeben
+    const templateQuery = () => {
+        const k = templatesBar?.dataset?.selectedTemplateKey || 'central'
+        return `?template=${encodeURIComponent(k)}`
+    }
     templateSelect?.addEventListener('change', async () => {
         const key = templateSelect.value || 'central'
         if (key === '__new') {
@@ -278,6 +283,8 @@ document.addEventListener('DOMContentLoaded', () => {
         chip.tabIndex = 0
         chip.setAttribute('data-planer-module', '')
         chip.dataset.moduleId = String(module.id || 0)
+        // Z30: globale Modul-ID (für globales Löschen) mitführen
+        chip.dataset.globalModuleId = String(module.moduleId || module.id || 0)
         chip.dataset.dayIndex = dayIndex
         chip.dataset.startsAt = module.startsAt === null || module.startsAt === undefined ? '' : String(module.startsAt)
         chip.dataset.color = String(module.color || '')
@@ -345,7 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const payload = { dayIndex: dayIndex === '' || dayIndex === null ? null : Number(dayIndex), beforeModuleId: beforeModuleId ? Number(beforeModuleId) : null }
         // Z20: startsAt null explizit mitsenden (Pool = ungeplant ohne Zeit); undefined = unveraendert lassen.
         if (startsAt !== undefined) payload.startsAt = startsAt === null ? null : String(startsAt)
-        const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/modules/${encodeURIComponent(moduleId)}/move`), {
+        const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/modules/${encodeURIComponent(moduleId)}/move${templateQuery()}`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
             body: JSON.stringify(payload),
@@ -360,6 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modules = Array.isArray(data?.modules) ? data.modules : []
         const serverModule = modules.find(m => String(m.id) === String(chip.dataset.moduleId))
         if (serverModule) {
+            if (serverModule.moduleId !== undefined) chip.dataset.globalModuleId = String(serverModule.moduleId)
             if (serverModule.dayIndex !== undefined) chip.dataset.dayIndex = serverModule.dayIndex === null ? '' : String(serverModule.dayIndex)
             else if (serverModule.weekday !== undefined) chip.dataset.dayIndex = serverModule.weekday === null ? '' : String(serverModule.weekday)
             if (serverModule.startsAt !== undefined) chip.dataset.startsAt = serverModule.startsAt === null ? '' : String(serverModule.startsAt)
@@ -604,7 +612,10 @@ document.addEventListener('DOMContentLoaded', () => {
             planerForm.reset()
             planerForm.dataset.mode = 'create'
             planerForm.dataset.moduleId = ''
-            planerForm.dataset.endpoint = '/api/curriculum-template/modules'
+            planerForm.dataset.globalModuleId = ''
+            const delBtnReset = planerForm.querySelector('[data-planer-module-delete]')
+            if (delBtnReset) delBtnReset.hidden = true
+            planerForm.dataset.endpoint = '/api/curriculum-template/modules' + templateQuery()
             planerForm.dataset.method = 'POST'
             if (planerDialogTitle) planerDialogTitle.textContent = translate('flzbqplanung', 'Neues Modul')
         }
@@ -613,7 +624,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const ds = chip.dataset
             planerForm.dataset.mode = 'edit'
             planerForm.dataset.moduleId = String(ds.moduleId || '')
-            planerForm.dataset.endpoint = `/api/curriculum-template/modules/${encodeURIComponent(ds.moduleId || '')}`
+            planerForm.dataset.globalModuleId = String(ds.globalModuleId || ds.moduleId || '')
+            const delBtn = planerForm.querySelector('[data-planer-module-delete]')
+            if (delBtn) delBtn.hidden = false
+            planerForm.dataset.endpoint = `/api/curriculum-template/modules/${encodeURIComponent(ds.moduleId || '')}` + templateQuery()
             planerForm.dataset.method = 'PUT'
             planerForm.querySelector('[name="title"]').value = ds.title || ''
             planerForm.querySelector('[name="minutes"]').value = ds.minutes || '45'
@@ -645,6 +659,40 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!planerDialog) return
             planerDialog.hidden = true
             resetPlanerDialog()
+        })
+        // Z30: globales Modul löschen — nur nach Bestaetigungs-Dialog mit Konsequenztext
+        app.querySelector('[data-planer-module-delete]')?.addEventListener('click', () => {
+            if (!planerForm) return
+            const globalModuleId = String(planerForm.dataset.globalModuleId || '')
+            if (!globalModuleId) return
+            const title = String(planerForm.querySelector('[name="title"]')?.value || '')
+            const minutes = String(planerForm.querySelector('[name="minutes"]')?.value || '0')
+            const message = translate('flzbqplanung', 'Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.', { title, minutes })
+            const heading = translate('flzbqplanung', 'Modul löschen?')
+            const run = async (ok) => {
+                if (!ok) return
+                try {
+                    const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/modules/${encodeURIComponent(globalModuleId)}${templateQuery()}`), {
+                        method: 'DELETE',
+                        headers: { requesttoken: OC.requestToken },
+                    })
+                    let result = {}
+                    try { result = await response.json() } catch (_) { result = {} }
+                    if (!response.ok && response.status !== 204) throw new Error(result.error || translate('flzbqplanung', 'Das Modul konnte nicht gelöscht werden.'))
+                    location.reload()
+                } catch (error) {
+                    if (typeof OC !== 'undefined' && OC.Notification) {
+                        OC.Notification.showTemporary(error instanceof Error ? error.message : String(error))
+                    }
+                }
+            }
+            if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirmDestructive === 'function') {
+                OC.dialogs.confirmDestructive(message, heading, OC.dialogs.YES_NO_BUTTONS, run)
+            } else if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirm === 'function') {
+                OC.dialogs.confirm(message, heading, run)
+            } else if (typeof confirm === 'function') {
+                run(confirm(message))
+            }
         })
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && planerDialog && !planerDialog.hidden) {

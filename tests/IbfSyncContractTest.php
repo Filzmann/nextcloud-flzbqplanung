@@ -133,7 +133,9 @@ namespace FlzBqPlanning\Tests {
         $logger = new IbfTestLogger();
         $service = new IbfSyncService($repo, $logger);
         $config ??= ibfConfig();
-        $controller = new IbfWebhookController(new class implements IRequest {}, new IbfSyncConfig($config), $service);
+        $controller = new IbfWebhookController(new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            }, new IbfSyncConfig($config), $service);
         return [$controller, $service, $repo, $config, $logger];
     }
 

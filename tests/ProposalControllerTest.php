@@ -78,7 +78,9 @@ TestRunner::test('proposal controller returns checked data validation errors and
     $provider = new ControllerBlockedPeriodProvider();
     $logger = new ProposalControllerLogger();
     $controller = new ProposalController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CalendarProposalService($provider, new DateProposalService()),
         new PlanningSettingsService(new ProposalControllerConfig()),
         adminAuthorization(),
@@ -106,7 +108,9 @@ TestRunner::test('proposal controller returns checked data validation errors and
 TestRunner::test('proposal controller exposes a complete annual planning overview', static function (): void {
     $provider = new ControllerBlockedPeriodProvider();
     $controller = new ProposalController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CalendarProposalService($provider, new DateProposalService()),
         new PlanningSettingsService(new ProposalControllerConfig()),
         adminAuthorization(),
@@ -133,7 +137,9 @@ TestRunner::test('proposal controller returns 403 before calendar access for an 
         new FrameworkConfig(),
     );
     $controller = new ProposalController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CalendarProposalService($provider, new DateProposalService()),
         new PlanningSettingsService(new ProposalControllerConfig()),
         $authorization,

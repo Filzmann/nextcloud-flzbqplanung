@@ -26,7 +26,9 @@ TestRunner::test('curriculum template API saves semantic modules with planning a
     $database = new InMemoryDatabase();
     $logger = new ProposalControllerLogger();
     $controller = new CurriculumTemplateController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),
@@ -62,7 +64,9 @@ TestRunner::test('curriculum template API: unvollstaendige Anfrage liefert JSON-
     // Regression BUG 1 (Live): fehlende Parameter duerfen nicht zu NCs leerer 400-Antwort
     // fuehren (clientseitiges response.json() wirft sonst V8-SyntaxError).
     $controller = new CurriculumTemplateController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CurriculumTemplateRepository(new InMemoryDatabase(), new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),
@@ -79,7 +83,9 @@ TestRunner::test('curriculum template API rejects unassigned actors before persi
     $database = new InMemoryDatabase();
     $logger = new ProposalControllerLogger();
     $denied = new CurriculumTemplateController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         new AuthorizationService(
@@ -96,7 +102,9 @@ TestRunner::test('curriculum template API rejects unassigned actors before persi
     assertSame([], $database->rows);
 
     $allowed = new CurriculumTemplateController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),

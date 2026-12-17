@@ -112,6 +112,10 @@ final class PageController extends Controller {
             'curriculumTemplate' => $capabilities['planning'] ? $this->selectedTemplate() : null,
             'curriculumTemplates' => $capabilities['planning'] ? $this->curriculumTemplates->list() : [],
             'selectedTemplateKey' => $capabilities['planning'] ? $this->selectedTemplateKey() : CurriculumTemplateRepository::CENTRAL_KEY,
+            // Z30: Pool der gewaehlten Vorlage = globale Module ohne Platzierung in dieser Vorlage
+            'poolModules' => $capabilities['planning']
+                ? $this->curriculumTemplates->poolModules((int)($this->selectedTemplate()['id'] ?? 0))
+                : [],
             'settings' => $capabilities['admin'] || $capabilities['planning'] ? $this->settingsService->current() : [],
             'lecturers' => $capabilities['teaching']
                 ? $this->teaching->lecturers()

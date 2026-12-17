@@ -356,6 +356,12 @@
   "Der Vorlagenname darf höchstens 128 Zeichen lang sein.": "Der Vorlagenname darf höchstens 128 Zeichen lang sein.",
   "Der Vorlagenschlüssel ist ungültig.": "Der Vorlagenschlüssel ist ungültig.",
   "Der Vorlagenschlüssel ist bereits vergeben.": "Der Vorlagenschlüssel ist bereits vergeben.",
-  "Die angelegte Curriculum-Vorlage wurde nicht gefunden.": "Die angelegte Curriculum-Vorlage wurde nicht gefunden."
+  "Die angelegte Curriculum-Vorlage wurde nicht gefunden.": "Die angelegte Curriculum-Vorlage wurde nicht gefunden.",
+  "Das Modul wurde nicht gefunden.": "Das Modul wurde nicht gefunden.",
+  "Der Modulschlüssel ist bereits vergeben.": "Der Modulschlüssel ist bereits vergeben.",
+  "Modul löschen": "Modul löschen",
+  "Modul löschen?": "Modul löschen?",
+  "Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.": "Modul „{title}“ ({minutes} Min.) wird GLOBal gelöscht — in der Bibliothek und in ALLEN Vorlagen inkl. aller Platzierungen. Dieser Schritt kann nicht rückgängig gemacht werden.",
+  "Das Modul konnte nicht gelöscht werden.": "Das Modul konnte nicht gelöscht werden."
  }
 }

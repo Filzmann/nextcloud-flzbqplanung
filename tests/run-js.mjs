@@ -265,6 +265,8 @@ const planerDialog = { hidden: true }
 const planerDialogStatus = { textContent: '' }
 const planerNewBtn = { addEventListener(type, callback) { planerNewListener = callback } }
 const planerDialogCloseBtn = { addEventListener(type, callback) { planerCloseListener = callback } }
+let planerModuleDeleteListener = null
+const planerModuleDeleteBtn = { addEventListener(type, callback) { if (type === 'click') planerModuleDeleteListener = callback } }
 const planerForm = {
     dataset: { endpoint: '/api/curriculum-template/modules', method: 'POST' },
     fields: {
@@ -337,6 +339,7 @@ const app = {
         if (selector === '[data-planer-dialog-status]') return planerDialogStatus
         if (selector === '[data-planer-new]') return planerNewBtn
         if (selector === '[data-planer-dialog-close]') return planerDialogCloseBtn
+        if (selector === '[data-planer-module-delete]') return planerModuleDeleteBtn
         if (selector === '#bq-planer-dialog-title') return planerDialogTitle
         if (selector === 'form[data-curriculum-template-form] input[name="expectedVersion"]') return curriculumVersionInput
         if (selector === '[data-template-select]') return templateSelectEl
@@ -1629,7 +1632,7 @@ await fire('click', { target: editTarget })
 assert.equal(planerDialog.hidden, false, 'Dialog nach Edit-Klick nicht geoeffnet')
 assert.equal(planerForm.dataset.mode, 'edit', 'Dialog-Modus nicht auf edit gesetzt')
 assert.equal(planerForm.dataset.method, 'PUT', 'HTTP-Methode nicht PUT')
-assert.match(planerForm.dataset.endpoint, /\/modules\/8$/, 'Endpoint zeigt nicht auf /modules/8')
+assert.match(planerForm.dataset.endpoint, /\/modules\/8(\?|$)/, 'Endpoint zeigt nicht auf /modules/8')
 assert.equal(planerForm.fields.title.value, 'Modul 1', 'Titel nicht vorausgefuellt')
 assert.equal(planerForm.fields.minutes.value, '90', 'Minuten nicht vorausgefuellt')
 assert.equal(planerForm.fields.dayIndex.value, '1', 'Kurstag nicht vorausgefuellt')
@@ -2650,3 +2653,67 @@ assert.ok(assignedUrls[0].includes('tab=vorlagen'), 'Z29: delete-Navigation enth
 assert.ok(assignedUrls[0].includes('template=central'), 'Z29: delete-Navigation enthaelt template=central, got ' + assignedUrls[0])
 globalThis.fetch = z29Fetch
 console.log('Z29 Vorlagen-Navigation mit tab=vorlagen JS contracts passed')
+
+/* ---------- Z30: Globale Modul-Bibliothek (Pool pro Vorlage, globalModuleId, globales Loeschen) ---------- */
+// (a) Struktur: TemplateQuery-Hinweis — Modul-URLs tragen ?template=<key> aus dem templatesBar
+{
+    const script = String(await (async () => (await import('node:fs')).promises.readFile(new URL('../js/main.js', import.meta.url), 'utf8'))())
+    assert.match(script, /templateQuery\(\)/, 'Z30: templateQuery() fehlt in main.js')
+    assert.match(script, /\/move\$\{templateQuery\(\)\}/, 'Z30: move-URL ohne templateQuery')
+    assert.match(script, /data-global-module-id|globalModuleId/, 'Z30: globalModuleId-Tracking fehlt')
+}
+
+// (b) funktional: Edit-Dialog traegt globalModuleId; Delete-Button oeffnet confirmDestructive mit Konsequenztext
+assert.ok(planerModuleDeleteListener, 'Z30: Delete-Button-Handler wurde nicht gebunden')
+const z30Dialogs = []
+const z30FetchBase = globalThis.fetch
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    return { ok: true, status: 200, json: async () => ({ data: { deleted: true, moduleId: 101 } }) }
+}
+globalThis.OC.dialogs = {
+    YES_NO_BUTTONS: ['yes', 'no'],
+    confirmDestructive: (msg, heading, buttons, cb) => { z30Dialogs.push({ msg, heading, cb }) },
+}
+templatesBarEl.dataset.selectedTemplateKey = 'central'
+planerForm.dataset.mode = 'edit'
+planerForm.dataset.globalModuleId = '101'
+planerForm.fields.title.value = 'Pflege 1'
+planerForm.fields.minutes.value = '300'
+requests.length = 0
+reloads = 0
+await planerModuleDeleteListener({ preventDefault() {} })
+assert.equal(z30Dialogs.length, 1, 'Z30: Klick auf Modul-Löschen muss genau einen Dialog oeffnen')
+assert.match(z30Dialogs[0].heading, /Modul löschen\?/, 'Z30: Dialog-Ueberschrift fehlt, got ' + z30Dialogs[0].heading)
+assert.match(z30Dialogs[0].msg, /Pflege 1/, 'Z30: Dialogtext nennt den Modultitel')
+assert.match(z30Dialogs[0].msg, /300 Min\./, 'Z30: Dialogtext nennt die Dauer')
+assert.match(z30Dialogs[0].msg, /ALLEN Vorlagen/, 'Z30: Dialogtext nennt die globale Konsequenz (alle Vorlagen)')
+assert.match(z30Dialogs[0].msg, /nicht rückgängig/, 'Z30: Dialogtext nennt Unwiderruflichkeit')
+assert.equal(requests.filter(r => r.options?.method === 'DELETE').length, 0, 'Z30: vor Bestaetigung darf kein DELETE feuern')
+
+// (c) Abbrechen -> kein Request, kein Reload
+z30Dialogs[0].cb(false)
+await flush()
+assert.equal(requests.length, 0, 'Z30: Abbrechen darf keinen Request ausloesen')
+assert.equal(reloads, 0, 'Z30: Abbrechen darf nicht reloaden')
+
+// (d) Bestaetigen -> DELETE modules/{globalId}?template=central mit CSRF + Reload
+z30Dialogs[0].cb(true)
+await flush()
+const z30Del = requests.find(r => r.options?.method === 'DELETE')
+assert.ok(z30Del, 'Z30: nach Bestaetigung muss DELETE feuern')
+assert.ok(String(z30Del.url).includes('/api/curriculum-template/modules/101'), 'Z30: DELETE-URL enthaelt globale Modul-ID, got ' + z30Del.url)
+assert.ok(String(z30Del.url).includes('template=central'), 'Z30: DELETE-URL enthaelt template=central, got ' + z30Del.url)
+assert.equal(z30Del.options.headers.requesttoken, OC.requestToken, 'Z30: DELETE traegt CSRF requesttoken')
+assert.equal(reloads, 1, 'Z30: nach erfolgreichem Loeschen muss reload ausgeloest werden')
+
+// (e) ohne globalModuleId -> kein Dialog, kein Request
+z30Dialogs.length = 0
+requests.length = 0
+planerForm.dataset.globalModuleId = ''
+await planerModuleDeleteListener({ preventDefault() {} })
+assert.equal(z30Dialogs.length, 0, 'Z30: ohne globalModuleId darf kein Dialog oeffnen')
+assert.equal(requests.length, 0, 'Z30: ohne globalModuleId darf kein Request feuern')
+
+globalThis.fetch = z30FetchBase
+console.log('Z30 Globale Modul-Bibliothek (Pool, globalModuleId, globales Loeschen mit Dialog) JS contracts passed')

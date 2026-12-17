@@ -52,17 +52,26 @@ namespace FlzBqPlanning\Tests {
         public array $calls = [];
         public function current(): ?array { return $this->value; }
         public function findByKey(string $key): ?array { return (string)$this->value['key'] === $key ? $this->value : null; }
+
+        public function poolModules(int $templateId): array {
+            $placed = array_map(static fn($m) => (string)($m['moduleId'] ?? $m['id'] ?? ''), ($this->value ?? [])['modules'] ?? ($this->templates['central']['modules'] ?? []));
+            return array_values(array_filter($this->globalModules ?? [], static fn($m) => !in_array((string)$m['id'], $placed, true)));
+        }
+        public function deleteModule(int $moduleId, string $actorUid): bool {
+            if (isset($this->value)) { $this->value['modules'] = array_values(array_filter($this->value['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } elseif (isset($this->templates)) { foreach ($this->templates as $k => $t) { $this->templates[$k]['modules'] = array_values(array_filter($t['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } }
+            return true;
+        }
         public function create(string $key, string $title, string $actorUid): array { $this->value['key'] = $key; $this->value['title'] = $title; $this->value['version'] = 1; return $this->value; }
         public function delete(string $key, string $actorUid): bool { return (string)$this->value['key'] === $key; }
         public function list(): array { return []; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->value; }
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['addModule', $dayIndex, $startsAt, $endsAt];
             $this->value['modules'][] = ['id' => 99, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
             $this->value['version']++;
             return $this->value;
         }
-        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['moveModule', $moduleId, $dayIndex, $beforeModuleId, $startsAt, $endsAt];
             foreach ($this->value['modules'] as $i => $m) {
                 if ((int)$m['id'] === $moduleId) {
@@ -74,7 +83,7 @@ namespace FlzBqPlanning\Tests {
             $this->value['version']++;
             return $this->value;
         }
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['updateModule', $moduleId, $dayIndex, $expectedVersion];
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');

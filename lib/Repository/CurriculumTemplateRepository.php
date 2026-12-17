@@ -53,7 +53,10 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             'title' => (string)$row['title'],
             'version' => (int)$row['version'],
             'dayTimes' => $this->decodeDayTimes($row),
-            'modules' => $this->modules($templateId),
+            // Z30: Pool-Module (global, in dieser Vorlage nicht platziert) mit
+            // dayIndex null anhaengen — Client rendert sie als Pool-Chips, das
+            // Template filtert Blöcke ueber dayIndex.
+            'modules' => array_merge($this->modules($templateId), $this->poolModules($templateId)),
         ];
     }
 
@@ -226,12 +229,17 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
 
     /** @return list<array{id:int,moduleKey:string,title:string,minutes:int,position:int,color:string,dayIndex:?int,weekday:?int}> */
     private function modules(int $templateId): array {
+        // Z30: Platzierungen (flz_bq_template_modules) LEFT JOIN globale Modul-Bibliothek
+        // (flz_bq_module_library) — Titel/Minuten/Farbe kommen vom globalen Modul (Fallback: Altbestand).
         $qb = $this->db->getQueryBuilder();
-        $result = $qb->select('*')
-            ->from('flz_bq_template_modules')
-            ->where($qb->expr()->eq('template_id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
-            ->orderBy('position', 'ASC')
-            ->addOrderBy('id', 'ASC')
+        $result = $qb->select('tm.id', 'tm.module_id', 'tm.module_key', 'tm.title', 'tm.minutes', 'tm.color', 'tm.position', 'tm.day_index', 'tm.weekday', 'tm.starts_at', 'tm.ends_at', 'gm.module_key AS g_module_key', 'gm.title AS g_title', 'gm.minutes AS g_minutes', 'gm.color AS g_color')
+            ->from('flz_bq_template_modules', 'tm')
+            ->leftJoin('tm', 'flz_bq_module_library', 'gm', $qb->expr()->eq('gm.id', 'tm.module_id'))
+            ->where($qb->expr()->eq('tm.template_id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+            // Z30: Pool-Zeilen (day_index NULL) bleiben in der Liste — das Template
+            // filtert Blöcke ueber dayIndex, der Pool kommt separat aus poolModules().
+            ->orderBy('tm.position', 'ASC')
+            ->addOrderBy('tm.id', 'ASC')
             ->executeQuery();
         try {
             $rows = $result->fetchAllAssociative();
@@ -267,11 +275,13 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             }
             return [
                 'id' => (int)$row['id'],
-                'moduleKey' => (string)$row['module_key'],
-                'title' => (string)$row['title'],
-                'minutes' => $minutes,
+                // Z30: moduleId = globales Modul (editieren wirkt ueberall), id = Platzierung (pro Vorlage)
+                'moduleId' => isset($row['module_id']) && $row['module_id'] !== null ? (int)$row['module_id'] : (int)$row['id'],
+                'moduleKey' => (string)($row['g_module_key'] ?? $row['module_key']),
+                'title' => (string)($row['g_title'] ?? $row['title']),
+                'minutes' => $row['g_minutes'] !== null ? (int)$row['g_minutes'] : $minutes,
                 'position' => (int)$row['position'],
-                'color' => (string)($row['color'] ?? ''),
+                'color' => (string)($row['g_color'] ?? $row['color'] ?? ''),
                 'dayIndex' => $dayIndex,
                 'weekday' => $dayIndex === null ? null : $this->weekdayFromDayIndex($dayIndex),
                 'startsAt' => $startsAt,
@@ -321,10 +331,31 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $seq[$dayIndex] ?? (((($this->startWeekday() - 1 + ($dayIndex - 1)) % 7) + 7) % 7 + 1);
     }
 
-    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        // Z30: globales Modul in flz_bq_module_library anlegen (erscheint im Pool ALLER
+        // Vorlagen), plus Platzierung in der Ziel-Vorlage (dayIndex null = Pool).
         $this->db->beginTransaction();
         try {
-            $templateId = $this->centralTemplateId();
+            $templateId = $this->templateIdForKey($templateKey);
+            $now = $this->now();
+            $g = $this->db->getQueryBuilder();
+            $g->insert('flz_bq_module_library')->values([
+                'module_key' => $g->createNamedParameter($moduleKey),
+                'title' => $g->createNamedParameter($title),
+                'minutes' => $g->createNamedParameter($minutes, IQueryBuilder::PARAM_INT),
+                'color' => $g->createNamedParameter($color),
+                'created_by' => $g->createNamedParameter($actorUid),
+                'created_at' => $g->createNamedParameter($now),
+                'updated_by' => $g->createNamedParameter($actorUid),
+                'updated_at' => $g->createNamedParameter($now),
+            ])->executeStatement();
+            $moduleId = (int)$this->db->lastInsertId('flz_bq_module_library');
+            if ($dayIndex === null) {
+                // Z30: kein Kurstag -> keine Platzierung, Modul landet nur in der
+                // globalen Bibliothek und erscheint im Pool ALLER Vorlagen.
+                $this->db->commit();
+                return $this->requireKey($templateKey);
+            }
             $position = $this->db->getQueryBuilder();
             $posResult = $position->select($position->func()->max('position', 'max_pos'))
                 ->from('flz_bq_template_modules')
@@ -338,6 +369,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $qb = $this->db->getQueryBuilder();
             $qb->insert('flz_bq_template_modules')->values([
                 'template_id' => $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT),
+                'module_id' => $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT),
                 'module_key' => $qb->createNamedParameter($moduleKey),
                 'title' => $qb->createNamedParameter($title),
                 'minutes' => $qb->createNamedParameter($minutes, IQueryBuilder::PARAM_INT),
@@ -351,19 +383,23 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $this->db->commit();
         } catch (Throwable $error) {
             $this->db->rollBack();
+            if (str_contains((string)$error->getMessage(), 'flz_bq_module_lib_key_uniq')) {
+                throw new DomainException('Der Modulschlüssel ist bereits vergeben.');
+            }
             throw $error;
         }
-        return $this->requireCurrent();
+        return $this->requireKey($templateKey);
     }
 
-    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
         $this->db->beginTransaction();
         try {
-            $templateId = $this->centralTemplateId();
-            $module = $this->moduleRow($templateId, $moduleId);
+            $templateId = $this->templateIdForKey($templateKey);
+            $module = $this->resolveModuleRow($templateId, $moduleId);
             if ($module === null) {
                 throw new DomainException('Das Vorlagenmodul wurde nicht gefunden.');
             }
+            $moduleId = (int)$module['id']; // Z30: Platzierungs-ID (bei globaler ID neu angelegt)
             $all = $this->modules($templateId);
             // Ziel-Kurstag setzen und Buckets neu nummerieren: ungeplant (null)
             // zuerst (in bisheriger Reihenfolge), dann Kurstage 1..N aufsteigend.
@@ -418,22 +454,39 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $this->db->rollBack();
             throw $error;
         }
-        return $this->requireCurrent();
+        return $this->requireKey($templateKey);
     }
 
-    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        // Z30: Titel/Minuten/Farbe werden am GLOBALEN Modul geaendert (wirken in
+        // allen Vorlagen); day_index/starts_at/ends_at bleiben Platzierung der
+        // Ziel-Vorlage. Modulschlüssel bleibt stabil.
         $this->db->beginTransaction();
         try {
-            $templateId = $this->centralTemplateId();
-            $module = $this->moduleRow($templateId, $moduleId);
+            $templateId = $this->templateIdForKey($templateKey);
+            $module = $this->resolveModuleRow($templateId, $moduleId);
             if ($module === null) {
                 throw new DomainException('Das Vorlagenmodul wurde nicht gefunden.');
             }
+            $moduleId = (int)$module['id']; // Z30: Platzierungs-ID (bei globaler ID neu angelegt)
+            $targetKey = trim((string)$templateKey);
+            $current = $targetKey === '' ? $this->current() : $this->findByKey($targetKey);
             if ($expectedVersion !== null) {
-                $current = $this->current();
                 if ($current === null || (int)$current['version'] !== $expectedVersion) {
                     throw new ConflictException('version_conflict');
                 }
+            }
+            $globalId = isset($module['module_id']) && $module['module_id'] !== null ? (int)$module['module_id'] : null;
+            if ($globalId !== null) {
+                $g = $this->db->getQueryBuilder();
+                $g->update('flz_bq_module_library')
+                    ->set('title', $g->createNamedParameter($title))
+                    ->set('minutes', $g->createNamedParameter($minutes, IQueryBuilder::PARAM_INT))
+                    ->set('color', $g->createNamedParameter($color))
+                    ->set('updated_by', $g->createNamedParameter($actorUid))
+                    ->set('updated_at', $g->createNamedParameter($this->now()))
+                    ->where($g->expr()->eq('id', $g->createNamedParameter($globalId, IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
             }
             $qb = $this->db->getQueryBuilder();
             $qb->update('flz_bq_template_modules')
@@ -451,7 +504,96 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             $this->db->rollBack();
             throw $error;
         }
-        return $this->requireCurrent();
+        return $this->requireKey($templateKey);
+    }
+
+    /**
+     * Z30: Pool einer Vorlage — alle globalen Module, die in dieser Vorlage
+     * (template_id) noch nicht platziert sind.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function poolModules(int $templateId): array {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('m.id', 'm.module_key', 'm.title', 'm.minutes', 'm.color')
+            ->from('flz_bq_module_library', 'm')
+            ->leftJoin('m', 'flz_bq_template_modules', 'tm', $qb->expr()->andX(
+                $qb->expr()->eq('tm.module_id', 'm.id'),
+                $qb->expr()->eq('tm.template_id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)),
+                $qb->expr()->isNotNull('tm.day_index'),
+            ))
+            ->where($qb->expr()->isNull('tm.id'))
+            ->orderBy('m.title', 'ASC')
+            ->addOrderBy('m.id', 'ASC')
+            ->executeQuery();
+        try {
+            $rows = $result->fetchAllAssociative();
+        } finally {
+            $result->closeCursor();
+        }
+        return array_map(static fn (array $row): array => [
+            'id' => (int)$row['id'],
+            'moduleId' => (int)$row['id'],
+            'moduleKey' => (string)$row['module_key'],
+            'title' => (string)$row['title'],
+            'minutes' => (int)$row['minutes'],
+            'color' => (string)($row['color'] ?? ''),
+            'dayIndex' => null,
+            'startsAt' => null,
+            'endsAt' => null,
+        ], $rows);
+    }
+
+    /**
+     * Z30: Globales Modul loeschen — entfernt das Modul aus der Bibliothek UND
+     * alle Platzierungen in allen Vorlagen. Liefert false, wenn das globale
+     * Modul nicht existiert.
+     */
+    public function deleteModule(int $moduleId, string $actorUid): bool {
+        $this->db->beginTransaction();
+        try {
+            $find = $this->db->getQueryBuilder();
+            $res = $find->select('id')->from('flz_bq_module_library')
+                ->where($find->expr()->eq('id', $find->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            try {
+                $exists = $res->fetchOne();
+            } finally {
+                $res->closeCursor();
+            }
+            if ($exists === false) {
+                $this->db->rollBack();
+                return false;
+            }
+            // betroffene Vorlagen fuer Versions-Bump merken
+            $tplQb = $this->db->getQueryBuilder();
+            $tplRes = $tplQb->selectDistinct('template_id')
+                ->from('flz_bq_template_modules')
+                ->where($tplQb->expr()->eq('module_id', $tplQb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            try {
+                $tplRows = $tplRes->fetchAllAssociative();
+                $affected = array_map('intval', array_column($tplRows, 'template_id'));
+            } finally {
+                $tplRes->closeCursor();
+            }
+            $delSlots = $this->db->getQueryBuilder();
+            $delSlots->delete('flz_bq_template_modules')
+                ->where($delSlots->expr()->eq('module_id', $delSlots->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            $del = $this->db->getQueryBuilder();
+            $del->delete('flz_bq_module_library')
+                ->where($del->expr()->eq('id', $del->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            foreach (array_unique($affected) as $tid) {
+                $this->bumpVersion($tid, $actorUid);
+            }
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return true;
     }
 
     public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
@@ -501,6 +643,30 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $this->requireCurrent();
     }
 
+    /**
+     * Z30: Vorlagen-ID zum Key aufloesen (null/leer = zentrale Vorlage).
+     */
+    private function templateIdForKey(?string $templateKey): int {
+        $key = trim((string)$templateKey);
+        if ($key === '') {
+            return $this->centralTemplateId();
+        }
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('id')
+            ->from('flz_bq_templates')
+            ->where($qb->expr()->eq('template_key', $qb->createNamedParameter($key)))
+            ->executeQuery();
+        try {
+            $id = $result->fetchOne();
+        } finally {
+            $result->closeCursor();
+        }
+        if ($id === false) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return (int)$id;
+    }
+
     private function centralTemplateId(): int {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('id')
@@ -519,6 +685,61 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
     }
 
     /** @return array<string,mixed>|null */
+
+    /**
+     * Z30: id aufloesen — zuerst Platzierung (id + template_id), sonst globale
+     * Modul-ID. Liefert null, wenn weder Platzierung noch globales Modul existiert.
+     */
+    private function resolveModuleRow(int $templateId, int $moduleId): ?array {
+        $row = $this->moduleRow($templateId, $moduleId);
+        if ($row !== null) {
+            return $row;
+        }
+        // Z30: moduleId kann eine globale Modul-ID sein — vorhandene Platzierung
+        // dieser Vorlage fuer dieses globale Modul suchen (unique: template_id+module_key).
+        $byModule = $this->db->getQueryBuilder();
+        $resByModule = $byModule->select('*')
+            ->from('flz_bq_template_modules')
+            ->where($byModule->expr()->eq('template_id', $byModule->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+            ->andWhere($byModule->expr()->eq('module_id', $byModule->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try {
+            $existing = $resByModule->fetchAssociative();
+        } finally {
+            $resByModule->closeCursor();
+        }
+        if ($existing !== false) {
+            return $existing;
+        }
+        $qb = $this->db->getQueryBuilder();
+        $res = $qb->select('id', 'module_key', 'title', 'minutes', 'color')
+            ->from('flz_bq_module_library')
+            ->where($qb->expr()->eq('id', $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try {
+            $global = $res->fetchAssociative();
+        } finally {
+            $res->closeCursor();
+        }
+        if ($global === false) {
+            return null;
+        }
+        // Kein Platz in dieser Vorlage -> Eintrag als unplatziert anlegen, damit
+        // update/move daran arbeiten koennen (day_index NULL = Pool).
+        $ins = $this->db->getQueryBuilder();
+        $ins->insert('flz_bq_template_modules')->values([
+            'template_id' => $ins->createNamedParameter($templateId, IQueryBuilder::PARAM_INT),
+            'module_id' => $ins->createNamedParameter((int)$global['id'], IQueryBuilder::PARAM_INT),
+            'module_key' => $ins->createNamedParameter((string)$global['module_key']),
+            'title' => $ins->createNamedParameter((string)$global['title']),
+            'minutes' => $ins->createNamedParameter((int)$global['minutes'], IQueryBuilder::PARAM_INT),
+            'position' => $ins->createNamedParameter(0, IQueryBuilder::PARAM_INT),
+            'color' => $ins->createNamedParameter((string)($global['color'] ?? '')),
+            'day_index' => $ins->createNamedParameter(null, IQueryBuilder::PARAM_INT),
+        ])->executeStatement();
+        return $this->moduleRow($templateId, (int)$this->db->lastInsertId('flz_bq_template_modules'));
+    }
+
     private function moduleRow(int $templateId, int $moduleId): ?array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')
@@ -551,6 +772,16 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
         }
         return $current;
+    }
+
+    /** @return array<string,mixed> */
+    private function requireKey(?string $templateKey): array {
+        $key = trim((string)$templateKey);
+        $tpl = $key === '' ? $this->current() : $this->findByKey($key);
+        if ($tpl === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return $tpl;
     }
 
     /**

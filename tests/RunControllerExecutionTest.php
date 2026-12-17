@@ -51,7 +51,9 @@ function runControllerFixture(?AuthorizationService $authorization = null): arra
     ], 0, 'planner-a');
     return [
         new RunController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             new RunRepository(
                 $database,
                 new RepositoryClock(),

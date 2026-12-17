@@ -107,7 +107,9 @@ namespace FlzBqPlanning\Tests {
         );
         $store = new TeachingPermissionStore();
         $controller = new TeachingController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             $store,
             new TeachingService(),
             $authorization,
@@ -150,7 +152,9 @@ TestRunner::test('teaching permission cannot mutate internal PFK pool profiles',
         'pfk' => 'flz-PFK',
     ]);
     $controller = new TeachingController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         $store = new TeachingPermissionStore(),
         new TeachingService(),
         new AuthorizationService(

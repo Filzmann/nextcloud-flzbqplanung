@@ -24,6 +24,15 @@ namespace FlzBqPlanning\Tests {
 
         public function current(): ?array { return $this->value; }
         public function findByKey(string $key): ?array { return $this->value !== null && (string)$this->value['key'] === $key ? $this->value : null; }
+
+        public function poolModules(int $templateId): array {
+            $placed = array_map(static fn($m) => (string)($m['moduleId'] ?? $m['id'] ?? ''), ($this->value ?? [])['modules'] ?? ($this->templates['central']['modules'] ?? []));
+            return array_values(array_filter($this->globalModules ?? [], static fn($m) => !in_array((string)$m['id'], $placed, true)));
+        }
+        public function deleteModule(int $moduleId, string $actorUid): bool {
+            if (isset($this->value)) { $this->value['modules'] = array_values(array_filter($this->value['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } elseif (isset($this->templates)) { foreach ($this->templates as $k => $t) { $this->templates[$k]['modules'] = array_values(array_filter($t['modules'] ?? [], static fn($m) => (int)($m['moduleId'] ?? $m['id']) !== $moduleId)); } }
+            return true;
+        }
         public function create(string $key, string $title, string $actorUid): array { $this->value = ['id' => 2, 'key' => $key, 'title' => $title, 'version' => 1, 'modules' => []]; return $this->value; }
         public function delete(string $key, string $actorUid): bool { return $this->value !== null && (string)$this->value['key'] === $key; }
 
@@ -43,7 +52,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['addModule', $moduleKey, $title, $minutes, $color, $dayIndex, $startsAt, $endsAt];
             $id = count($this->value['modules'] ?? []) + 1;
             $this->value['modules'][] = ['id' => $id, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'position' => $id - 1, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
@@ -51,7 +60,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['moveModule', $moduleId, $dayIndex, $beforeModuleId, $startsAt, $endsAt];
             foreach ($this->value['modules'] as $i => $m) {
                 if (($m['moduleKey'] ?? '') === (string)$moduleId || ($m['id'] ?? null) === $moduleId) {
@@ -64,7 +73,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
             $this->calls[] = ['updateModule', $moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $startsAt, $endsAt];
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
@@ -183,9 +192,9 @@ namespace FlzBqPlanning\Tests {
 
                 $controller = (string)file_get_contents($root . '/lib/Controller/CurriculumTemplateController.php');
                 foreach (['addModule', 'moveModule', 'updateModule'] as $method) {
-                    $pos = strpos($controller, "function {$method}(");
-                    assertTrue($pos !== false, "CurriculumTemplateController::{$method}() fehlt");
-                    $attr = substr($controller, (int)strrpos(substr($controller, 0, $pos), '#['), $pos);
+                    // Z30: Attribute direkt vor der Methodendefinition per Regex extrahieren
+                    assertTrue((bool)preg_match('/#\[([^\]]*)\]\s*\n\s*public function ' . $method . '\(/', $controller, $mm), "CurriculumTemplateController::{$method}() fehlt");
+                    $attr = $mm[1] ?? '';
                     assertTrue(str_contains($attr, 'NoAdminRequired'), "{$method}: NoAdminRequired fehlt");
                     assertTrue(!str_contains($attr, 'NoCSRFRequired'), "{$method}: CSRF-Schutz fehlt (NoCSRFRequired darf nicht gesetzt sein)");
                 }
@@ -221,8 +230,7 @@ namespace FlzBqPlanning\Tests {
                 $sig = substr($controller, $pos, 400);
                 assertTrue(str_contains($sig, 'expectedVersion'), 'Controller updateModule ohne expectedVersion-Param');
                 assertTrue(str_contains($controller, 'ConflictException') && str_contains($controller, 'STATUS_CONFLICT'), 'Controller mappt ConflictException nicht auf 409');
-                $attrStart = (int)strrpos(substr($controller, 0, $pos), '#[');
-                assertTrue(!str_contains(substr($controller, $attrStart, $pos - $attrStart), 'NoCSRFRequired'), 'PUT updateModule: CSRF-Schutz fehlt');
+                assertTrue((bool)preg_match('/#\[([^\]]*)\]\s*\n\s*public function updateModule\(/', $controller, $mm2) && !str_contains($mm2[1], 'NoCSRFRequired'), 'PUT updateModule: CSRF-Schutz fehlt');
             });
 
             TestRunner::test('IBF kategorie/farbe: Payload (Vertrag §12) + Persistenz + Sanitizing im Service', static function (): void {

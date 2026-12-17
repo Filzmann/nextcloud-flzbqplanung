@@ -16,6 +16,22 @@ final class InMemoryExpressionBuilder {
         return ['eq', $left, $right];
     }
 
+    public function andX(mixed ...$conditions): array {
+        return $this->and(...$conditions);
+    }
+
+    public function and(mixed ...$conditions): array {
+        return ['op' => 'and', 'conditions' => $conditions];
+    }
+
+    public function isNull(string $column): array {
+        return ['isNull', $column];
+    }
+
+    public function isNotNull(string $column): array {
+        return ['isNotNull', $column];
+    }
+
     public function orX(mixed ...$conditions): array {
         return ['or', $conditions];
     }
@@ -55,6 +71,10 @@ final class InMemoryDatabase implements IDBConnection {
     /** @var array<string,list<array<string,mixed>>>|null */
     private ?array $snapshot = null;
 
+    public function lastInsertId(string $table): int {
+        return $this->lastInsertId;
+    }
+
     public function getQueryBuilder(): InMemoryQueryBuilder {
         if ($this->failNextBuilder) {
             $this->failNextBuilder = false;
@@ -89,6 +109,7 @@ final class InMemoryDatabase implements IDBConnection {
         };
         $id = isset($row['id']) ? (int)$row['id'] : $this->nextId($table);
         $this->rows[$table][] = ['id' => $id, ...$row];
+        $this->lastInsertId = $id;
         return $id;
     }
 
@@ -149,6 +170,11 @@ final class InMemoryQueryBuilder {
 
     public function from(string $table, ?string $alias = null): self {
         $this->table = $table;
+        return $this;
+    }
+
+    /** Z30: LEFT JOIN — im In-Memory-Double ein No-Op (Fallback-Felder greifen). */
+    public function leftJoin(string $fromAlias, string $table, string $alias, mixed $condition): self {
         return $this;
     }
 
@@ -264,6 +290,24 @@ final class InMemoryQueryBuilder {
             $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
             return ($row[$column] ?? null) === $condition[2]
                 || (string)($row[$column] ?? '') === (string)$condition[2];
+        }
+        if (($condition[0] ?? null) === 'op' && ($condition['op'] ?? null) === 'and') {
+            foreach ($condition['conditions'] as $nested) {
+                if (!$this->matchesCondition($row, $nested)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (($condition[0] ?? null) === 'isNull') {
+            $column = (string)$condition[1];
+            $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
+            return ($row[$column] ?? null) === null;
+        }
+        if (($condition[0] ?? null) === 'isNotNull') {
+            $column = (string)$condition[1];
+            $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
+            return ($row[$column] ?? null) !== null;
         }
         if (($condition[0] ?? null) === 'or') {
             foreach ($condition[1] as $nested) {
