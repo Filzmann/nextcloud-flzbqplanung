@@ -31,8 +31,8 @@ final class Z22PlanerTimePositionContractTest {
         TestRunner::test('Z22 Template: Block rendert ZEIT vor TITEL; Block-Buttons draggable="false"', static function (): void {
             $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
             assertTrue(
-                (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-time[\s\S]{0,300}?bq-planer-module-title/', $tpl),
-                'Z22: Block-Zeile muss ZEIT vor TITEL rendern (Zeit nie per Ellipsis abgeschnitten)'
+                (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-title[\s\S]{0,300}?bq-planer-module-time/', $tpl),
+                'Z27: Block-Zeile muss TITEL vor ZEIT rendern (zwei Zeilen, Zeit nie abgeschnitten)'
             );
             assertTrue((bool)preg_match('/data-planer-earlier[^>]*draggable="false"/', $tpl), 'Z22: Chevron oben braucht draggable="false"');
             assertTrue((bool)preg_match('/data-planer-later[^>]*draggable="false"/', $tpl), 'Z22: Chevron unten braucht draggable="false"');
@@ -50,8 +50,8 @@ final class Z22PlanerTimePositionContractTest {
                 'Z22: .bq-planer-module.bq-planer-block braucht position: absolute; left/right: 2px (top = Startzeit)'
             );
             assertTrue(
-                (bool)preg_match('/\.bq-planer-block \.bq-planer-module-title::before\s*\{\s*content:\s*" — "/s', $css),
-                'Z22: Separator " — " muss vor dem Titel stehen (Zeit steht zuerst)'
+                (bool)preg_match('/\.bq-planer-block \.bq-planer-module-time\s*\{[^}]*white-space:\s*nowrap/s', $css),
+                'Z27: Zeit-Zeile muss nowrap sein (nie per Ellipsis abgeschnitten); ::before-Separator darf nicht mehr existieren'
             );
             assertTrue(
                 !preg_match('/\.bq-planer-block \.bq-planer-module-time::before/', $css),
@@ -64,7 +64,7 @@ final class Z22PlanerTimePositionContractTest {
             assertTrue((bool)preg_match('/Math\.max\(timeOffset, cursor\)/', $js), 'Z22: Layout-Formel top = max(zeitbasierter Offset, bisheriges Block-Ende) fehlt');
             assertTrue((bool)preg_match('/for \(const zone of planerZones\) layoutZone\(zone\)/', $js), 'Z22: initiales layoutZone ueber alle Zonen fehlt (sonst top:auto=0 fuer serverseitig gerenderte Bloecke)');
             assertTrue((bool)preg_match('/chip\.style\.top = top \+ \'px\'/', $js), 'Z22: layoutZone muss chip.style.top = top + \'px\' setzen');
-            assertTrue((bool)preg_match('/line\.append\(timeLabel, title\)/', $js), 'Z22: buildPlanerChip muss line.append(timeLabel, title) bauen (Zeit vor Titel)');
+            assertTrue((bool)preg_match('/line\.append\(title, timeLabel\)/', $js), 'Z27: buildPlanerChip muss line.append(title, timeLabel) bauen (Titel Zeile 1, Zeit Zeile 2)');
             assertTrue((bool)preg_match("/setAttribute\('draggable', 'false'\)/", $js), 'Z22: Block-Buttons muessen draggable="false" bekommen');
             assertTrue((bool)preg_match('/dataset\.workdayCount \?\? 10/', $js), 'Z22: JS-Default workdayCount muss 10 sein');
         });

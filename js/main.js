@@ -71,13 +71,77 @@ document.addEventListener('DOMContentLoaded', () => {
     })
 
 
-    // ---- Z17: Vorlagen-Dropdown — gewaehlte Vorlage per ?template=<key> laden ----
+    // ---- Z17/Z28: Vorlagen-Dropdown — gewaehlte Vorlage per ?template=<key> laden ----
     const templateSelect = app.querySelector('[data-template-select]')
-    templateSelect?.addEventListener('change', () => {
-        const key = templateSelect.value || 'central'
+    const templatesBar = app.querySelector('[data-templates-bar]')
+    const navigateToTemplate = (key) => {
         const url = new URL(location.href)
-        url.searchParams.set('template', key)
+        url.searchParams.set('template', key || 'central')
         location.assign(url.toString())
+    }
+    templateSelect?.addEventListener('change', async () => {
+        const key = templateSelect.value || 'central'
+        if (key === '__new') {
+            // Z28: "+ Neue Vorlage …" — serverseitig anlegen, dann auf sie wechseln.
+            const previous = templatesBar?.dataset?.selectedTemplateKey || 'central'
+            templateSelect.value = previous
+            try {
+                const response = await fetch(OC.generateUrl('/apps/flzbqplanung/api/curriculum-template/create'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+                    body: JSON.stringify({ title: translate('flzbqplanung', 'Neue Vorlage') }),
+                })
+                let result = {}
+                try { result = await response.json() } catch (_) { result = {} }
+                if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Vorlage konnte nicht angelegt werden.'))
+                const newKey = result.data?.template_key || result.data?.key || ''
+                if (newKey) navigateToTemplate(newKey)
+            } catch (error) {
+                templateSelect.value = previous
+                if (typeof OC !== 'undefined' && OC.Notification) {
+                    OC.Notification.showTemporary(error instanceof Error ? error.message : String(error))
+                }
+            }
+            return
+        }
+        navigateToTemplate(key)
+    })
+
+    // ---- Z28: Vorlage löschen (nur nach Bestaetigungs-Dialog) ----
+    const templateDeleteBtn = app.querySelector('[data-template-delete]')
+    templateDeleteBtn?.addEventListener('click', () => {
+        if (templateDeleteBtn.disabled) return
+        const key = templatesBar?.dataset?.selectedTemplateKey || templateSelect?.value || 'central'
+        if (!key || key === 'central') return
+        const title = templatesBar?.dataset?.selectedTemplateTitle || ''
+        const version = templatesBar?.dataset?.templateVersion || '?'
+        const moduleCount = templatesBar?.dataset?.templateModuleCount || '0'
+        const message = translate('flzbqplanung', 'Vorlage „{title}“ (Version {version}, {count} Module) wird unwiderruflich gelöscht. Bereits angelegte Durchläufe behalten ihren Snapshot und bleiben unverändert.', { title, version, count: moduleCount })
+        const heading = translate('flzbqplanung', 'Vorlage löschen?')
+        const run = async (ok) => {
+            if (!ok) return
+            try {
+                const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/${encodeURIComponent(key)}`), {
+                    method: 'DELETE',
+                    headers: { requesttoken: OC.requestToken },
+                })
+                let result = {}
+                try { result = await response.json() } catch (_) { result = {} }
+                if (!response.ok && response.status !== 204) throw new Error(result.error || translate('flzbqplanung', 'Die Vorlage konnte nicht gelöscht werden.'))
+                navigateToTemplate('central')
+            } catch (error) {
+                if (typeof OC !== 'undefined' && OC.Notification) {
+                    OC.Notification.showTemporary(error instanceof Error ? error.message : String(error))
+                }
+            }
+        }
+        if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirmDestructive === 'function') {
+            OC.dialogs.confirmDestructive(message, heading, OC.dialogs.YES_NO_BUTTONS, run)
+        } else if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirm === 'function') {
+            OC.dialogs.confirm(message, heading, run)
+        } else if (typeof confirm === 'function') {
+            run(confirm(message))
+        }
     })
 
     // ---- Vorlagen-Planer: Wochenansicht, Drag & Drop + tastatur-Alternative ----
@@ -124,6 +188,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const planerRangeStart = Number(planerWeek?.dataset.rangeStart ?? 480)
     const planerRangeEnd = Number(planerWeek?.dataset.rangeEnd ?? 1080)
     const planerPxPerMin = Number(planerWeek?.dataset.pxPerMin ?? 1)
+    // Z25: Abstand Mauszeiger -> Oberkante des gezogenen Blocks (beim dragstart gemerkt),
+    // damit beim Drop die OBERKANTE des Blocks die Startzeit bestimmt, nicht der Mauszeiger.
+    let planerDragOffsetY = 0
+    // Z26: Live-Vorschau waehrend des Drags — je Zone ein Ghost-Marker, der zur Laufzeit
+    // (init) angelegt und waehrend dragover nur per hidden/style ein-/ausgeblendet wird.
+    // WICHTIG: waehrend einer laufenden Drag-Session darf die DOM-Struktur nicht veraendert werden
+    // (append/remove bricht den Drag ab) — der gezogene Block selbst bleibt unberuehrt.
+    let planerDragModuleId = null
+    let planerPreviewSlot = null
+    const planerGhosts = new Map() // zone -> ghost element (hidden)
     const minutesOfClock = (time) => {
         const m = /^(\d{2}):(\d{2})$/.exec(String(time || ''))
         return m ? Number(m[1]) * 60 + Number(m[2]) : null
@@ -146,19 +220,27 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!zone || typeof zone.querySelectorAll !== 'function' || typeof zone.append !== 'function') return
         const chips = Array.from(zone.querySelectorAll('[data-planer-module]'))
         chips.sort((a, b) => (minutesOfClock(a.dataset?.startsAt) ?? Infinity) - (minutesOfClock(b.dataset?.startsAt) ?? Infinity))
+        const zoneHeight = (planerRangeEnd - planerRangeStart) * planerPxPerMin
+        const minBlockHeight = 52 // Z27: Bedienbarkeits-Floor fuer ZWEI Zeilen (Titel + Zeit voll lesbar)
         let cursor = 0
         for (const chip of chips) {
             const start = minutesOfClock(chip.dataset?.startsAt)
             const timeOffset = start === null ? 0 : Math.max(0, (start - planerRangeStart) * planerPxPerMin)
             const top = Math.max(timeOffset, cursor)
-            if (chip.style) chip.style.top = top + 'px'
-            const height = typeof chip.offsetHeight === 'number' && chip.offsetHeight > 0 ? chip.offsetHeight : 40
+            // Z24: Höhe = Dauer in px (gleiche Skala wie top), mindestens minBlockHeight,
+            // am Tagesende geklemmt (nie kürzer als minBlockHeight, damit der Block bedienbar bleibt).
+            const isBlock = !chip.classList || chip.classList.contains('bq-planer-block')
+            const full = Math.max(minBlockHeight, Number(chip.dataset?.minutes || 0) * planerPxPerMin)
+            const height = Math.min(full, Math.max(minBlockHeight, zoneHeight - top))
+            if (chip.style && isBlock) {
+                chip.style.top = top + 'px'
+                chip.style.height = height + 'px'
+            }
             cursor = top + height + 2
             zone.append(chip)
         }
         if (zone.style) {
-            const rangeHeight = (planerRangeEnd - planerRangeStart) * planerPxPerMin
-            zone.style.height = Math.max(rangeHeight, cursor) + 'px'
+            zone.style.height = Math.max(zoneHeight, cursor) + 'px'
         }
     }
     const positionChip = (chip) => {
@@ -169,12 +251,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // Z22: initiales Layout — serverseitig gerenderte Bloecke haben kein inline-top;
     // ohne diesen Lauf wuerden alle Bloecke oben in der Spalte kleben (top: auto = 0).
     for (const zone of planerZones) layoutZone(zone)
+    // Z24/Z26: Zeit-Label-Text "HH:MM–HH:MM · N Min." (Ende = Start + Dauer; Zeit vor Titel, voll lesbar)
+    const timeLabelText = (start, minutes) => `${clockOfMinutes(start)}–${clockOfMinutes(start + minutes)} · ${minutes} ${translate('flzbqplanung', 'Min.')}`
     const setChipTimeLabel = (chip) => {
         const label = chip.querySelector?.('.bq-planer-module-time')
         if (!label) return
         const start = minutesOfClock(chip.dataset.startsAt)
         if (start === null) { label.textContent = ''; return }
-        label.textContent = `${clockOfMinutes(start)} · ${chip.dataset.minutes || 0} ${translate('flzbqplanung', 'Min.')}`
+        label.textContent = timeLabelText(start, Number(chip.dataset.minutes || 0))
     }
     // Nächster/vorheriger Kurstag (1..workdayCount), zyklisch.
     const stepDay = (dayIndex, delta) => {
@@ -208,11 +292,11 @@ document.addEventListener('DOMContentLoaded', () => {
         title.textContent = dayIndex === '' ? `${module.title || ''} (${module.minutes || 0} ${translate('flzbqplanung', 'Min.')})` : `${module.title || ''}`
         const timeLabel = document.createElement('span')
         timeLabel.className = 'bq-planer-module-time'
-        // Z18/Z22: Titel + Zeit in EINE Textzeile — ZEIT vor TITEL, im Block einzeilig mit
-        // Ellipsis am Zeilenende, damit die Startzeit nie abgeschnitten wird (CSS: .bq-planer-module-line).
+        // Z27: ZWEI Zeilen im Block — Zeile 1 TITEL (Ellipsis erlaubt), Zeile 2 ZEIT
+        // (nowrap, nie abgeschnitten), damit beide immer lesbar sind (CSS: .bq-planer-module-line).
         const line = document.createElement('span')
         line.className = 'bq-planer-module-line'
-        line.append(timeLabel, title)
+        line.append(title, timeLabel)
         const edit = document.createElement('button')
         edit.type = 'button'
         edit.className = 'bq-ibf-icon-btn'
@@ -308,17 +392,86 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     if (planerZones.length > 0) {
+        // Z26: Ghost-Marker je Zone VORAB anlegen (hidden) — waehrend einer Drag-Session darf
+        // keine DOM-Struktur-Aenderung (append/remove) erfolgen, das bricht den Drag ab.
+        if (typeof document !== 'undefined' && document.createElement) {
+            for (const zone of planerZones) {
+                if (String(zone.dataset.dayIndex || '') === '') continue // Pool/Sonntags-Marker: kein Ghost (Pool-Zaehler nicht stoeren)
+                const ghost = document.createElement('div')
+                if (!ghost) continue
+                ghost.className = 'bq-planer-ghost'
+                ghost.setAttribute?.('aria-hidden', 'true')
+                ghost.hidden = true
+                if (typeof zone.append === 'function') zone.append(ghost)
+                planerGhosts.set(zone, ghost)
+            }
+        }
         app.addEventListener('dragstart', event => {
             const chip = event.target?.closest?.('[data-planer-module]')
             if (!chip || !event.dataTransfer) return
             event.dataTransfer.setData('text/plain', chip.dataset.moduleId || '')
             event.dataTransfer.effectAllowed = 'move'
+            // Z25: Offset Mauszeiger -> Block-Oberkante merken (Fallback 0 = Mauszeiger an der Oberkante)
+            if (typeof event.clientY === 'number' && typeof chip.getBoundingClientRect === 'function') {
+                planerDragOffsetY = event.clientY - chip.getBoundingClientRect().top
+            } else {
+                planerDragOffsetY = 0
+            }
+            planerDragModuleId = chip.dataset.moduleId || null
+            planerPreviewSlot = null
         })
+        // Z26: Live-Vorschau beim dragover — gerasterte Oberkante (blockTop = clientY - dragOffset,
+        // siehe Z25) als Ghost-Marker in der Ziel-Zone + aktualisiertes Zeit-Label; nur bei 15-Min-Slot-Wechsel.
+        const previewDragPosition = (event, zone) => {
+            if (!planerDragModuleId || zone.dataset.dayIndex === '' || typeof event.clientY !== 'number') return
+            const chip = app.querySelector(`[data-planer-module][data-module-id="${planerDragModuleId}"]`)
+            if (!chip || typeof zone.getBoundingClientRect !== 'function') return
+            const rect = zone.getBoundingClientRect()
+            const blockTop = event.clientY - planerDragOffsetY
+            const raw = planerRangeStart + ((blockTop - rect.top) / planerPxPerMin)
+            const snapped = clampStartForZone(zone, chip, snapQuarter(raw))
+            if (snapped === planerPreviewSlot) return // Anti-Zitter: Slot unveraendert
+            planerPreviewSlot = snapped
+            let ghost = planerGhosts.get(zone)
+            if (!ghost && typeof document !== 'undefined' && document.createElement && typeof zone.append === 'function') {
+                ghost = document.createElement('div')
+                if (ghost) {
+                    ghost.className = 'bq-planer-ghost'
+                    ghost.setAttribute?.('aria-hidden', 'true')
+                    ghost.hidden = true
+                    zone.append(ghost) // nur VOR dem ersten Drag (Init) — siehe initPlanerGhosts()
+                    planerGhosts.set(zone, ghost)
+                }
+            }
+            if (ghost) {
+                // nur bei Slot-Wechsel (s. o.): andere Ghosts ausblenden, diesen positionieren
+                for (const [gz, g] of planerGhosts) { if (gz !== zone && g) g.hidden = true }
+                ghost.style.top = (snapped - planerRangeStart) * planerPxPerMin + 'px'
+                ghost.style.height = Math.max(52, Number(chip.dataset?.minutes || 0) * planerPxPerMin) + 'px'
+                // Z26: Vorsichts-Zeit-Label im Ghost — der Drag-Source-Block bleibt unberuehrt,
+                // damit die Drag-Session nicht abbricht.
+                ghost.textContent = timeLabelText(snapped, Number(chip.dataset?.minutes || 0))
+                ghost.hidden = false
+            }
+        }
+        const clearDragPreview = () => {
+            if (planerDragModuleId) {
+                const chip = app.querySelector(`[data-planer-module][data-module-id="${planerDragModuleId}"]`)
+                if (chip) setChipTimeLabel(chip)
+            }
+            for (const g of planerGhosts.values()) { if (g) g.hidden = true }
+            planerDragModuleId = null
+            planerDragOffsetY = 0
+            planerPreviewSlot = null
+        }
+        app.addEventListener('dragend', () => { clearDragPreview(); for (const zone of planerZones) layoutZone(zone) })
         app.addEventListener('dragover', event => {
             const zone = event.target?.closest?.('[data-planer-zone]')
             if (!isDroppableZone(zone) || !event.dataTransfer) return
             event.preventDefault()
             event.dataTransfer.dropEffect = 'move'
+            // Z26: Live-Vorschau der eingerasteten Startzeit (Ghost-Position + Zeit-Label)
+            previewDragPosition(event, zone)
         })
         // Z20: visuelles Feedback beim Drag ueber einer Drop-Zone (inkl. Pool)
         app.addEventListener('dragenter', event => {
@@ -345,7 +498,10 @@ document.addEventListener('DOMContentLoaded', () => {
             let startsAt = null
             if (dayIndex !== '' && typeof event.clientY === 'number' && typeof zone.getBoundingClientRect === 'function') {
                 const rect = zone.getBoundingClientRect()
-                const raw = planerRangeStart + ((event.clientY - rect.top) / planerPxPerMin)
+                // Z25: die OBERKANTE des Blocks rastet an der Zielposition ein
+                // (blockTop = clientY - dragOffset), nicht der Mauszeiger selbst.
+                const blockTop = event.clientY - planerDragOffsetY
+                const raw = planerRangeStart + ((blockTop - rect.top) / planerPxPerMin)
                 startsAt = clockOfMinutes(clampStartForZone(zone, chip, snapQuarter(raw)))
             }
             if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
@@ -353,8 +509,10 @@ document.addEventListener('DOMContentLoaded', () => {
             movePlanerModule(moduleId, dayIndex, beforeModuleId, dayIndex === '' ? null : (startsAt === null ? undefined : startsAt)).then(data => {
                 placeChip(chip, dayIndex, beforeModuleId)
                 applyServerModule(chip, data)
+                clearDragPreview()
                 if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
             }).catch(error => {
+                clearDragPreview()
                 if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
             })
         })

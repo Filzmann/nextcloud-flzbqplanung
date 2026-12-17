@@ -303,6 +303,17 @@ OC.L10N.register("flzbqplanung", {
     "Tag %s": "Tag %s",
     "Kurstag (optional)": "Kurstag (optional)",
     "Kurstage 1-%s ab %s (Sonntage ausgeschlossen). Jede Spalte mit Tag-Nummer ist ein buchbarer Kurstag; duenne Sonntags-Spalten sind reine Marker.": "Kurstage 1-%s ab %s (Sonntage ausgeschlossen). Jede Spalte mit Tag-Nummer ist ein buchbarer Kurstag; duenne Sonntags-Spalten sind reine Marker.",
+    "+ Neue Vorlage …": "+ Neue Vorlage …",
+    "Neue Vorlage": "Neue Vorlage",
+    "Vorlage löschen": "Vorlage löschen",
+    "Vorlage löschen?": "Vorlage löschen?",
+    "Vorlage „{title}“ (Version {version}, {count} Module) wird unwiderruflich gelöscht. Bereits angelegte Durchläufe behalten ihren Snapshot und bleiben unverändert.": "Vorlage „{title}“ (Version {version}, {count} Module) wird unwiderruflich gelöscht. Bereits angelegte Durchläufe behalten ihren Snapshot und bleiben unverändert.",
+    "Die Vorlage konnte nicht angelegt werden.": "Die Vorlage konnte nicht angelegt werden.",
+    "Die Vorlage konnte nicht gelöscht werden.": "Die Vorlage konnte nicht gelöscht werden.",
+    "Die zentrale Curriculum-Vorlage kann nicht gelöscht werden.": "Die zentrale Curriculum-Vorlage kann nicht gelöscht werden.",
+    "Der Vorlagenname darf höchstens 128 Zeichen lang sein.": "Der Vorlagenname darf höchstens 128 Zeichen lang sein.",
+    "Die Vorlagenbearbeitung benötigt eine handelnde Person.": "Die Vorlagenbearbeitung benötigt eine handelnde Person.",
+    "Die Curriculum-Vorlage wurde nicht gefunden.": "Die Curriculum-Vorlage wurde nicht gefunden.",
 }, "de_DE",
     {"pluralForm": "nplurals=2; plural=(n != 1);"}
 );

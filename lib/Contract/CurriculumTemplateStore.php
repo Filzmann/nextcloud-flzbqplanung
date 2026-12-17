@@ -17,6 +17,14 @@ interface CurriculumTemplateStore {
     public function list(): array;
 
     /**
+     * Vorlage anhand ihres eindeutigen Schluessels laden (null wenn nicht
+     * vorhanden).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findByKey(string $key): ?array;
+
+    /**
      * @param list<array{moduleKey:string,title:string,minutes:int}> $modules
      * @return array<string,mixed>
      */
@@ -72,4 +80,19 @@ interface CurriculumTemplateStore {
      * @return array<string,mixed>
      */
     public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array;
+
+    /**
+     * Z28: Neue, leere Curriculum-Vorlage mit eindeutigem Schluessel anlegen
+     * (Version 1, 0 Module). Liefert die angelegte Vorlage.
+     *
+     * @return array<string,mixed>
+     */
+    public function create(string $key, string $title, string $actorUid): array;
+
+    /**
+     * Z28: Curriculum-Vorlage samt Modulen loeschen. Die zentrale Vorlage
+     * (CENTRAL_KEY) darf nicht geloescht werden (DomainException).
+     * Liefert false, wenn kein solcher Schluessel existiert.
+     */
+    public function delete(string $key, string $actorUid): bool;
 }

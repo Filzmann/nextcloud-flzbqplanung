@@ -27,6 +27,9 @@ namespace FlzBqPlanning\Tests {
         }
 
         public function current(): ?array { return $this->value; }
+        public function findByKey(string $key): ?array { return (string)$this->value['key'] === $key ? $this->value : null; }
+        public function create(string $key, string $title, string $actorUid): array { $this->value['key'] = $key; $this->value['title'] = $title; $this->value['version'] = 1; return $this->value; }
+        public function delete(string $key, string $actorUid): bool { return (string)$this->value['key'] === $key; }
         public function list(): array { return [$this->value]; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { $this->value['modules'] = $modules; $this->value['version']++; return $this->value; }
 

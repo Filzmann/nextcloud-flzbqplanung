@@ -386,4 +386,63 @@ final class CurriculumTemplateService {
         $dayTimes = $this->normalizeDayTimes($data);
         return $store->saveDayTimes($dayTimes, $expectedVersion, $actorUid);
     }
+
+    /**
+     * Z28: Neue (leere) Curriculum-Vorlage anlegen. Default-Titel "Neue
+     * Vorlage", bei Kollision hochzaehlen ("Neue Vorlage 2" ...). Der
+     * Vorlagenschluessel wird aus dem Titel slugifiziert und bei Kollision
+     * mit numerischem Suffix eindeutig gemacht. Version startet bei 1.
+     *
+     * @return array<string,mixed>
+     */
+    public function createTemplate(CurriculumTemplateStore $store, string $title, string $actorUid): array {
+        $actorUid = trim($actorUid);
+        if ($actorUid === '') {
+            throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
+        }
+        $title = trim($title);
+        if ($title === '') {
+            $title = 'Neue Vorlage';
+        }
+        if (strlen($title) > 128) {
+            throw new DomainException('Der Vorlagenname darf höchstens 128 Zeichen lang sein.');
+        }
+        $existing = $store->list();
+        $existingTitles = array_map(static fn($t) => (string)($t['title'] ?? ''), $existing);
+        $baseTitle = $title;
+        $counter = 2;
+        while (in_array($title, $existingTitles, true)) {
+            $title = $baseTitle . ' ' . $counter;
+            $counter++;
+        }
+        $existingKeys = array_map(static fn($t) => (string)($t['key'] ?? $t['template_key'] ?? ''), $existing);
+        $key = $this->slugifyModuleKey($title, $existingKeys);
+        return $store->create($key, $title, $actorUid);
+    }
+
+    /**
+     * Z28: Curriculum-Vorlage loeschen. Die zentrale Default-Vorlage
+     * ("central") darf nicht geloescht werden. Bereits angelegte Durchlaeufe
+     * behalten ihren Snapshot und bleiben unveraendert.
+     *
+     * @return array<string,mixed>
+     */
+    public function deleteTemplate(CurriculumTemplateStore $store, string $key, string $actorUid): array {
+        $actorUid = trim($actorUid);
+        if ($actorUid === '') {
+            throw new DomainException('Die Vorlagenbearbeitung benötigt eine handelnde Person.');
+        }
+        $key = trim($key);
+        if ($key === 'central') {
+            throw new DomainException('Die zentrale Curriculum-Vorlage kann nicht gelöscht werden.');
+        }
+        if ($store->findByKey($key) === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        $deleted = $store->delete($key, $actorUid);
+        if (!$deleted) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return ['deleted' => true, 'template_key' => $key];
+    }
 }

@@ -553,6 +553,86 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $current;
     }
 
+    /**
+     * Z28: Neue, leere Vorlage mit eindeutigem Schluessel anlegen (Version 1, 0 Module).
+     *
+     * @return array<string,mixed>
+     */
+    public function create(string $key, string $title, string $actorUid): array {
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $key) !== 1) {
+            throw new DomainException('Der Vorlagenschlüssel ist ungültig.');
+        }
+        $this->db->beginTransaction();
+        try {
+            $now = $this->now();
+            $qb = $this->db->getQueryBuilder();
+            $qb->insert('flz_bq_templates')->values([
+                'template_key' => $qb->createNamedParameter($key),
+                'title' => $qb->createNamedParameter($title),
+                'version' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+                'day_start' => $qb->createNamedParameter(CurriculumTemplateService::DEFAULT_DAY_START),
+                'day_end' => $qb->createNamedParameter(CurriculumTemplateService::DEFAULT_DAY_END),
+                'created_by' => $qb->createNamedParameter($actorUid),
+                'created_at' => $qb->createNamedParameter($now),
+                'updated_by' => $qb->createNamedParameter($actorUid),
+                'updated_at' => $qb->createNamedParameter($now),
+            ])->executeStatement();
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            if (str_contains((string)$error->getMessage(), 'flz_bq_template_key_uniq')) {
+                throw new DomainException('Der Vorlagenschlüssel ist bereits vergeben.');
+            }
+            throw $error;
+        }
+        $created = $this->findByKey($key);
+        if ($created === null) {
+            throw new DomainException('Die angelegte Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return $created;
+    }
+
+    /**
+     * Z28: Vorlage samt Modulen loeschen. Die zentrale Vorlage darf nicht
+     * geloescht werden; Durchlaeufe behalten ihren eigenen Snapshot.
+     */
+    public function delete(string $key, string $actorUid): bool {
+        if ($key === self::CENTRAL_KEY) {
+            throw new DomainException('Die zentrale Curriculum-Vorlage kann nicht gelöscht werden.');
+        }
+        $this->db->beginTransaction();
+        try {
+            $qb = $this->db->getQueryBuilder();
+            $result = $qb->select('id')
+                ->from('flz_bq_templates')
+                ->where($qb->expr()->eq('template_key', $qb->createNamedParameter($key)))
+                ->executeQuery();
+            try {
+                $id = $result->fetchOne();
+            } finally {
+                $result->closeCursor();
+            }
+            if ($id === false) {
+                $this->db->rollBack();
+                return false;
+            }
+            $templateId = (int)$id;
+            $delModules = $this->db->getQueryBuilder();
+            $delModules->delete('flz_bq_template_modules')
+                ->where($delModules->expr()->eq('template_id', $delModules->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            $del = $this->db->getQueryBuilder();
+            $del->delete('flz_bq_templates')
+                ->where($del->expr()->eq('template_key', $del->createNamedParameter($key)))
+                ->executeStatement();
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return true;
+    }
+
     private function now(): string {
         $value = $this->clock->getTime();
         return $value instanceof DateTimeInterface ? $value->format('Y-m-d H:i:s') : gmdate('Y-m-d H:i:s', (int)$value);

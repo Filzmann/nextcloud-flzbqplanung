@@ -51,6 +51,9 @@ namespace FlzBqPlanning\Tests {
         ];
         public array $calls = [];
         public function current(): ?array { return $this->value; }
+        public function findByKey(string $key): ?array { return (string)$this->value['key'] === $key ? $this->value : null; }
+        public function create(string $key, string $title, string $actorUid): array { $this->value['key'] = $key; $this->value['title'] = $title; $this->value['version'] = 1; return $this->value; }
+        public function delete(string $key, string $actorUid): bool { return (string)$this->value['key'] === $key; }
         public function list(): array { return []; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->value; }
         public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {

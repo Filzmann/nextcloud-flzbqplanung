@@ -15,6 +15,27 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
 
     public function current(): ?array { return $this->value; }
 
+    public function findByKey(string $key): ?array {
+        return $this->value !== null && (string)$this->value['key'] === $key ? $this->value : null;
+    }
+
+    public function create(string $key, string $title, string $actorUid): array {
+        $this->value = [
+            'id' => 2,
+            'key' => $key,
+            'title' => $title,
+            'version' => 1,
+            'modules' => [],
+        ];
+        return $this->value;
+    }
+
+    public function delete(string $key, string $actorUid): bool {
+        if ($this->value === null || (string)$this->value['key'] !== $key) return false;
+        $this->value = null;
+        return true;
+    }
+
     public function list(): array {
         return $this->value === null ? [] : [[
             'id' => (int)$this->value['id'],

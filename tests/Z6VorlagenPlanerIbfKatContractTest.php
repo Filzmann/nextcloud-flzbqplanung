@@ -23,6 +23,9 @@ namespace FlzBqPlanning\Tests {
         public array $calls = [];
 
         public function current(): ?array { return $this->value; }
+        public function findByKey(string $key): ?array { return $this->value !== null && (string)$this->value['key'] === $key ? $this->value : null; }
+        public function create(string $key, string $title, string $actorUid): array { $this->value = ['id' => 2, 'key' => $key, 'title' => $title, 'version' => 1, 'modules' => []]; return $this->value; }
+        public function delete(string $key, string $actorUid): bool { return $this->value !== null && (string)$this->value['key'] === $key; }
 
         public function list(): array {
             return $this->value === null ? [] : [[

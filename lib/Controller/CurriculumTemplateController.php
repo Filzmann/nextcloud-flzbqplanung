@@ -165,6 +165,39 @@ final class CurriculumTemplateController extends Controller {
         ));
     }
 
+    /**
+     * Z28: POST /api/curriculum-template/create — neue leere Curriculum-Vorlage
+     * anlegen (Titel optional, Default "Neue Vorlage", Kollision wird
+     * hochgezaehlt). Liefert die neue Vorlage inkl. eindeutigem key; der Client
+     * navigiert auf ?template=<key>. CSRF-geschützt, planning.
+     */
+    #[NoAdminRequired]
+    public function create(?string $title = null): JSONResponse {
+        return $this->respond(fn (): array => $this->service->createTemplate(
+            $this->templates,
+            $title ?? '',
+            $this->authorization->actorUid(),
+        ));
+    }
+
+    /**
+     * Z28: DELETE /api/curriculum-template/{key} — Curriculum-Vorlage loeschen.
+     * Die zentrale Default-Vorlage ("central") ist nicht loeschbar (422).
+     * Unbekannter key -> 404. Bereits angelegte Durchlaeufe behalten ihren
+     * Snapshot. CSRF-geschützt, planning.
+     */
+    #[NoAdminRequired]
+    public function delete(string $key): JSONResponse {
+        if ($this->templates->findByKey($key) === null) {
+            return new JSONResponse(['error' => $this->t('Die Curriculum-Vorlage wurde nicht gefunden.')], 404);
+        }
+        return $this->respond(fn (): array => $this->service->deleteTemplate(
+            $this->templates,
+            $key,
+            $this->authorization->actorUid(),
+        ));
+    }
+
     private function respond(callable $callback): JSONResponse {
         try {
             return new JSONResponse([

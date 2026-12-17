@@ -21,6 +21,8 @@ return [
         ['name' => 'curriculumTemplate#moveModule', 'url' => '/api/curriculum-template/modules/{moduleId}/move', 'verb' => 'POST'],
         ['name' => 'curriculumTemplate#updateModule', 'url' => '/api/curriculum-template/modules/{moduleId}', 'verb' => 'PUT'],
         ['name' => 'curriculumTemplate#saveDayTimes', 'url' => '/api/curriculum-template/day-times', 'verb' => 'PUT'],
+        ['name' => 'curriculumTemplate#create', 'url' => '/api/curriculum-template/create', 'verb' => 'POST'],
+        ['name' => 'curriculumTemplate#delete', 'url' => '/api/curriculum-template/{key}', 'verb' => 'DELETE'],
         ['name' => 'roleSettings#current', 'url' => '/api/role-settings', 'verb' => 'GET'],
         ['name' => 'roleSettings#update', 'url' => '/api/role-settings', 'verb' => 'PUT'],
         ['name' => 'proposal#suggest', 'url' => '/api/proposals', 'verb' => 'GET'],

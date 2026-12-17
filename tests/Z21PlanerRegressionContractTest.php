@@ -26,7 +26,8 @@ final class Z21PlanerRegressionContractTest {
             $js = (string)file_get_contents(dirname(__DIR__) . '/js/main.js');
             assertTrue((bool)preg_match("/event\\.key === 'ArrowUp' \|\| event\\.key === 'ArrowDown'/", $js), 'Z21: Pfeiltasten ↑/↓ fehlen');
             assertTrue(str_contains($js, 'snapQuarter(current + delta)'), 'Z21: 15-Minuten-Raster per Tastatur fehlt');
-            assertTrue((bool)preg_match('/dayIndex !== \'\' && typeof event\.clientY === \'number\'[\s\S]{0,400}?snapQuarter\(raw\)/', $js), 'Z21: vertikaler Drop (clientY -> startsAt) fehlt');
+            assertTrue((bool)preg_match('/dayIndex !== \'\' && typeof event\.clientY === \'number\'[\s\S]{0,800}?snapQuarter\(raw\)/', $js), 'Z21: vertikaler Drop (clientY -> startsAt) fehlt');
+            assertTrue((bool)preg_match('/const blockTop = event\.clientY - planerDragOffsetY[\s\S]{0,200}?\(blockTop - rect\.top\)/', $js), 'Z25: Drop muss die Block-OBERKANTE (blockTop = clientY - dragOffset) nutzen, nicht den Mauszeiger');
             assertTrue(str_contains($js, "closest?.('[data-planer-module]')"), 'Z21: Chip-Findung per closest (auch von inneren Elementen) fehlt');
         });
 

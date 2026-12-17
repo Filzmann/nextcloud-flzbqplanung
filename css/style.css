@@ -742,11 +742,31 @@
 .bq-planer-day-canvas[data-planer-disabled="1"] {
     background-color: var(--color-background-dark, #f0f0f0);
 }
+/* Z26: Ghost-Marker an der eingerasteten Position waehrend des vertikalen Drags
+   (halbtransparent, dezenter gestrichelter Rahmen; pointer-events:none, damit er kein Drop-Ziel ist) */
+.bq-planer-ghost {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    border: 2px dashed var(--color-primary-element, #0082c9);
+    background: rgba(0, 130, 201, 0.12);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 4;
+    padding: 2px 4px;
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--color-primary-element, #0082c9);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 .bq-planer-module.bq-planer-block {
     position: absolute; /* Z22: vertikale Position (top, per JS) bildet die Startzeit ab; Anker fuer die Chevron-Streifen */
     left: 2px;
     right: 2px;
-    min-height: 40px;
+    min-height: 52px; /* Z27: Platz fuer zwei Zeilen (Titel + Zeit voll lesbar) */
     margin-bottom: 0;
     flex-wrap: nowrap;
     overflow: hidden;
@@ -792,26 +812,30 @@
 }
 .bq-planer-chevron-up { border-bottom: 7px solid currentColor; }
 .bq-planer-chevron-down { border-top: 7px solid currentColor; }
-/* Z18/Z22: Titel + Zeit in EINER einzeiligen Textzeile — ZEIT vor Titel, Ellipsis am Zeilenende,
-   damit die Startzeit nie abgeschnitten wird und der Titel nicht auf 0px Breite gequetscht wird. */
+/* Z27: ZWEI Textzeilen im Block — Zeile 1 TITEL (einzeilig, Ellipsis erlaubt, nie Breite 0),
+   Zeile 2 ZEIT „HH:MM–HH:MM · N Min.“ (nowrap, vollstaendig lesbar, nie abgeschnitten). */
 .bq-planer-block .bq-planer-module-line {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    line-height: 1.25;
+}
+.bq-planer-block .bq-planer-module-title {
+    display: block;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.bq-planer-block .bq-planer-module-title {
-    display: inline;
-    white-space: nowrap;
-}
 .bq-planer-block .bq-planer-module-time {
-    display: inline;
-    white-space: nowrap;
-}
-.bq-planer-block .bq-planer-module-title::before {
-    content: " — ";
+    display: block;
+    white-space: nowrap;   /* Z27: Zeit wird nie per Ellipsis abgeschnitten */
+    overflow: visible;
+    text-overflow: clip;
+    font-weight: 600;
 }
 /* Z18: kompaktere Neben-Elemente im Block, damit der Textzeile mehr Platz bleibt */
 .bq-planer-block .bq-planer-chip {

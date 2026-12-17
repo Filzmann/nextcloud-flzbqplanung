@@ -12,6 +12,16 @@ namespace FlzBqPlanning\Tests {
     final class Z10MemoryTemplateStore implements CurriculumTemplateStore {
         public array $value = ['id' => 1, 'key' => 'central', 'title' => 'Basisqualifizierung', 'version' => 7, 'dayTimes' => ['start' => '08:00', 'end' => '16:00'], 'modules' => [['id' => 6, 'moduleKey' => 'm1', 'title' => 'Modul 1', 'minutes' => 90]]];
         public function current(): ?array { return $this->value; }
+        public function findByKey(string $key): ?array { return (string)$this->value['key'] === $key ? $this->value : null; }
+        public function create(string $key, string $title, string $actorUid): array {
+            $this->value = ['id' => 99, 'key' => $key, 'title' => $title, 'version' => 1, 'dayTimes' => ['start' => '08:00', 'end' => '16:00'], 'modules' => []];
+            return $this->value;
+        }
+        public function delete(string $key, string $actorUid): bool {
+            if ((string)$this->value['key'] !== $key) return false;
+            $this->value = ['id' => 1, 'key' => 'central', 'title' => 'Basisqualifizierung', 'version' => 7, 'dayTimes' => ['start' => '08:00', 'end' => '16:00'], 'modules' => []];
+            return true;
+        }
         public function list(): array { return [$this->value]; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { $this->value['title'] = $title; $this->value['modules'] = $modules; $this->value['version']++; return $this->value; }
         public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array { return $this->value; }
