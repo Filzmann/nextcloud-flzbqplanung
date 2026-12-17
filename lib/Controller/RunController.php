@@ -7,6 +7,7 @@ namespace OCA\FlzBqPlanning\Controller;
 use DomainException;
 use OCA\FlzBqPlanning\AppInfo\Application;
 use OCA\FlzBqPlanning\Exception\AccessDeniedException;
+use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
 use OCA\FlzBqPlanning\Repository\RunRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
@@ -29,9 +30,17 @@ final class RunController extends Controller {
         private PlanningSettingsService $settingsService,
         private AuthorizationService $authorization,
         private LoggerInterface $logger,
-        private ?IL10N $l10n = null
+        private ?IL10N $l10n = null,
+        private ?CurriculumTemplateRepository $curriculumTemplates = null,
     ) {
         parent::__construct(Application::APP_ID, $request);
+    }
+
+    /** Tageszeiten der zentralen Curriculum-Vorlage (Default-Uhrzeiten beim Terminieren). @return array<int,array{start:string,end:string}> */
+    private function dayTimes(): array {
+        $current = $this->curriculumTemplates?->current();
+        $times = is_array($current['dayTimes'] ?? null) ? $current['dayTimes'] : [];
+        return $times;
     }
 
     /** Lokalisierung fachlicher Texte; im Test ohne IL10N identity. */
@@ -113,6 +122,7 @@ final class RunController extends Controller {
                 $additionalCapacity,
                 $version,
                 $this->actorUid(),
+                $this->dayTimes(),
             ),
         ]);
     }
@@ -143,6 +153,7 @@ final class RunController extends Controller {
             $runVersion,
             $moduleVersion,
             $this->actorUid(),
+            $this->dayTimes(),
         ));
     }
 

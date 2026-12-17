@@ -15,6 +15,16 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
 
     public function current(): ?array { return $this->value; }
 
+    public function list(): array {
+        return $this->value === null ? [] : [[
+            'id' => (int)$this->value['id'],
+            'key' => (string)$this->value['key'],
+            'title' => (string)$this->value['title'],
+            'version' => (int)$this->value['version'],
+            'moduleCount' => count($this->value['modules'] ?? []),
+        ]];
+    }
+
     public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array {
         if (($this->value === null && $expectedVersion !== 0)
             || ($this->value !== null && (int)$this->value['version'] !== $expectedVersion)) {
@@ -28,6 +38,60 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
             'version' => $expectedVersion + 1,
             'modules' => array_values($modules),
         ];
+        return $this->value;
+    }
+
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->writes++;
+        $this->value['modules'][] = ['moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
+        $this->value['version']++;
+        return $this->value;
+    }
+
+    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->writes++;
+        $this->value['version']++;
+        return $this->value;
+    }
+
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->writes++;
+        if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
+            throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
+        }
+        foreach ($this->value['modules'] as $i => $m) {
+            if ((int)$m['id'] === $moduleId) {
+                $this->value['modules'][$i]['title'] = $title;
+                $this->value['modules'][$i]['minutes'] = $minutes;
+                $this->value['modules'][$i]['color'] = $color;
+                $this->value['modules'][$i]['dayIndex'] = $dayIndex;
+                $this->value['modules'][$i]['startsAt'] = $startsAt;
+                $this->value['modules'][$i]['endsAt'] = $endsAt;
+            }
+        }
+        $this->value['version']++;
+        return $this->value;
+    }
+
+
+    public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        if ((int)$this->value['version'] !== $expectedVersion) {
+            throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
+        }
+        $this->value['title'] = $title;
+        $this->value['version']++;
+        return $this->value;
+    }
+    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+        $this->calls[] = ['saveDayTimes', $dayTimes, $expectedVersion];
+        if ($this->value === null) {
+            throw new \DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
+            throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');
+        }
+        $this->value['dayTimes'] = $dayTimes;
+        $this->value['version']++;
         return $this->value;
     }
 }

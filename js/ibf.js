@@ -57,6 +57,12 @@ const initIbf = () => {
     const rte = form ? form.querySelector('[data-ibf-rte]') : null
     const rteHidden = form ? form.querySelector('input[name="kurzbeschreibung"]') : null
     const syncRte = () => { if (rte && rteHidden) rteHidden.value = rte.innerHTML }
+    // Farbfeld: leer lassen, wenn beim Editieren keine Farbe gesetzt war und der
+    // Wert nicht angefasst wurde (Farbe ist optional, Vertrag §12 v1.2).
+    let farbeTouched = false
+    const farbeInput = form ? form.querySelector('[name="farbe"]') : null
+    farbeInput?.addEventListener('input', () => { farbeTouched = true })
+    farbeInput?.addEventListener('change', () => { farbeTouched = true })
     if (rte) {
         rte.addEventListener('input', syncRte)
         rte.addEventListener('blur', syncRte)
@@ -287,6 +293,12 @@ const initIbf = () => {
             set('zielgruppe', ds.zielgruppe)
             set('kapazitaet', ds.kapazitaet)
             set('anmeldeschluss', ds.anmeldeschluss)
+            set('kategorie', ds.kategorie)
+            farbeTouched = false
+            if (farbeInput) {
+                farbeInput.dataset.originalFarbe = ds.farbe || ''
+                farbeInput.value = ds.farbe || '#cccccc'
+            }
             const sichtbar = form.querySelector('[name="sichtbar"]')
             if (sichtbar) sichtbar.checked = ds.sichtbar === '1'
             if (rte && rteHidden) rte.innerHTML = rteHidden.value || ''
@@ -314,6 +326,11 @@ const initIbf = () => {
         form.reset()
         form.dataset.endpoint = '/api/ibf/fortbildungen'
         form.dataset.method = 'POST'
+        farbeTouched = false
+        if (farbeInput) {
+            farbeInput.dataset.originalFarbe = ''
+            farbeInput.value = '#cccccc'
+        }
         if (rte) rte.innerHTML = ''
         if (rteHidden) rteHidden.value = ''
         if (termineBox) { termineBox.innerHTML = ''; termineBox.appendChild(terminRow()) }
@@ -341,6 +358,8 @@ const initIbf = () => {
             kapazitaet: Number(fd.get('kapazitaet') || 0),
             anmeldeschluss: fd.get('anmeldeschluss') || '',
             sichtbar: fd.get('sichtbar') === '1' || fd.get('sichtbar') === 'on',
+            kategorie: fd.get('kategorie') || '',
+            farbe: (farbeTouched || !farbeInput || !farbeInput.dataset.originalFarbe) ? (fd.get('farbe') || '') : (farbeInput.dataset.originalFarbe || ''),
             termine,
         }
         if (!payload.title.trim()) {

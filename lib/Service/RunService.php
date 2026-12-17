@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DomainException;
 use OCA\FlzBqPlanning\Contract\RunStore;
 use OCA\FlzBqPlanning\Domain\Scheduling\PlanningRules;
+use OCA\FlzBqPlanning\Exception\ConflictException;
 
 final class RunService {
     public const MAX_CAPACITY = 10;
@@ -80,8 +81,39 @@ final class RunService {
                 return ['run' => $existing, 'created' => false];
             }
         }
+        // Ein Monat darf nur einen BQ-Durchlauf erhalten: existiert fuer das
+        // Startmonat des Vorschlags bereits ein Run (anderer Start), ist die
+        // Uebernahme ein fachlicher Konflikt (HTTP 409 im Controller).
+        if ($this->runExistsForMonth($store, $startsOn)) {
+            throw new ConflictException('month-already-has-run');
+        }
         $id = $this->createRun($store, '', $startsOn, $endsOn, $capacity, $rules, $actorUid);
         return ['run' => $store->run($id), 'created' => true];
+    }
+
+    /**
+     * Belegte Monate: map "JJJJ-MM" (aus dem Run-Startdatum) => Run.
+     * Dient der UI-Markierung und der Jahresvorschau (runExists je Monat).
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    public function monthsWithRuns(RunStore $store): array {
+        $months = [];
+        foreach ($store->runs() as $run) {
+            $startsOn = (string)($run['startsOn'] ?? '');
+            $key = strlen($startsOn) >= 7 ? substr($startsOn, 0, 7) : '';
+            if ($key !== '' && !isset($months[$key])) {
+                $months[$key] = $run;
+            }
+        }
+        ksort($months);
+        return $months;
+    }
+
+    /** True, wenn fuer den Monat des uebergebenen Datums bereits ein Run existiert. */
+    public function runExistsForMonth(RunStore $store, string $date): bool {
+        $key = strlen($date) >= 7 ? substr($date, 0, 7) : '';
+        return $key !== '' && isset($this->monthsWithRuns($store)[$key]);
     }
 
     /** @return array<string,mixed> */
@@ -131,6 +163,7 @@ final class RunService {
         int $additionalCapacity,
         int $expectedRunVersion,
         string $actorUid,
+        array $dayTimes = [],
     ): int {
         $run = $store->run($runId);
         if (($run['status'] ?? '') !== 'draft') {
@@ -143,7 +176,7 @@ final class RunService {
         if (!preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $moduleKey)) {
             throw new DomainException('Das Curriculum-Modul benötigt einen stabilen Schlüssel.');
         }
-        $values = $this->validatedModuleValues($run, $title, $minutes, $date, $startsAt, $endsAt, $additionalCapacity);
+        $values = $this->validatedModuleValues($run, $title, $minutes, $date, $startsAt, $endsAt, $additionalCapacity, $dayTimes);
 
         return $store->addModule($runId, ['moduleKey' => $moduleKey, ...$values], $expectedRunVersion, trim($actorUid));
     }
@@ -162,6 +195,7 @@ final class RunService {
         int $expectedRunVersion,
         int $expectedModuleVersion,
         string $actorUid,
+        array $dayTimes = [],
     ): array {
         $run = $store->run($runId);
         if (($run['status'] ?? '') !== 'draft') {
@@ -188,7 +222,7 @@ final class RunService {
             throw new DomainException('Die Modulbearbeitung benötigt eine handelnde Person.');
         }
 
-        $values = $this->validatedModuleValues($run, $title, $minutes, $date, $startsAt, $endsAt, $additionalCapacity);
+        $values = $this->validatedModuleValues($run, $title, $minutes, $date, $startsAt, $endsAt, $additionalCapacity, $dayTimes);
         return $store->updateModule(
             $runId,
             $moduleId,
@@ -318,6 +352,7 @@ final class RunService {
         string $startsAt,
         string $endsAt,
         int $additionalCapacity,
+        array $dayTimes = [],
     ): array {
         $title = trim($title);
         if ($title === '' || strlen($title) > 128) {
@@ -335,6 +370,12 @@ final class RunService {
         }
         if ((int)$moduleDate->format('N') > 5) {
             throw new DomainException('Curriculum-Module müssen montags bis freitags stattfinden.');
+        }
+        if (trim($startsAt) === '' && trim($endsAt) === '') {
+            // Tageszeiten der Curriculum-Vorlage uebernehmen (starts_at/ends_at).
+            $slot = CurriculumTemplateService::timesForDay($dayTimes, $minutes);
+            $startsAt = $slot['start'];
+            $endsAt = $slot['end'];
         }
         [$startHour, $startMinute] = $this->time($startsAt);
         [$endHour, $endMinute] = $this->time($endsAt);

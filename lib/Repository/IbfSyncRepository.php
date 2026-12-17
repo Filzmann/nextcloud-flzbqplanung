@@ -93,6 +93,8 @@ final class IbfSyncRepository {
                 'kapazitaet' => $qb->createNamedParameter((int)($fb['kapazitaet'] ?? 0), IQueryBuilder::PARAM_INT),
                 'anmeldeschluss' => $qb->createNamedParameter((string)($fb['anmeldeschluss'] ?? '')),
                 'sichtbar' => $qb->createNamedParameter(!empty($fb['sichtbar']) ? 1 : 0, IQueryBuilder::PARAM_INT),
+                'kategorie' => $qb->createNamedParameter((string)($fb['kategorie'] ?? '')),
+                'farbe' => $qb->createNamedParameter((string)($fb['farbe'] ?? '')),
                 'felder' => $qb->createNamedParameter($felderJson),
                 'source_updated_at' => $qb->createNamedParameter(self::normalizeSourceDateTime((string)$fb['updated_at'])),
                 'created_at' => $qb->createNamedParameter($now),
@@ -109,6 +111,8 @@ final class IbfSyncRepository {
             ->set('kapazitaet', $qb->createNamedParameter((int)($fb['kapazitaet'] ?? 0), IQueryBuilder::PARAM_INT))
             ->set('anmeldeschluss', $qb->createNamedParameter((string)($fb['anmeldeschluss'] ?? '')))
             ->set('sichtbar', $qb->createNamedParameter(!empty($fb['sichtbar']) ? 1 : 0, IQueryBuilder::PARAM_INT))
+            ->set('kategorie', $qb->createNamedParameter((string)($fb['kategorie'] ?? '')))
+            ->set('farbe', $qb->createNamedParameter((string)($fb['farbe'] ?? '')))
             ->set('felder', $qb->createNamedParameter($felderJson))
             ->set('source_updated_at', $qb->createNamedParameter(self::normalizeSourceDateTime((string)$fb['updated_at'])))
             ->set('updated_at', $qb->createNamedParameter($now))
@@ -371,6 +375,8 @@ final class IbfSyncRepository {
             'kapazitaet' => (int)$row['kapazitaet'],
             'anmeldeschluss' => (string)$row['anmeldeschluss'],
             'sichtbar' => (bool)$row['sichtbar'],
+            'kategorie' => (string)($row['kategorie'] ?? ''),
+            'farbe' => (string)($row['farbe'] ?? ''),
             'felder' => json_decode((string)$row['felder'], true) ?: [],
             'sourceUpdatedAt' => (string)$row['source_updated_at'],
             'deletedAt' => (string)($row['deleted_at'] ?? ''),

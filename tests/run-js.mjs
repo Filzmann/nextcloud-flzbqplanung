@@ -55,10 +55,12 @@ assert.match(template, /\/api\/lecturers\/<\?php p\(\(string\)\$lecturer\['id'\]
 assert.match(template, /id="bq-calendar-sources"/)
 assert.match(template, /data-curriculum-template-form/)
 assert.match(template, /name="expectedVersion"/)
-assert.match(template, /name="moduleKey\[\]"/)
-assert.match(template, /name="moduleTitle\[\]"/)
-assert.match(template, /name="moduleMinutes\[\]"/)
-assert.match(template, /Änderungen an der Vorlage gelten nur für neue Durchläufe/)
+assert.doesNotMatch(template, /name="moduleKey\[\]"/, 'Legacy-Modultabelle (moduleKey[]) muss entfernt sein')
+assert.doesNotMatch(template, /name="moduleTitle\[\]"/, 'Legacy-Modultabelle (moduleTitle[]) muss entfernt sein')
+assert.doesNotMatch(template, /name="moduleMinutes\[\]"/, 'Legacy-Modultabelle (moduleMinutes[]) muss entfernt sein')
+assert.doesNotMatch(template, /id="bq-curriculum-module-template"/, 'Legacy-Modul-<template> muss entfernt sein')
+assert.doesNotMatch(template, /data-add-curriculum-module/, 'Legacy "Modul hinzufügen"-Button muss entfernt sein')
+assert.doesNotMatch(template, /id="bq-curriculum-template-modules"/, 'Legacy-Modultabelle muss entfernt sein')
 assert.match(template, /Noch nicht terminiert/)
 assert.match(template, /\$capabilities\['planning'\]/)
 assert.match(template, /\$capabilities\['teaching'\]/)
@@ -159,54 +161,113 @@ const pfkOptions = {
     replaceChildren(...children) { this.children = children },
 }
 const pfkStatus = { textContent: '' }
-const curriculumListeners = new Map()
-const createCurriculumRow = name => {
-    const controls = {
-        up: { disabled: false },
-        down: { disabled: false },
-        remove: { disabled: false },
-    }
-    const input = { focus() { this.focused = true } }
-    const row = {
-        name,
-        controls,
-        input,
-        querySelector(selector) {
-            if (selector === '[data-curriculum-move="up"]') return controls.up
-            if (selector === '[data-curriculum-move="down"]') return controls.down
-            if (selector === '[data-curriculum-remove]') return controls.remove
-            if (selector === 'input') return input
+const bqRunsMonths = { value: '["2026-09"]' }
+// ---- Vorlagen-Planer: Zonen (Pool + Mo–Fr) und Chips ----
+const makePlanerZone = dayIndex => {
+    const zone = {
+        dataset: { dayIndex, dayStart: '540', dayEnd: '960' },
+        getBoundingClientRect() { return { top: 100, left: 0, width: 120, height: 600 } },
+        children: [],
+        append(child) { const i = zone.children.indexOf(child); if (i >= 0) zone.children.splice(i, 1); zone.children.push(child) },
+        querySelectorAll(sel) { return sel === '[data-planer-module]' ? zone.children.filter(c => c.dataset && c.dataset.moduleId !== undefined) : [] },
+        insertBefore(child, ref) {
+            const i = zone.children.indexOf(child)
+            if (i >= 0) zone.children.splice(i, 1)
+            const ri = zone.children.indexOf(ref)
+            zone.children.splice(ri < 0 ? zone.children.length : ri, 0, child)
+        },
+        querySelector(sel) {
+            const m = /^\[data-planer-module\]\[data-module-id="(\d+)"\]$/.exec(sel)
+            if (m) return zone.children.find(c => c.dataset && c.dataset.moduleId === m[1]) || null
             return null
         },
-        remove() {
-            const index = curriculumModuleRows.rows.indexOf(this)
-            if (index >= 0) curriculumModuleRows.rows.splice(index, 1)
-        },
-        get previousElementSibling() {
-            const index = curriculumModuleRows.rows.indexOf(this)
-            return index > 0 ? curriculumModuleRows.rows[index - 1] : null
-        },
-        get nextElementSibling() {
-            const index = curriculumModuleRows.rows.indexOf(this)
-            return index >= 0 && index < curriculumModuleRows.rows.length - 1 ? curriculumModuleRows.rows[index + 1] : null
-        },
+        closest(sel) { return sel === '[data-planer-zone]' ? zone : null },
     }
-    return row
+    return zone
 }
-const curriculumModuleRows = {
-    rows: [],
-    querySelectorAll(selector) { return selector === '[data-curriculum-module-row]' ? this.rows : [] },
-    append(row) { this.rows.push(row) },
-    insertBefore(row, reference) {
-        const oldIndex = this.rows.indexOf(row)
-        if (oldIndex >= 0) this.rows.splice(oldIndex, 1)
-        this.rows.splice(this.rows.indexOf(reference), 0, row)
+const planerWeekEl = { dataset: { rangeStart: '480', rangeEnd: '1080', pxPerMin: '1' } }
+const planerWeeks = [planerWeekEl] // Z14: genau EINE Tabellenzeile (10 Kurstag-Spalten + Sonntags-Marker)
+const planerScroll = { dataset: { workdayCount: '10' } }
+const planerZones = ['', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '', ''].map(makePlanerZone)
+const planerDayTimeStart = { dataset: {}, value: '08:00' }
+const planerDayTimeEnd = { dataset: {}, value: '16:00' }
+planerZones[11].dataset.planerDisabled = '1' // Sonntags-Marker 1: dayIndex '' -> kein Drop-Ziel
+planerZones[12].dataset.planerDisabled = '1' // Sonntags-Marker 2: dayIndex '' -> kein Drop-Ziel
+const makePlanerChip = (zone, id, dayIndex, color) => {
+    const chip = {
+        dataset: { moduleId: String(id), dayIndex: dayIndex || '', color: color || '' },
+        titleEl: { textContent: '' },
+        badge: { style: {} },
+        querySelector(sel) {
+            if (sel === '.bq-planer-module-title') return chip.titleEl
+            if (sel === '[data-planer-chip]') return chip.badge
+            return null
+        },
+        closest(sel) {
+            if (sel === '[data-planer-module]') return chip
+            if (sel === '[data-planer-zone]') return zone
+            return null
+        },
+        matches(sel) { return sel === '[data-planer-module]' },
+        focus() { chip.focused = true },
+        get previousElementSibling() { const i = zone.children.indexOf(chip); return i > 0 ? zone.children[i - 1] : null },
+        get nextElementSibling() { const i = zone.children.indexOf(chip); return i >= 0 && i < zone.children.length - 1 ? zone.children[i + 1] : null },
+    }
+    zone.children.push(chip)
+    return chip
+}
+const chipPool7 = makePlanerChip(planerZones[0], 7, '', '#AABBCC')
+chipPool7.dataset.startsAt = ''
+chipPool7.dataset.minutes = '60'
+chipPool7.style = {}
+const chipDay18 = makePlanerChip(planerZones[1], 8, '1', '') // dayIndex 1
+chipDay18.dataset.title = 'Modul 1'
+chipDay18.dataset.minutes = '90'
+chipDay18.dataset.startsAt = '09:00'
+chipDay18.style = {}
+chipDay18.titleEl.textContent = 'Modul 1 (90 Min.)'
+const planerDialogTitle = { textContent: '' }
+const curriculumVersionInput = { value: '7' }
+const planerSideEl = { classes: {}, classList: { toggle(cls, on) { planerSideEl.classes[cls] = on } } }
+const planerPoolEl = {
+    open: true,
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value },
+    closest(sel) { return sel === '.bq-planer-side' ? planerSideEl : null },
+    listeners: {},
+    addEventListener(type, callback) { (this.listeners[type] = this.listeners[type] || []).push(callback) },
+    fire(type) { (this.listeners[type] || []).forEach(cb => cb({ target: this })) },
+}
+let planerNewListener = null
+let planerCloseListener = null
+let planerSubmitListener = null
+const planerDialog = { hidden: true }
+const planerDialogStatus = { textContent: '' }
+const planerNewBtn = { addEventListener(type, callback) { planerNewListener = callback } }
+const planerDialogCloseBtn = { addEventListener(type, callback) { planerCloseListener = callback } }
+const planerForm = {
+    dataset: { endpoint: '/api/curriculum-template/modules', method: 'POST' },
+    fields: {
+        title: { value: 'Neues Modul X', focus() { this.focused = true } },
+        minutes: { value: '60' },
+        color: { value: '#112233' },
+        dayIndex: { value: '3' },
+    },
+    reset() {
+        this.resetCalled = true
+        this.fields.title.value = 'Neues Modul X'
+        this.fields.minutes.value = '60'
+        this.fields.color.value = '#112233'
+        this.fields.dayIndex.value = '3'
+    },
+    addEventListener(type, callback) { planerSubmitListener = callback },
+    matches(sel) { return sel.includes('data-endpoint') },
+    hasAttribute(attr) { return attr === 'data-planer-form' },
+    querySelector(sel) {
+        const m = /^\[name="(.+)"\]$/.exec(sel)
+        return m ? (this.fields[m[1]] || null) : null
     },
 }
-curriculumModuleRows.rows.push(createCurriculumRow('one'), createCurriculumRow('two'))
-const addedCurriculumRow = createCurriculumRow('added')
-const curriculumModuleTemplate = { content: { firstElementChild: { cloneNode: () => addedCurriculumRow } } }
-const addCurriculumModule = { addEventListener(type, callback) { curriculumListeners.set(type, callback) } }
 const app = {
     dataset: {},
     children: [],
@@ -217,10 +278,33 @@ const app = {
     querySelectorAll(selector) {
         if (selector === '[role="tablist"] [role="tab"][data-tab-target]') return tabs
         if (selector === '[data-pfk-search]') return [pfkInput]
+        if (selector === '[data-planer-zone]') return planerZones
+        if (selector === '[data-planer-week]') return planerWeeks
+        if (selector === '[data-planer-day-time="start"]') return [planerDayTimeStart]
+        if (selector === '[data-planer-day-time="end"]') return [planerDayTimeEnd]
         return []
     },
     querySelector(selector) {
-        if (selector === '[data-add-curriculum-module]') return addCurriculumModule
+        if (selector === '[data-planer-week]') return planerWeeks[0]
+        if (selector === '.bq-planer-scroll') return planerScroll
+        if (selector === '[data-planer-day-time="start"]') return planerDayTimeStart
+        if (selector === '[data-planer-day-time="end"]') return planerDayTimeEnd
+        if (selector === '[data-planer-pool]') return planerPoolEl
+        if (selector === '[data-planer-dialog]') return planerDialog
+        if (selector === '[data-planer-form]') return planerForm
+        if (selector === '[data-planer-dialog-status]') return planerDialogStatus
+        if (selector === '[data-planer-new]') return planerNewBtn
+        if (selector === '[data-planer-dialog-close]') return planerDialogCloseBtn
+        if (selector === '#bq-planer-dialog-title') return planerDialogTitle
+        if (selector === 'form[data-curriculum-template-form] input[name="expectedVersion"]') return curriculumVersionInput
+        const moduleMatch = /^\[data-planer-module\]\[data-module-id="(\d+)"\]$/.exec(selector)
+        if (moduleMatch) {
+            for (const zone of planerZones) {
+                const found = zone.children.find(c => c.dataset && c.dataset.moduleId === moduleMatch[1])
+                if (found) return found
+            }
+            return null
+        }
         if (selector.startsWith('#')) return panels.find(panel => panel.id === selector.slice(1)) ?? null
         return selector === '.bq-tab-panel:not([hidden]) .bq-table-wrap' ? tableWrap : null
     },
@@ -241,10 +325,14 @@ const calendarSources = {
 }
 let reloads = 0
 const requests = []
+const docListeners = {}
 globalThis.document = {
     addEventListener(type, callback) {
-        assert.equal(type, 'DOMContentLoaded')
-        callback()
+        if (type === 'DOMContentLoaded') {
+            callback()
+            return
+        }
+        ;(docListeners[type] = docListeners[type] || []).push(callback)
     },
     getElementById(id) {
         if (id === 'flzbqplanung-app') return app
@@ -254,10 +342,9 @@ globalThis.document = {
         if (id === 'bq-year-proposal-rows') return yearProposalRows
         if (id === 'bq-year-proposal-status') return yearProposalStatus
         if (id === 'bq-calendar-sources') return calendarSources
-        if (id === 'bq-curriculum-template-modules') return curriculumModuleRows
-        if (id === 'bq-curriculum-module-template') return curriculumModuleTemplate
         if (id === 'bq-pfk-candidates') return pfkOptions
         if (id === 'bq-pfk-search-status') return pfkStatus
+        if (id === 'bq-runs-months') return bqRunsMonths
         return null
     },
     createElement(tagName) {
@@ -276,6 +363,9 @@ globalThis.document = {
             },
             setAttribute(name, value) { this.attributes.set(name, value) },
             remove() { this.removed = true },
+            querySelector() { return null },
+            insertBefore(child, ref) { this.children.push(child) },
+            focus() { this.focused = true },
         }
     },
 }
@@ -306,25 +396,11 @@ globalThis.fetch = async (url, options) => {
 }
 globalThis.window = globalThis
 await import('../js/shared/tabs.js')
+await import('../js/shared/ui.js')
 assert.equal(typeof globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs, 'function', 'shared.ui.Tabs fehlt im Browser-Bundle.')
+assert.equal(typeof globalThis.OCA.FlzBqPlanning.Shared.ui.Notice, 'function', 'shared.ui.Notice fehlt im Browser-Bundle.')
 await import('../js/main.js')
 assert.equal(app.dataset.planningCore, 'ready')
-assert.equal(curriculumModuleRows.rows[0].controls.up.disabled, true)
-assert.equal(curriculumModuleRows.rows[1].controls.down.disabled, true)
-await curriculumListeners.get('click')()
-assert.equal(curriculumModuleRows.rows.length, 3)
-assert.equal(addedCurriculumRow.input.focused, true)
-const curriculumButton = (row, kind) => ({
-    dataset: { curriculumMove: kind === 'remove' ? undefined : kind },
-    closest(selector) { return selector.includes('curriculum-move') ? this : row },
-    matches(selector) { return kind === 'remove' && selector === '[data-curriculum-remove]' },
-})
-fire('click', { target: curriculumButton(curriculumModuleRows.rows[0], 'down') })
-assert.equal(curriculumModuleRows.rows[1].name, 'one')
-fire('click', { target: curriculumButton(curriculumModuleRows.rows[1], 'up') })
-assert.equal(curriculumModuleRows.rows[0].name, 'one')
-fire('click', { target: curriculumButton(addedCurriculumRow, 'remove') })
-assert.equal(curriculumModuleRows.rows.includes(addedCurriculumRow), false)
 const firstProxy = app.children[0]
 assert.equal(firstProxy.hidden, false)
 assert.equal(firstProxy.children[0].style.width, '640px')
@@ -554,11 +630,8 @@ assert.equal(pfkStatus.textContent, 'PFK-Gruppe fehlt')
 const curriculumForm = {
     dataset: { endpoint: '/api/curriculum-template', method: 'PUT' },
     fields: {
-        title: 'Basisqualifizierung',
+        title: 'Live Fix Check',
         expectedVersion: '2',
-        'moduleKey[]': ['grundlagen', 'recht'],
-        'moduleTitle[]': ['Grundlagen', 'Recht'],
-        'moduleMinutes[]': ['120', '90'],
     },
     matches: selector => selector === 'form[data-endpoint]' || selector === 'form[data-curriculum-template-form]',
 }
@@ -569,13 +642,9 @@ globalThis.fetch = async (url, options) => {
 await fire('submit', { target: curriculumForm, preventDefault() {} })
 assert.equal(requests.at(-1).url, '/nextcloud/apps/flzbqplanung/api/curriculum-template')
 assert.deepEqual(JSON.parse(requests.at(-1).options.body), {
-    title: 'Basisqualifizierung',
+    title: 'Live Fix Check',
     expectedVersion: 2,
-    modules: [
-        { moduleKey: 'grundlagen', title: 'Grundlagen', minutes: 120 },
-        { moduleKey: 'recht', title: 'Recht', minutes: 90 },
-    ],
-})
+}, 'Titelfeld oben: nur title + expectedVersion (Titel-only-Update, keine Module)')
 
 // Regression BUG 1: response.json() darf bei nicht-JSON-Body (polluted/empty, z. B.
 // PHP-Warning an JSON angehaengt oder leere 400-Antwort) keine rohe V8-SyntaxError-
@@ -1179,3 +1248,645 @@ assert.match(css, /\.bq-ibf-anmeldung-archived/)
     assert.equal(ovEmpty.hidden, true, 'Leer-Zustand bleibt versteckt solange Zeilen existieren')
 }
 console.log('IBF delete instant-DOM-update contracts passed')
+
+/* ---------- UI-Restrukturierung: Vorlagen-Tab, Default-Uebersicht, belegte Monate ---------- */
+// Tab-Struktur: Vorlagen als eigener Tab zwischen Durchlaeufe und Dozentinnen
+assert.match(template, /id="bq-tab-templates"[^>]+role="tab"[^>]+aria-controls="bq-panel-templates"/)
+assert.match(template, /id="bq-panel-templates"[^>]+role="tabpanel"[^>]+aria-labelledby="bq-tab-templates"/)
+assert.match(template, /data-tab-target="bq-panel-templates"/)
+assert.ok(template.indexOf('id="bq-tab-runs"') < template.indexOf('id="bq-tab-templates"'), 'Tab-Reihenfolge: Durchlaeufe vor Vorlagen')
+assert.ok(template.indexOf('id="bq-tab-templates"') < template.indexOf('id="bq-tab-lecturers"'), 'Tab-Reihenfolge: Vorlagen vor Dozentinnen')
+// Default: Durchlaeufe-Tab ausgewaehlt, Runs-Panel ohne hidden, Uebersicht vor Planungsformularen
+assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden/)
+assert.ok(template.indexOf('id="bq-runs-title"') < template.indexOf('data-proposal-form'), 'Uebersicht der Durchlaeufe steht vor Monat-vorschlagen')
+assert.ok(template.indexOf('id="bq-runs-title"') > template.indexOf('id="bq-panel-runs"'), 'Uebersicht liegt im Runs-Panel')
+// Curriculum-Vorlage ausschliesslich im Vorlagen-Panel mit Uebersicht aller Vorlagen
+assert.ok(template.indexOf('data-curriculum-template-form') > template.indexOf('id="bq-panel-templates"'), 'Curriculum-Formular im Vorlagen-Panel')
+assert.ok(template.indexOf('data-curriculum-template-form') < template.indexOf('id="bq-panel-lecturers"'), 'Curriculum-Formular nicht mehr im Runs-Panel')
+assert.match(template, /id="bq-templates-list"/)
+assert.match(template, /data-runs-months=/)
+// Dozentinnen-Zuordnungen im Dozentinnen-Tab
+assert.match(template, /id="bq-lecturer-assignments"/)
+assert.ok(template.indexOf('id="bq-lecturer-assignments"') > template.indexOf('id="bq-panel-lecturers"'), 'Zuordnungen im Lecturers-Panel')
+
+// Verhalten: Monat mit vorhandenem BQ-Durchlauf -> Accept-Button disabled + Tooltip
+// (Smoke-Importe haben globalThis.FormData/document ueberschrieben — main.js-Mocks wiederherstellen)
+globalThis.document.createElement = tagName => ({
+    tagName,
+    children: [],
+    textContent: '',
+    style: {},
+    dataset: {},
+    listeners: new Map(),
+    attributes: new Map(),
+    append(...children) { this.children.push(...children) },
+    addEventListener(type, callback) { this.listeners.set(type, callback) },
+    removeEventListener(type, callback) {
+        if (this.listeners.get(type) === callback) this.listeners.delete(type)
+    },
+    setAttribute(name, value) { this.attributes.set(name, value) },
+    remove() { this.removed = true },
+})
+globalThis.FormData = class {
+    constructor(form) { this.form = form }
+    entries() { return Object.entries(this.form.fields).map(([k, v]) => [k, v && typeof v === 'object' && 'value' in v ? v.value : v]) }
+    get(name) {
+        const v = this.form.fields[name]
+        return v && typeof v === 'object' && 'value' in v ? v.value : v
+    }
+    getAll(name) {
+        const value = this.get(name)
+        if (value === undefined) return []
+        return Array.isArray(value) ? value : [value]
+    }
+}
+proposalAccept.disabled = false
+proposalAccept.title = ''
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    return {
+        ok: true,
+        json: async () => ({
+            data: {
+                proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14' },
+                calendar: { complete: true, message: 'Kalender geprüft.', sources: [{ label: 'Schulferien', status: 'current', complete: true }] },
+            },
+        }),
+    }
+}
+proposalForm.fields.proposalMonth = '2026-09'
+await fire('submit', { target: proposalForm, preventDefault() {} })
+assert.equal(proposalAccept.hidden, false, 'Accept-Button bei Vorschlag sichtbar')
+assert.equal(proposalAccept.disabled, true, 'Accept disabled, wenn fuer 2026-09 bereits ein Run existiert (bq-runs-months)')
+assert.match(proposalAccept.title, /bereits ein BQ-Durchlauf/, 'Tooltip erklaert die Deaktivierung')
+// freier Monat -> enabled ohne Tooltip
+proposalForm.fields.proposalMonth = '2026-10'
+await fire('submit', { target: proposalForm, preventDefault() {} })
+assert.equal(proposalAccept.disabled, false, 'Accept enabled fuer freien Monat 2026-10')
+assert.equal(proposalAccept.title, '', 'kein Deaktivierungs-Tooltip fuer freien Monat')
+
+// Jahresansicht: Monat mit runExists -> Accept-Button disabled + Tooltip + Statustext
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    return {
+        ok: true,
+        json: async () => ({ data: [
+            { month: 9, runExists: true, proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] } },
+            { month: 10, runExists: false, proposal: { startsOn: '2026-10-02', endsOn: '2026-10-12', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] } },
+        ] }),
+    }
+}
+yearForm.fields.proposalYear = '2026'
+await fire('submit', { target: yearForm, preventDefault() {} })
+assert.equal(yearProposalRows.children.length, 2)
+const septCell = yearProposalRows.children[0].children[1]
+const septAccept = septCell.children.find(c => c.dataset && c.dataset.yearAccept !== undefined)
+assert.ok(septAccept, 'Accept-Button in Jahresansicht vorhanden')
+assert.equal(septAccept.disabled, true, 'Jahres-Accept disabled bei runExists')
+assert.match(septAccept.title, /bereits ein BQ-Durchlauf/, 'Tooltip in Jahresansicht')
+assert.match(yearProposalRows.children[0].children[2].textContent, /vorhanden/, 'Statustext nennt vorhandenen Durchlauf')
+const octCell = yearProposalRows.children[1].children[1]
+const octAccept = octCell.children.find(c => c.dataset && c.dataset.yearAccept !== undefined)
+assert.equal(octAccept.disabled, false, 'Jahres-Accept enabled bei freiem Monat')
+console.log('UI restructure contracts (tabs, vorlagen, run-month gating) passed')
+
+/* ---------- Vorlagen-Planer (Drag & Drop + Tastatur) + IBF kategorie/farbe v1.2 ---------- */
+// Eigenen Fetch-Mock setzen (die Smoke-Importe weiter oben haben globalThis.fetch ueberschrieben)
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    const body = options && options.body ? JSON.parse(options.body) : {}
+    if (String(url).includes('day-times')) {
+        const dt = body.dayTimes || { start: '08:00', end: '16:00' }
+        return { ok: true, json: async () => ({ data: { id: 1, key: 'central', version: 99, dayTimes: dt, modules: [] } }) }
+    }
+    if (String(url).includes('/modules/8') && options && options.method === 'PUT') {
+        return { ok: true, json: async () => ({ data: { id: 1, key: 'central', version: 8, modules: [{ id: 8, moduleKey: 'modul-1', title: body.module.title, minutes: body.module.minutes, color: body.module.color, weekday: body.module.weekday }] } }) }
+    }
+    return { ok: true, json: async () => ({ data: { id: 1, key: 'central', version: 7, modules: [{ id: 1, moduleKey: 'neues-modul-x', title: 'Neues Modul X', minutes: 60, color: '#112233', weekday: 3 }] } }) }
+}
+// Smoke-Importe haben globalThis.document ersetzt — createElement für buildPlanerChip sicherstellen
+if (typeof globalThis.document.createElement !== 'function') {
+    globalThis.document.createElement = tagName => ({
+        tagName,
+        children: [],
+        textContent: '',
+        style: {},
+        dataset: {},
+        append(...children) { this.children.push(...children) },
+        setAttribute() {},
+        addEventListener() {},
+        querySelector() { return null },
+        insertBefore(child) { this.children.push(child) },
+        focus() { this.focused = true },
+    })
+}
+// Template-/CSS-/Script-Vertraege
+assert.match(template, /data-planer-zone data-day-index="<\?php p\(\(string\)\(\$inSpan \? \$dayIndex : ''\)\); \?>" data-weekday=/, 'Tages-Spalten (serverseitig gerendert, day_index) fehlen')
+assert.match(template, /data-planer-pool|data-planer-zone data-day-index=""/, 'Modul-Pool fehlt')
+assert.match(template, /data-planer-dialog[^>]*role="dialog" aria-modal="true"/, 'Neu-Dialog fehlt oder ohne ARIA')
+assert.match(template, /data-planer-new/, 'Neu-Button fehlt')
+assert.match(template, /data-planer-module/, 'Planer-Chips fehlen')
+assert.match(template, /data-planer-chip/, 'Farb-Badge fehlt')
+assert.match(template, /name="kategorie"[^>]+maxlength="128"/, 'IBF Kategorie-Feld fehlt')
+assert.match(template, /type="color"[^>]+name="farbe"/, 'IBF Farb-Feld fehlt')
+assert.match(template, /data-kategorie="/, 'Übersichts-Zeile ohne data-kategorie')
+assert.match(template, /data-farbe="/, 'Übersichts-Zeile ohne data-farbe')
+assert.match(template, /bq-ibf-kat-chip/, 'Kategorie-Chip in Übersicht fehlt')
+assert.match(css, /\.bq-planer-module/, 'Planer-CSS fehlt')
+assert.match(css, /\.bq-planer-chip/, 'Chip-CSS fehlt')
+assert.match(css, /#bq-planer-dialog\[hidden\]/, 'Dialog-hidden-CSS fehlt')
+assert.match(css, /\.bq-planer-day-sunday/, 'duenne Sonntag-Spalte fehlt im CSS')
+assert.match(css, /\.bq-planer-day-span/, 'Span-Markierung fehlt im CSS')
+// Volle Woche Mo-So: 7 Tages-Zonen, Sonntag dünn + kein Drop-Ziel
+assert.match(template, /7 => 'Sonntag'/, 'Sonntag fehlt in den Planer-Tagen')
+assert.match(template, /bq-planer-day-sunday/, 'Sonntag-Spalte (duenn) fehlt')
+assert.match(template, /data-planer-disabled="1"/, 'Sonntag muss als nicht dropbar markiert sein')
+assert.match(template, /data-in-span="1"/, 'BQ-Span-Markierung (data-in-span) fehlt')
+assert.match(template, /bq-planer-day-span/, 'Span-CSS-Klasse fehlt')
+assert.match(template, /bq-planer-span-note[\s\S]*?Kurstage 1-%s ab %s/, 'Hinweis auf die Kurstag-Spanne fehlt')
+// Tageswahl-Dropdown entfernt (Simon): keine Selects pro Modul mehr
+assert.doesNotMatch(template, /data-planer-weekday-select/, 'Tageswahl-Dropdown darf nicht mehr gerendert werden')
+assert.doesNotMatch(script, /data-planer-weekday-select/, 'main.js darf kein Wochentag-Select mehr verwenden')
+assert.match(script, /ArrowLeft|ArrowRight/, 'main.js ohne Tastatur-Alternative (Pfeiltasten)')
+assert.match(script, /planerDisabled !== '1'/, 'main.js ignoriert disabled-Zonen (Sonntag) nicht als Drop-Ziel')
+assert.match(script, /\/move`|\/move'|modules\/\$\{encodeURIComponent\(moduleId\)\}\/move/, 'main.js ohne Move-Endpoint')
+assert.match(ibfScript, /kategorie: fd\.get\('kategorie'\)/, 'ibf.js-Payload ohne kategorie')
+assert.match(ibfScript, /farbe:/, 'ibf.js-Payload ohne farbe')
+assert.match(ibfScript, /set\('kategorie', ds\.kategorie\)/, 'ibf.js Editieren ohne kategorie')
+
+// Drag & Drop: Chip 7 aus dem Pool auf Kurstag 3 ziehen
+const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+const dt = { _d: {}, setData(t, v) { this._d[t] = v }, getData(t) { return this._d[t] ?? '' }, effectAllowed: '', dropEffect: '' }
+await fire('dragstart', { target: chipPool7, dataTransfer: dt })
+assert.equal(dt._d['text/plain'], '7', 'dragstart setzt die Modul-ID')
+requests.length = 0
+await fire('dragover', { target: planerZones[3], dataTransfer: dt, preventDefault() {} })
+await fire('drop', { target: planerZones[3], dataTransfer: dt, preventDefault() {} })
+await flush()
+const moveReq = requests.find(r => r.url.includes('/api/curriculum-template/modules/7/move'))
+assert.ok(moveReq, 'Move-Request an NC-Endpunkt fehlt')
+assert.equal(moveReq.options.method, 'POST')
+assert.deepEqual(JSON.parse(moveReq.options.body), { dayIndex: 3, beforeModuleId: null }, 'Move-Payload dayIndex=3 (Kurstag 3)')
+assert.ok(planerZones[3].children.includes(chipPool7), 'Chip liegt nach Drop in der Kurstag-3-Zone')
+assert.equal(chipPool7.dataset.dayIndex, '3', 'Chip-dataset.dayIndex aktualisiert')
+
+// Drag & Drop auf Kurstag 6 ist zulaessig
+requests.length = 0
+await fire('drop', { target: planerZones[6], dataTransfer: dt, preventDefault() {} })
+await flush()
+const moveSat = requests.find(r => r.url.includes('/modules/7/move'))
+assert.ok(moveSat, 'Move-Request nach Drop auf Kurstag 6 fehlt')
+assert.deepEqual(JSON.parse(moveSat.options.body), { dayIndex: 6, beforeModuleId: null }, 'Drop auf Kurstag 6 -> dayIndex=6')
+assert.ok(planerZones[6].children.includes(chipPool7), 'Chip liegt nach Drop in der Kurstag-6-Zone')
+
+// Sonntags-Marker (dayIndex '', disabled) ist KEIN Drop-Ziel: dragover/drop senden keinen Request
+requests.length = 0
+await fire('dragover', { target: planerZones[11], dataTransfer: dt, preventDefault() {} })
+await fire('drop', { target: planerZones[11], dataTransfer: dt, preventDefault() {} })
+await flush()
+assert.equal(requests.filter(r => r.url.includes('/move')).length, 0, 'Drop auf Sonntags-Marker darf keinen Request senden')
+assert.ok(!planerZones[11].children.includes(chipPool7), 'Chip darf nicht in der Sonntags-Marker-Spalte landen')
+
+// Tastatur-Alternative ohne Dropdown: Pfeiltaste rechts auf fokussiertem Chip (aktuell Kurstag 6) -> Kurstag 7
+requests.length = 0
+await fire('keydown', { target: chipPool7, key: 'ArrowRight', preventDefault() {} })
+await flush()
+const moveKey = requests.find(r => r.url.includes('/modules/7/move'))
+assert.ok(moveKey, 'Move-Request nach Pfeiltaste fehlt')
+assert.deepEqual(JSON.parse(moveKey.options.body), { dayIndex: 7, beforeModuleId: null }, 'Pfeiltaste rechts: Kurstag 6 -> 7 (zyklisch ueber 1..workdayCount)')
+assert.ok(planerZones[7].children.includes(chipPool7), 'Chip nach Pfeiltaste in Kurstag-7-Zone')
+// Pfeiltaste links von Kurstag 7 -> zurueck auf Kurstag 6
+requests.length = 0
+await fire('keydown', { target: chipPool7, key: 'ArrowLeft', preventDefault() {} })
+await flush()
+const moveKeyL = requests.find(r => r.url.includes('/modules/7/move'))
+assert.deepEqual(JSON.parse(moveKeyL.options.body), { dayIndex: 6, beforeModuleId: null }, 'Pfeiltaste links: Kurstag 7 -> 6')
+
+// Z8 Wochentabelle: Zeit-Shift per Button (−15/+15 Min.) statt Reihenfolge
+// chipDay18: Montag, startsAt 09:00, 90 Min., Tagesbereich 09:00-16:00 -> +15 -> 09:15
+const laterTarget = {
+    hasAttribute(name) { return name === 'data-planer-later' },
+    closest(sel) {
+        if (sel === '[data-planer-earlier], [data-planer-later]') return laterTarget
+        if (sel === '[data-planer-module]') return chipDay18
+        if (sel === '[data-planer-zone]') return planerZones[1]
+        return null
+    },
+}
+requests.length = 0
+await fire('click', { target: laterTarget })
+await flush()
+const shiftReq = requests.find(r => r.url.includes('/modules/8/move'))
+assert.ok(shiftReq, 'Zeit-Shift-Request (−15/+15) fehlt')
+assert.deepEqual(JSON.parse(shiftReq.options.body), { dayIndex: 1, beforeModuleId: null, startsAt: '09:15' }, '+15 Min. -> startsAt 09:15 (15er-Raster)')
+assert.equal(chipDay18.dataset.startsAt, '09:15', 'Chip-dataset.startsAt nach Shift aktualisiert')
+
+// Tastatur: ArrowDown auf Chip in Montag -> 09:15, ArrowUp -> zurueck auf 09:00
+requests.length = 0
+await fire('keydown', { target: chipDay18, key: 'ArrowDown', preventDefault() {} })
+await flush()
+const keyDown = requests.find(r => r.url.includes('/modules/8/move'))
+assert.ok(keyDown, 'Move-Request nach ArrowDown fehlt')
+assert.deepEqual(JSON.parse(keyDown.options.body), { dayIndex: 1, beforeModuleId: null, startsAt: '09:30' }, 'ArrowDown: 09:15 + 15 Min. = 09:30')
+requests.length = 0
+await fire('keydown', { target: chipDay18, key: 'ArrowUp', preventDefault() {} })
+await flush()
+const keyUp = requests.find(r => r.url.includes('/modules/8/move'))
+assert.ok(keyUp, 'Move-Request nach ArrowUp fehlt')
+assert.deepEqual(JSON.parse(keyUp.options.body), { dayIndex: 1, beforeModuleId: null, startsAt: '09:15' }, 'ArrowUp: 09:30 - 15 Min. = 09:15')
+
+// Vertikales Drag & Drop: clientY -> Startzeit (Snap 15 Min., im Tagesbereich geklemmt)
+// Zone 3 (Kurstag 3): rect.top=100, rangeStart=480, pxPerMin=1 -> clientY=175 => 480+75=555 => 09:15
+requests.length = 0
+await fire('drop', { target: planerZones[3], dataTransfer: dt, clientY: 175, preventDefault() {} })
+await flush()
+const vDrop = requests.find(r => r.url.includes('/api/curriculum-template/modules/7/move'))
+assert.ok(vDrop, 'Vertikaler Drop-Request fehlt')
+assert.deepEqual(JSON.parse(vDrop.options.body), { dayIndex: 3, beforeModuleId: null, startsAt: '09:15' }, 'Vertikaler Drop: clientY 175 -> 09:15 (Snap aufs 15er-Raster)')
+// Snapping: clientY=178 => 480+78=558 => snap 555 => 09:15
+requests.length = 0
+await fire('drop', { target: planerZones[3], dataTransfer: dt, clientY: 178, preventDefault() {} })
+await flush()
+const vSnap = requests.find(r => r.url.includes('/api/curriculum-template/modules/7/move'))
+assert.equal(JSON.parse(vSnap.options.body).startsAt, '09:15', 'Snapping auf 15-Minuten-Raster (558 -> 555)')
+// Klemmung an Tagesbeginn: clientY=100 => 480 => snap 480 => clamp auf dayStart 540 => 09:00
+requests.length = 0
+await fire('drop', { target: planerZones[3], dataTransfer: dt, clientY: 100, preventDefault() {} })
+await flush()
+const vClamp = requests.find(r => r.url.includes('/api/curriculum-template/modules/7/move'))
+assert.equal(JSON.parse(vClamp.options.body).startsAt, '09:00', 'Klemmung an Tagesbeginn (480 -> 09:00)')
+
+// Z8 Struktur: Wochentabelle mit Zeitachse, Blöcke positioniert, Zeit-Labels
+assert.match(template, /data-planer-week[\s\S]*?data-range-start=/, 'Planer-Raster mit Zeitbereich (data-planer-week) fehlt')
+assert.match(template, /bq-planer-time-axis/, 'Zeitachse fehlt')
+assert.match(template, /bq-planer-hour-label/, 'Stunden-Labels an der Zeitachse fehlen')
+assert.match(template, /data-planer-zone data-day-index=.*data-day-start=/s, 'Tages-Spalte als Drop-Zone mit Tagesbereich fehlt')
+assert.match(template, /bq-planer-block/, 'Modul-Block-Klasse fehlt')
+assert.match(template, /data-starts-at=/, 'Block ohne data-starts-at')
+assert.match(template, /bq-planer-module-time/, 'Zeit-Indikator im Block fehlt')
+assert.doesNotMatch(template, /\$blockTop|\$blockHeight/, 'Z16: lineare Block-Positionierung (top/height in px) darf nicht mehr im Template stehen')
+assert.match(template, /data-planer-earlier/, 'Button 15 Min. frueher fehlt')
+assert.match(template, /data-planer-later/, 'Button 15 Min. spaeter fehlt')
+assert.doesNotMatch(template, /data-planer-up/, 'altes data-planer-up darf nicht mehr gerendert werden')
+assert.match(css, /\.bq-planer-week\s*\{\s*display: grid/, 'Wochentabelle als CSS-Grid fehlt')
+assert.match(css, /\.bq-planer-block\s*\{[^}]*position:\s*relative/s, 'Z16: Modul-Block im Fluss (position: relative als Chevron-Anker) fehlt')
+assert.doesNotMatch(css, /\.bq-planer-block\s*\{[^}]*position:\s*absolute/, 'Z16: Modul-Block darf nicht mehr absolute positioniert sein')
+assert.match(css, /repeating-linear-gradient/, 'Stundenraster (Zeitlinien) fehlt')
+assert.match(css, /\.bq-planer-hour-label/, 'Zeitachsen-Label-CSS fehlt')
+assert.match(script, /snapQuarter|Math\.floor\(minutes \/ 15\) \* 15|\/ 15\) \* 15/, 'main.js ohne 15-Minuten-Snapping')
+assert.match(script, /data-planer-earlier|data-planer-later/, 'main.js ohne Zeit-Shift-Buttons')
+assert.match(script, /ArrowUp|ArrowDown/, 'main.js ohne Tastatur-Zeit-Shift (↑/↓)')
+console.log('Z8 Wochentabelle (Zeitachse, Blöcke, vertikales Drag, Tastatur) JS contracts passed')
+
+// Neu-Dialog öffnen, Modul anlegen (POST /api/curriculum-template/modules)
+planerNewListener()
+assert.equal(planerDialog.hidden, false, 'Neu-Button oeffnet den Dialog')
+requests.length = 0
+await planerSubmitListener({ preventDefault() {} })
+await flush()
+const addReq = requests.find(r => r.url.includes('/api/curriculum-template/modules') && !r.url.includes('/move'))
+assert.ok(addReq, 'Anlege-Request fehlt')
+assert.equal(addReq.options.method, 'POST')
+const addBody = JSON.parse(addReq.options.body)
+assert.equal(addBody.module.title, 'Neues Modul X')
+assert.equal(addBody.module.minutes, 60)
+assert.equal(addBody.module.color, '#112233')
+assert.equal(addBody.module.dayIndex, 3, 'Modul mit Kurstag 3 angelegt')
+assert.equal(planerDialog.hidden, true, 'Dialog nach erfolgreichem Anlegen geschlossen')
+assert.ok(planerZones[3].children.some(c => c.dataset && c.dataset.moduleId === '1'), 'Neuer Chip (id=1) in Kurstag-3-Zone')
+// Escape schliesst den Dialog
+planerDialog.hidden = false
+for (const cb of docListeners['keydown'] || []) cb({ key: 'Escape' })
+assert.equal(planerDialog.hidden, true, 'Escape schliesst den Dialog')
+console.log('Vorlagen-Planer + IBF kategorie/farbe (v1.2) JS contracts passed')
+
+/* ---------- Modul-Chip Edit-Button: Dialog vorausgefuellt + PUT-Update ---------- */
+// (a) Template: Edit-Button mit aria-label am Chip
+assert.match(template, /data-planer-edit/, 'Edit-Button (data-planer-edit) fehlt am Modul-Chip')
+assert.match(template, /data-planer-edit aria-label="<\?php p\(\$l->t\('Modul bearbeiten'\)\); \?>"/, 'Edit-Button ohne aria-label (l10n)')
+assert.match(script, /data-planer-edit/, 'main.js ohne Edit-Button-Handler')
+assert.match(script, /\/api\/curriculum-template\/modules\/\$\{encodeURIComponent\(/, 'main.js ohne PUT-Modul-Endpoint')
+assert.match(script, /expectedVersion/, 'main.js sendet kein expectedVersion')
+
+// (b) Klick auf Edit-Button oeffnet den Dialog vorausgefuellt im Edit-Modus
+requests.length = 0
+const editTarget = { closest(sel) { return sel === '[data-planer-edit]' ? editTarget : (sel === '[data-planer-module]' ? chipDay18 : null) } }
+await fire('click', { target: editTarget })
+assert.equal(planerDialog.hidden, false, 'Dialog nach Edit-Klick nicht geoeffnet')
+assert.equal(planerForm.dataset.mode, 'edit', 'Dialog-Modus nicht auf edit gesetzt')
+assert.equal(planerForm.dataset.method, 'PUT', 'HTTP-Methode nicht PUT')
+assert.match(planerForm.dataset.endpoint, /\/modules\/8$/, 'Endpoint zeigt nicht auf /modules/8')
+assert.equal(planerForm.fields.title.value, 'Modul 1', 'Titel nicht vorausgefuellt')
+assert.equal(planerForm.fields.minutes.value, '90', 'Minuten nicht vorausgefuellt')
+assert.equal(planerForm.fields.dayIndex.value, '1', 'Kurstag nicht vorausgefuellt')
+assert.match(planerDialogTitle.textContent, /bearbeiten/, 'Dialog-Titel nennt nicht den Edit-Modus')
+
+// (c) Aendern + Submit -> PUT mit expectedVersion, Chip ohne Reload aktualisiert
+planerForm.fields.title.value = 'Modul 1 bearbeitet'
+planerForm.fields.color.value = '#FF8800'
+planerSubmitListener({ preventDefault() {} })
+await new Promise(r => setTimeout(r, 0))
+const putReq = requests.find(r => String(r.url).includes('/modules/8') && r.options && r.options.method === 'PUT')
+assert.ok(putReq, 'Kein PUT-Request an /modules/8 abgeschickt')
+const putBody = JSON.parse(putReq.options.body)
+assert.equal(putBody.module.title, 'Modul 1 bearbeitet', 'PUT-Payload ohne neuen Titel')
+assert.equal(putBody.module.color, '#FF8800', 'PUT-Payload ohne neue Farbe')
+assert.equal(putBody.expectedVersion, 7, 'expectedVersion fehlt im PUT-Payload')
+assert.equal(chipDay18.dataset.title, 'Modul 1 bearbeitet', 'Chip dataset.title nicht aktualisiert')
+assert.match(chipDay18.titleEl.textContent, /Modul 1 bearbeitet/, 'Chip-Titel nicht aktualisiert')
+assert.equal(chipDay18.badge.style.backgroundColor, '#FF8800', 'Chip-Badge-Farbe nicht aktualisiert')
+assert.equal(planerDialog.hidden, true, 'Dialog nach erfolgreichem Update nicht geschlossen')
+
+// (d) ESC nach Oeffnen bricht ab ohne Request
+requests.length = 0
+await fire('click', { target: editTarget })
+assert.equal(planerForm.dataset.mode, 'edit', 'Dialog nicht wieder im Edit-Modus')
+for (const cb of docListeners['keydown'] || []) cb({ key: 'Escape' })
+assert.equal(planerDialog.hidden, true, 'ESC schliesst den Edit-Dialog nicht')
+assert.equal(requests.length, 0, 'ESC darf keinen Request ausloesen')
+assert.equal(planerForm.dataset.mode, 'create', 'Dialog-Modus nach ESC nicht zurueckgesetzt')
+console.log('Modul-Chip Edit-Button (PUT-Update) JS contracts passed')
+
+// (e) Regression: appweiter generischer Submit-Handler darf das Planer-Formular NICHT doppelt abfeuern
+requests.length = 0
+await fire('click', { target: editTarget })
+planerForm.fields.title.value = 'Modul 1 nochmal'
+await fire('submit', { target: planerForm, preventDefault() {} }) // app-weiter Handler (darf ueberspringen)
+await planerSubmitListener({ preventDefault() {} }) // planer-eigener Handler (darf senden)
+await flush()
+const editReqs = requests.filter(r => String(r.url).includes('/modules/8'))
+assert.equal(editReqs.length, 1, 'Genau ein Request an /modules/8 erwartet, got ' + editReqs.length)
+assert.ok(JSON.parse(editReqs[0].options.body).module, 'Request muss den module-Wrapper haben (kein Doppel-Handler)')
+console.log('Planer-Formular Doppel-Submit-Regression passed')
+
+/* ---------- Z7/Z11: Zentrale Tageszeiten im Planer (change -> PUT day-times) ---------- */
+// (a) Template-Vertrag: zentrale time-Inputs im Planer-Kopf, keine per-Tag-Inputs mehr
+assert.match(template, /data-planer-day-time="start"/, 'zentraler time-Input Beginn fehlt')
+assert.match(template, /data-planer-day-time="end"/, 'zentraler time-Input Ende fehlt')
+assert.doesNotMatch(template, /data-planer-time="/, 'per-Tag time-Inputs muessen entfernt sein')
+assert.ok(template.includes("p($planerDayTimes['start'])"), 'zentraler Beginn aus $planerDayTimes fehlt')
+assert.ok(template.includes("p($planerDayTimes['end'])"), 'zentrales Ende aus $planerDayTimes fehlt')
+assert.match(template, /intdiv\(\$planerDayStartMin, 60\) \* 60/, 'Achse leitet sich vom zentralen Beginn ab')
+assert.match(script, /data-planer-day-time/, 'main.js ohne Handler fuer zentrale Tageszeiten')
+assert.match(script, /api\/curriculum-template\/day-times/, 'main.js ohne day-times Endpoint')
+assert.doesNotMatch(script, /weekday-times/, 'main.js darf nicht mehr auf weekday-times schreiben')
+assert.match(script, /Shared\.ui\.Notice/, 'main.js ohne flz_shared Notice')
+// (b) change am zentralen Beginn -> PUT day-times mit Paar + expectedVersion, Version + Achse/Zonen aktualisiert
+requests.length = 0
+planerDayTimeStart.value = '08:30'
+planerDayTimeEnd.value = '17:00'
+await fire('change', { target: { closest: sel => (sel === '[data-planer-day-time]' ? planerDayTimeStart : null) } })
+await flush()
+const dtReq = requests.find(r => String(r.url).includes('day-times'))
+assert.ok(dtReq, 'Kein PUT an day-times')
+assert.equal(dtReq.options.method, 'PUT', 'Methode muss PUT sein')
+const dtBody = JSON.parse(dtReq.options.body)
+assert.equal(dtBody.dayTimes.start, '08:30', 'geaenderter Beginn fehlt im Paar')
+assert.equal(dtBody.dayTimes.end, '17:00', 'Ende fehlt im Paar')
+assert.equal(dtBody.expectedVersion, 7, 'expectedVersion aus hidden input fehlt')
+assert.equal(curriculumVersionInput.value, '99', 'hidden expectedVersion nicht auf neue Version aktualisiert')
+assert.equal(planerWeekEl.dataset.rangeStart, '480', 'Achse startet nach Save bei 08:00 (abgerundet)')
+assert.equal(planerWeekEl.dataset.rangeEnd, '1080', 'Achse endet bei 18:00 (aufgerundet)')
+assert.equal(planerWeeks.length, 1, 'Z14: genau eine Wochenzeile wird gelesen')
+const mondayZone = planerZones.find(z => z.dataset.dayIndex === '1')
+assert.equal(mondayZone.dataset.dayStart, '510', 'Zonen-dayStart auf 08:30 aktualisiert')
+assert.equal(mondayZone.dataset.dayEnd, '1020', 'Zonen-dayEnd auf 17:00 aktualisiert')
+assert.match(feedback.textContent, /gespeichert/, 'Erfolgs-Feedback fehlt')
+planerDayTimeStart.value = '08:00'
+planerDayTimeEnd.value = '16:00'
+console.log('Z7/Z11 zentrale Tageszeiten (PUT day-times) JS contracts passed')
+
+/* ---------- Z10: Vorlagen-Tab Layout (Legacy weg, Titel oben, Scroll-Wrapper, einklappbarer Pool) ---------- */
+// (a) Template-Struktur
+assert.match(template, /id="bq-template-title-form"/, 'Vorlagenname-Form oben fehlt')
+assert.ok(template.indexOf('id="bq-template-title-form"') > template.indexOf('id="bq-panel-templates"'), 'Titelfeld muss im Vorlagen-Panel stehen')
+assert.ok(template.indexOf('id="bq-template-title-form"') < template.indexOf('data-planer-week'), 'Titelfeld muss vor dem Planer stehen')
+assert.match(template, /class="bq-planer-scroll"[^>]*tabindex="0"[^>]*role="region"/, 'Scroll-Wrapper (tabindex/role=region) fehlt')
+assert.ok(template.indexOf('class="bq-planer-scroll"') < template.indexOf('data-planer-week'), 'Scroll-Wrapper muss die Wochentabelle umschliessen')
+assert.ok(template.indexOf('data-planer-week') < template.indexOf('class="bq-planer-scroll"') + template.slice(template.indexOf('class="bq-planer-scroll"')).indexOf('</div>'), 'Wochentabelle nicht innerhalb des Scroll-Wrappers')
+assert.match(template, /<details class="bq-planer-pool"[^>]*data-planer-pool[^>]*>\s*<summary>/, 'Modul-Pool als details/summary fehlt')
+// (b) CSS: horizontal nur im inneren Wrapper, sticky Zeitachse, sichtbarer Fokus
+assert.match(css, /\.bq-planer-scroll\s*\{[^}]*overflow-x:\s*auto/, 'Scroll-Wrapper ohne overflow-x:auto')
+assert.match(css, /\.bq-planer-scroll:focus-visible/, 'Scroll-Wrapper ohne sichtbaren Fokus')
+assert.match(css, /\.bq-planer-time-axis\s*\{[^}]*position:\s*sticky[^}]*left:\s*0/, 'Zeitachse nicht sticky links')
+assert.match(css, /\.bq-planer-pool > summary:focus-visible/, 'Pool-summary ohne sichtbaren Fokus')
+assert.match(css, /\.bq-planer-week\s*\{[^}]*min-width:/, 'Wochentabelle ohne min-width (kein innerer Scroll)')
+// (c) main.js: Legacy-Handler entfernt, Pool-Toggle mit localStorage
+assert.doesNotMatch(script, /data-add-curriculum-module/, 'main.js enthaelt noch Legacy-Add-Handler')
+assert.doesNotMatch(script, /data-curriculum-move/, 'main.js enthaelt noch Legacy-Move/Remove-Handler')
+assert.match(script, /\[data-planer-pool\]/, 'main.js ohne Pool-Referenz')
+assert.match(script, /flzbqplanung\.planerPoolOpen/, 'main.js ohne Pool-Zustand im localStorage')
+assert.match(script, /'toggle'/, 'main.js ohne toggle-Listener am Pool')
+// (d) Verhalten: Pool-Toggle persistiert den Zustand lokal
+const poolStorage = {}
+globalThis.localStorage = {
+    getItem: k => (k in poolStorage ? poolStorage[k] : null),
+    setItem: (k, v) => { poolStorage[k] = String(v) },
+}
+planerPoolEl.open = false
+planerPoolEl.fire('toggle')
+assert.equal(poolStorage['flzbqplanung.planerPoolOpen'], '0', 'Pool-Zustand (zu) nicht persistiert')
+assert.equal(planerPoolEl.attributes['aria-expanded'], 'false', 'Z15: aria-expanded=false nach Einklappen fehlt')
+assert.equal(planerSideEl.classes['bq-planer-side-collapsed'], true, 'Z15: Collapse-Klasse am Side-Wrapper fehlt')
+planerPoolEl.open = true
+planerPoolEl.fire('toggle')
+assert.equal(poolStorage['flzbqplanung.planerPoolOpen'], '1', 'Pool-Zustand (offen) nicht persistiert')
+assert.equal(planerPoolEl.attributes['aria-expanded'], 'true', 'Z15: aria-expanded=true nach Aufklappen fehlt')
+assert.equal(planerSideEl.classes['bq-planer-side-collapsed'], false, 'Z15: Collapse-Klasse muss beim Aufklappen entfernt werden')
+delete globalThis.localStorage
+console.log('Z10 Vorlagen-Tab Layout ... passed')
+
+/* ---------- Z11: Spalten ab Start-Wochentag ueber die Kurstag-Folge (Default Fr=5) ---------- */
+assert.match(template, /while \(\$planerIdx < \$planerWorkdayCount\)/, 'Kurstag-Folge ab startWeekday fehlt')
+assert.match(template, /foreach \(\$planerColumns as \$col\)/, 'Spalten iterieren nicht ueber die Kurstag-Folge')
+assert.doesNotMatch(template, /planerWeekdayOrder/, 'altes $planerWeekdayOrder entfernt')
+assert.doesNotMatch(template, /foreach \(\$planerWeekdays as \$wdNum\)/, 'starre Mo-So-Reihenfolge noch vorhanden')
+// Default startWeekday=5 (Freitag), workdayCount=10 -> Fr,Sa,(So),Mo,Di,Mi,Do,Fr,Sa,(So),Mo,Di
+assert.ok((() => {
+    const start = 5, count = 10
+    const cols = []
+    let wd = start, idx = 0
+    while (idx < count) {
+        if (wd === 7) cols.push({ weekday: 7, dayIndex: null })
+        else { idx++; cols.push({ weekday: wd, dayIndex: idx }) }
+        wd = wd % 7 + 1
+    }
+    return cols.map(c => c.dayIndex === null ? 'So' : c.weekday).join(',') === '5,6,So,1,2,3,4,5,6,So,1,2'
+})(), 'Kurstag-Folge ab Freitag muss Fr,Sa,(So),Mo,Di,Mi,Do,Fr,Sa,(So),Mo,Di sein')
+// Kanonische weekday-Nummern bleiben als BC-Attribut an den Drop-Zonen erhalten
+assert.match(template, /data-day-index="<\?php p\(\(string\)\(\$inSpan \? \$dayIndex : ''\)\); \?>" data-weekday="<\?php p\(\(string\)\$wdNum\); \?>"/, 'Zonen muessen day_index + BC-weekday tragen')
+// Sonntag bleibt duenn/disabled, egal an welcher Position
+assert.match(template, /\$isSunday = \$wdNum === 7;/, 'Sonntag-Erkennung fehlt')
+assert.match(template, /\$isSunday\): \?> bq-planer-day-sunday/, 'Sonntag-Spalte muss duenn bleiben')
+assert.match(template, /\$disabled = !\$inSpan \|\| \$isSunday;/, 'Sonntag/beyond bleibt kein Drop-Ziel')
+assert.match(template, /\$disabled\): \?> data-planer-disabled="1"/, 'Sonntag bleibt als nicht dropbar markiert')
+// main.js: Drag/Tastatur arbeiten weiter mit kanonischen Nummern (Mo=1..So=7), kein Umbau noetig
+assert.match(script, /planerDays = Array\.from\(\{ length: planerWorkdayCount \}/, 'Tastatur-Days 1..workdayCount (Z12)')
+console.log('Z11 zyklische Spalten ab startWeekday JS contracts passed')
+
+/* ---------- Z12/Z14: Eine Tabellenzeile + day_index (Kurstag 1..workdayCount), Sonntage als Marker ---------- */
+// (a) Template: keine Wochenzeilen mehr, Span ueber alle Kurstage, Sonntag-Marker ohne day_index
+assert.doesNotMatch(template, /planerWeekCount|weekRow/, 'Z14: Wochenzeilen (weekRow/planerWeekCount) sind obsolet')
+assert.equal((template.match(/data-planer-week /g) || []).length, 1, 'Z14: genau eine Tabellenzeile')
+assert.match(template, /\$inSpan = \$dayIndex !== null;/, 'Z14: Span-Markierung deckt alle Kurstage ab (Marker ausgenommen)')
+assert.match(template, /data-workday-count="<\?php p\(\(string\)\$planerWorkdayCount\); \?>"/, 'Z12: workdayCount am Scroll-Wrapper fehlt')
+assert.match(template, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)/, 'Z14: Hinweistext Kurstage 1-%s (Sonntage ausgeschlossen) fehlt')
+assert.match(template, /grid-template-columns: <\?php p\(\$planerGridColumns\); \?>/, 'Z14: inline Grid-Spalten fehlen')
+assert.match(template, /name="dayIndex"/, 'Z12: Dialog-Select auf dayIndex fehlt')
+assert.match(template, /data-planer-module[\s\S]*?data-day-index=/, 'Z12: Modul-Chips muessen data-day-index tragen')
+// (b) main.js: workdayCount aus dem Scroll-Wrapper, planerDays 1..workdayCount, Wochenzeilen-Liste
+assert.match(script, /querySelector\('\.bq-planer-scroll'\)/, 'Z12: main.js liest den Scroll-Wrapper nicht')
+assert.match(script, /dataset\.workdayCount/, 'Z12: main.js liest workdayCount nicht')
+assert.match(script, /querySelectorAll\('\[data-planer-week\]'\)/, 'Z12: main.js liest die Wochenzeilen nicht')
+assert.match(script, /zoneOf = \(dayIndex\) => planerZones\.find\(zone => String\(zone\.dataset\.dayIndex/, 'Z12: zoneOf arbeitet nicht mit dayIndex')
+assert.match(script, /\{ dayIndex: dayIndex === '' \|\| dayIndex === null \? null : Number\(dayIndex\), beforeModuleId/, 'Z12: Move-Payload ohne dayIndex')
+assert.doesNotMatch(script, /dataset\.weekday/, 'Z12: main.js darf nicht mehr auf dataset.weekday lesen')
+// (c) Verhalten: Drop in die Kurstag-8-Spalte -> dayIndex 8 (bei workdayCount=10)
+requests.length = 0
+await fire('drop', { target: planerZones[8], dataTransfer: dt, preventDefault() {} })
+await flush()
+const moveW2 = requests.find(r => r.url.includes('/modules/7/move'))
+assert.ok(moveW2, 'Z14: Drop in Kurstag-8-Spalte sendet keinen Move-Request')
+assert.deepEqual(JSON.parse(moveW2.options.body), { dayIndex: 8, beforeModuleId: null }, 'Z14: Drop auf Kurstag 8 -> dayIndex=8 (nicht weekday)')
+assert.ok(planerZones[8].children.includes(chipPool7), 'Z14: Chip liegt nach Drop in der Kurstag-8-Zone')
+// (d) Tastatur: zyklisch ueber alle Kurstage 1..10 (10 -> ArrowRight -> 1)
+requests.length = 0
+chipPool7.dataset.dayIndex = '10'
+await fire('keydown', { target: chipPool7, key: 'ArrowRight', preventDefault() {} })
+await flush()
+const wrapReq = requests.find(r => r.url.includes('/modules/7/move'))
+assert.ok(wrapReq, 'Z12: Pfeiltaste auf Kurstag 10 sendet keinen Request')
+assert.deepEqual(JSON.parse(wrapReq.options.body), { dayIndex: 1, beforeModuleId: null }, 'Z12: ArrowRight auf Kurstag 10 -> wrap auf Kurstag 1')
+// (e) Z14: Sonntags-Marker-Zonen haben dayIndex '' und sind nicht dropbar
+assert.equal(planerZones[11].dataset.dayIndex, '', 'Z14: Sonntags-Marker ohne day_index')
+assert.equal(planerZones[12].dataset.dayIndex, '', 'Z14: zweiter Sonntags-Marker ohne day_index')
+assert.equal(planerZones[11].dataset.planerDisabled, '1', 'Z14: Sonntags-Marker disabled')
+console.log('Z12/Z14 Eine-Zeile + day_index + Sonntags-Marker JS contracts passed')
+
+/* ---------- Z13: Zeitlegende unter die Tagesheader + "Neues Modul" in die Start-Ende-Zeile ---------- */
+// (a) Template: Header-Zeile (bq-planer-week-head) VOR der Zeitachse, spannt ueber alle Spalten (display:contents -> Zeile 1 inkl. Achsen-Spalte)
+assert.ok(template.includes('bq-planer-week-head'), 'Z13: Header-Wrapper (bq-planer-week-head) fehlt')
+assert.ok(template.indexOf('bq-planer-week-head') > template.indexOf('data-planer-week'), 'Z13: Header-Wrapper muss innerhalb der Wochenzeile liegen')
+assert.ok(template.indexOf('bq-planer-week-head') < template.indexOf('bq-planer-time-axis'), 'Z13: Header-Zeile muss VOR der Zeitlegende stehen (Legende startet unterhalb der Header)')
+assert.match(template, /class="bq-planer-head-axis" aria-hidden="true"/, 'Z13: leere Kopfzelle ueber der Zeitlegende fehlt')
+assert.match(template, /<div class="bq-planer-day-head[\s\S]*?<\/div>/, 'Z13: Tagesheader fehlen in der Header-Zeile')
+assert.ok(template.indexOf('bq-planer-day-head') < template.indexOf('bq-planer-time-axis'), 'Z13: Tagesheader muessen in der Zeile ueber der Legende liegen')
+// (b) CSS: Header spannt ueber alle Spalten, Achse in Zeile 2; Button rechts in der day-times-Zeile
+assert.match(css, /\.bq-planer-week-head\s*\{\s*display:\s*contents/, 'Z13: Header-Zeile muss via display:contents ueber alle Grid-Spalten spannen')
+assert.match(css, /\.bq-planer-head-axis\s*\{/, 'Z13: Kopfzelle ueber der Zeitlegende ohne Stil')
+const dayTimesBlock = (template.match(/class="bq-planer-day-times"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || ''
+assert.ok(dayTimesBlock.length > 0, 'Z15: day-times-Zeile nicht gefunden')
+assert.ok(!dayTimesBlock.includes('data-planer-new'), 'Z15: Neu-Button darf nicht mehr in der day-times-Zeile sitzen')
+// (c) "Neues Modul"-Button: GENAU EINER, in der day-times-Zeile, nicht mehr unten an der Planer-Karte
+const newBtnCount = (template.match(/data-planer-new/g) || []).length
+assert.equal(newBtnCount, 1, 'Z13: genau ein data-planer-new erwartet, gefunden: ' + newBtnCount)
+assert.doesNotMatch(template, /<\/div>\s*<p><button[^>]*data-planer-new/, 'Z13/Z15: alter Button unterhalb der Tabelle darf nicht mehr existieren')
+// Button bleibt funktional verdrahtet (ID/Vertrag unveraendert)
+assert.match(script, /querySelector\('\[data-planer-new\]'\)/, 'Z13: main.js verdrahtet den Neu-Button nicht mehr')
+console.log('Z13 Zeitlegende unter den Headern + Neu-Button oben JS contracts passed')
+
+/* ---------- Z15: "Neues Modul" links oben ueber dem Pool + Pool kollabiert zu schmaler Leiste ---------- */
+// (a) Template: genau EIN Neu-Button, ganz links oben in der Side-Spalte ueber dem Modul-Pool
+const z15newCount = (template.match(/data-planer-new/g) || []).length
+assert.equal(z15newCount, 1, 'Z15: genau ein data-planer-new erwartet, gefunden: ' + z15newCount)
+assert.ok(template.indexOf('class="bq-planer-side"') > template.indexOf('class="bq-planer"'), 'Z15: Side-Spalte (bq-planer-side) fehlt im Planer')
+assert.ok(template.indexOf('data-planer-new') > template.indexOf('class="bq-planer-side"'), 'Z15: Neu-Button muss innerhalb der Side-Spalte liegen')
+assert.ok(template.indexOf('data-planer-new') < template.indexOf('data-planer-pool'), 'Z15: Neu-Button muss oberhalb des Modul-Pools liegen')
+assert.ok(template.indexOf('data-planer-new') > template.indexOf('class="bq-planer"') && template.indexOf('data-planer-new') < template.indexOf('class="bq-planer-scroll"'), 'Z15: Neu-Button muss links neben dem Planer liegen')
+assert.match(template, /<details class="bq-planer-pool"[^>]*aria-expanded="true"/, 'Z15: Pool-details mit initialem aria-expanded="true" fehlt')
+// (b) CSS: Side-Spalte + Collapse-Leiste (schmal, volle Hoehe, vertikaler Text)
+assert.match(css, /\.bq-planer-side\s*\{[^}]*flex:\s*0 0 220px[^}]*flex-direction:\s*column/s, 'Z15: Side-Spalte (Button oben, Pool darunter) fehlt im CSS')
+assert.match(css, /\.bq-planer-side-collapsed[^{]*\{[^}]*flex-basis:\s*44px/, 'Z15: kollabierte Side-Spalte auf 44px fehlt')
+assert.match(css, /\.bq-planer-pool:not\(\[open\]\)\s*\{[^}]*width:\s*44px/, 'Z15: eingeklappter Pool als 44px-Leiste fehlt')
+assert.match(css, /\.bq-planer-pool:not\(\[open\]\) > summary\s*\{[^}]*height:\s*100%/s, 'Z15: Collapse-Leiste braucht volle Hoehe')
+assert.match(css, /\.bq-planer-pool:not\(\[open\]\) \.bq-planer-pool-title\s*\{[^}]*writing-mode:\s*vertical-rl/s, 'Z15: vertikaler/rotierter Text "Modul-Pool" in der Leiste fehlt')
+assert.match(css, /\.bq-planer\s*\{[^}]*align-items:\s*stretch/s, 'Z15: Planer-Row muss stretch sein (Leiste volle Hoehe)')
+assert.match(css, /\.bq-planer-pool > summary:focus-visible/, 'Z15: sichtbarer Fokus auf der Collapse-Leiste fehlt')
+assert.match(css, /\.bq-planer-new-btn\s*\{[^}]*width:\s*100%/, 'Z15: Neu-Button volle Breite der Side-Spalte fehlt')
+// (c) main.js: aria-expanded + Collapse-Klasse werden synchronisiert, Zustand via localStorage
+assert.match(script, /setAttribute\('aria-expanded', planerPool\.open \? 'true' : 'false'\)/, 'Z15: main.js synchronisiert aria-expanded nicht')
+assert.match(script, /classList\?\.toggle\('bq-planer-side-collapsed', !planerPool\.open\)/, 'Z15: main.js toggelt die Collapse-Klasse nicht')
+assert.match(script, /flzbqplanung\.planerPoolOpen/, 'Z15: Pool-Zustand via localStorage fehlt')
+console.log('Z15 Neu-Button links oben + Pool-Collapse-Leiste JS contracts passed')
+
+/* ---------- Z15b: Collapse-Leiste nicht durch Neu-Button aufgezogen (min-content) ---------- */
+assert.match(css, /\.bq-planer-side-collapsed \.bq-planer-new-btn[^{]*\{[^}]*min-width:\s*0/s, 'Z15b: Neu-Button im Collapse-Modus braucht min-width:0')
+assert.match(css, /\.bq-planer-side-collapsed \.bq-planer-new-btn::after[^{]*\{[^}]*content:\s*'\+'/s, 'Z15b: Plus-Icon als kompakte Collapse-Variante des Neu-Buttons fehlt')
+console.log('Z15b Collapse-Button icon-only JS contracts passed')
+
+/* ---------- Z16: Chevron-Zeit-Buttons an den Block-Kanten + kompakte nicht-lineare Zeitskala ---------- */
+// (a) Template: keine −15/+15-Textbuttons mehr, sondern dreieckige Chevron-Buttons oben/unten im Block
+assert.doesNotMatch(template, />−15</, 'Z16: alter −15-Textbutton darf nicht mehr gerendert werden')
+assert.doesNotMatch(template, />\+15</, 'Z16: alter +15-Textbutton darf nicht mehr gerendert werden')
+assert.match(template, /data-planer-earlier[^>]*aria-label="<\?php p\(\$l->t\('Startzeit 15 Minuten früher'\)\); \?>"/s, 'Z16: Chevron-Button oben (data-planer-earlier) mit aria-label "Startzeit 15 Minuten früher" fehlt')
+assert.match(template, /data-planer-later[^>]*aria-label="<\?php p\(\$l->t\('Startzeit 15 Minuten später'\)\); \?>"/s, 'Z16: Chevron-Button unten (data-planer-later) mit aria-label "Startzeit 15 Minuten später" fehlt')
+assert.match(template, /data-planer-earlier[\s\S]{0,300}?bq-planer-chevron bq-planer-chevron-up/, 'Z16: nach-oben-Dreieck (chevron-up) am früheren-Button fehlt')
+assert.match(template, /data-planer-later[\s\S]{0,300}?bq-planer-chevron bq-planer-chevron-down/, 'Z16: nach-unten-Dreieck (chevron-down) am späteren-Button fehlt')
+assert.ok(template.includes('title="<?php p($l->t(\'Startzeit 15 Minuten früher\')); ?>"'), 'Z16: title-Tooltip am früheren-Button fehlt')
+assert.ok(template.includes('title="<?php p($l->t(\'Startzeit 15 Minuten später\')); ?>"'), 'Z16: title-Tooltip am späteren-Button fehlt')
+// (b) Template: kompakte nicht-lineare Skala — Canvas/Achse ohne feste Pixel-Hoehe, Achse mit %-Tops, Blöcke nach startsAt sortiert
+assert.doesNotMatch(template, /bq-planer-day-canvas"[^>]*style="height:/s, 'Z16: Tages-Canvas darf keine lineare Pixel-Hoehe mehr inline setzen')
+assert.doesNotMatch(template, /bq-planer-time-axis"[^>]*style="height:/s, 'Z16: Zeitachse darf keine lineare Pixel-Hoehe mehr inline setzen')
+assert.match(template, /bq-planer-hour-label" style="top: <\?php p\(\(string\)\$planerHourTopPct\); \?>%"/, 'Z16: Stunden-Labels der Achse muessen %-Tops (nicht-linear) bekommen')
+assert.match(template, /usort\(\$colModules/, 'Z16: Module pro Tages-Spalte muessen nach startsAt sortiert werden (usort $colModules)')
+// (c) CSS: Canvas als kompakter Stack, Block im Fluss mit Chevron-Streifen oben/unten
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column[^}]*gap:\s*2px/s, 'Z16: Canvas als kompakter flex-Stack (column, gap 2px) fehlt')
+assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*min-height:/s, 'Z16: Canvas braucht kompakte min-height (statt linearer Vollhoehe)')
+assert.match(css, /\.bq-planer-time-axis\s*\{[^}]*align-self:\s*stretch/s, 'Z16: Zeitachse muss die volle Zeilenhoehe einnehmen (align-self: stretch)')
+assert.match(css, /\.bq-planer-block\s*\{[^}]*flex:\s*0 0 auto/, 'Z16: Block als kompakte Flex-Zeile (flex: 0 0 auto) fehlt')
+assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*position:\s*absolute[^}]*left:\s*0[^}]*right:\s*0[^}]*height:\s*\d+px/s, 'Z16: Chevron-Button als voller-width Streifen (absolute, left/right 0) fehlt')
+assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*min-height:\s*0/s, 'Z16: min-height:0 noetig (NC-Core min-height var(--default-clickable-area) wuerde den Streifen auf 34px aufblasen)')
+assert.match(css, /\.bq-planer-time-btn[^{]*\{[^}]*margin:\s*0/s, 'Z16: margin:0 noetig (NC-Core button margin 3px wuerde den Streifen von der Kante ruecken)')
+assert.match(css, /\.bq-planer-module\.bq-planer-block button\.bq-planer-time-btn/, 'Z16: Selektor braucht (0,3,1) gegen NC-Core button:not(...):not(...) margin-Regel')
+assert.match(css, /\.bq-planer-time-btn-up\s*\{\s*top:\s*0/, 'Z16: oberer Chevron-Streifen (top: 0) fehlt')
+assert.match(css, /\.bq-planer-time-btn-down\s*\{\s*bottom:\s*0/, 'Z16: unterer Chevron-Streifen (bottom: 0) fehlt')
+assert.match(css, /\.bq-planer-chevron\s*\{[^}]*border-left:\s*\d+px solid transparent[^}]*border-right:\s*\d+px solid transparent/s, 'Z16: breites Dreieck per border-left/right transparent fehlt')
+assert.match(css, /\.bq-planer-chevron-up\s*\{[^}]*border-bottom:\s*\d+px solid/s, 'Z16: chevron-up (border-bottom) fehlt')
+assert.match(css, /\.bq-planer-chevron-down\s*\{[^}]*border-top:\s*\d+px solid/s, 'Z16: chevron-down (border-top) fehlt')
+assert.match(css, /\.bq-planer-time-btn:focus-visible/, 'Z16: sichtbarer Fokus auf den Chevron-Buttons fehlt')
+assert.match(css, /\.bq-planer-block\s*\{[^}]*padding-top:\s*1[2-9]px[^}]*padding-bottom:\s*1[2-9]px/s, 'Z16: Block braucht vertikales Padding fuer die Chevron-Streifen')
+// (d) JS: buildPlanerChip erzeugt Chevron-Buttons mit neuen aria-labels; positionChip sortiert statt px-Position
+assert.match(script, /bq-planer-chevron-up/, 'Z16: main.js baut chevron-up nicht')
+assert.match(script, /bq-planer-chevron-down/, 'Z16: main.js baut chevron-down nicht')
+assert.match(script, /Startzeit 15 Minuten früher/, 'Z16: aria-label "Startzeit 15 Minuten früher" fehlt in main.js')
+assert.match(script, /Startzeit 15 Minuten später/, 'Z16: aria-label "Startzeit 15 Minuten später" fehlt in main.js')
+assert.match(script, /chip\.style\.top = ''/, 'Z16: positionChip muss inline top/height leeren (kein lineares Layout mehr)')
+assert.match(script, /querySelectorAll\('\[data-planer-module\]'\)/, 'Z16: Zone-Sortierung (querySelectorAll [data-planer-module]) fehlt in main.js')
+assert.doesNotMatch(script, /chip\.style\.top = `\$\{Math\.max\(0, \(start - planerRangeStart\)/, 'Z16: lineare px-top-Berechnung darf nicht mehr in positionChip stehen')
+assert.match(script, /data-planer-earlier.*data-planer-later|\[data-planer-earlier\], \[data-planer-later\]/s, 'Z16: Klick-Handler fuer Chevron-Buttons fehlt')
+assert.match(script, /ArrowUp[\s\S]{0,80}ArrowDown|ArrowDown[\s\S]{0,80}ArrowUp/, 'Z16: Tastatur-Alternative ↑/↓ fehlt')
+// (e) funktional: nach Zeit-Shift sortiert die Zone ihre Bloecke nach startsAt (kompakter Stack)
+// Frische Chips in Kurstag-1-Zone (chipDay18 hat zu diesem Zeitpunkt dayIndex '' vom Edit-Test)
+const chipEarly16 = makePlanerChip(planerZones[1], 16, '1', '')
+chipEarly16.dataset.startsAt = '09:00'
+chipEarly16.dataset.minutes = '45'
+chipEarly16.dataset.title = 'Fruehes Modul'
+chipEarly16.style = {}
+const chipMid16 = makePlanerChip(planerZones[1], 21, '1', '')
+chipMid16.dataset.startsAt = '09:15'
+chipMid16.dataset.minutes = '60'
+chipMid16.dataset.title = 'Mittleres Modul'
+chipMid16.style = {}
+requests.length = 0
+await fire('keydown', { target: chipMid16, key: 'ArrowDown', preventDefault() {} }) // 09:15 -> 09:30
+await flush()
+assert.equal(chipMid16.dataset.startsAt, '09:30', 'Z16: ArrowDown 09:15 -> 09:30 fehlt')
+const order16 = planerZones[1].children.map(c => c.dataset.moduleId)
+assert.deepEqual(order16, ['16', '8', '21', '7'], 'Z16: Zone sortiert Bloecke nach startsAt (09:00, 09:15, 09:30, ohne Zeit zuletzt), got ' + JSON.stringify(order16))
+// Chevron-Klick (data-planer-later) funktioniert weiter und sortiert danach
+const laterTarget16 = {
+    hasAttribute(name) { return name === 'data-planer-later' },
+    closest(sel) {
+        if (sel === '[data-planer-earlier], [data-planer-later]') return laterTarget16
+        if (sel === '[data-planer-module]') return chipEarly16
+        if (sel === '[data-planer-zone]') return planerZones[1]
+        return null
+    },
+}
+requests.length = 0
+await fire('click', { target: laterTarget16 }) // 09:00 -> 09:15
+await flush()
+assert.equal(chipEarly16.dataset.startsAt, '09:15', 'Z16: Chevron-Klick +15 Min. fehlt')
+const orderAfter16 = planerZones[1].children.map(c => c.dataset.moduleId)
+assert.deepEqual(orderAfter16, ['16', '8', '21', '7'], 'Z16: nach Chevron-Shift bleibt Sortierung korrekt (09:15, 09:15, 09:30, ohne Zeit zuletzt), got ' + JSON.stringify(orderAfter16))
+console.log('Z16 Chevron-Zeit-Buttons + kompakte nicht-lineare Zeitskala JS contracts passed')

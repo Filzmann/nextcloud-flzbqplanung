@@ -7,29 +7,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const yearProposalRows = document.getElementById('bq-year-proposal-rows')
     const yearProposalStatus = document.getElementById('bq-year-proposal-status')
     const calendarSources = document.getElementById('bq-calendar-sources')
-    const curriculumModuleRows = document.getElementById('bq-curriculum-template-modules')
-    const curriculumModuleTemplate = document.getElementById('bq-curriculum-module-template')
-    const addCurriculumModule = app?.querySelector?.('[data-add-curriculum-module]')
-    if (!app) return
-
-    const refreshCurriculumControls = () => {
-        const rows = Array.from(curriculumModuleRows?.querySelectorAll?.('[data-curriculum-module-row]') || [])
-        rows.forEach((row, index) => {
-            const up = row.querySelector?.('[data-curriculum-move="up"]')
-            const down = row.querySelector?.('[data-curriculum-move="down"]')
-            const remove = row.querySelector?.('[data-curriculum-remove]')
-            if (up) up.disabled = index === 0
-            if (down) down.disabled = index === rows.length - 1
-            if (remove) remove.disabled = rows.length === 1
-        })
+    const runsMonthsInput = document.getElementById('bq-runs-months')
+    // Monate ("JJJJ-MM"), fuer die bereits ein BQ-Durchlauf existiert (serverseitig
+    // gerendert). Akzeptieren ist da serverseitig 409 und der Button deaktiviert.
+    const readRunsMonths = () => {
+        try {
+            const parsed = JSON.parse(String(runsMonthsInput?.value || '[]'))
+            return new Set(Array.isArray(parsed) ? parsed.map(String) : [])
+        } catch (_) {
+            return new Set()
+        }
     }
-    addCurriculumModule?.addEventListener('click', () => {
-        const row = curriculumModuleTemplate?.content?.firstElementChild?.cloneNode(true)
-        if (!row || !curriculumModuleRows) return
-        curriculumModuleRows.append(row)
-        refreshCurriculumControls()
-        row.querySelector?.('input')?.focus()
-    })
+    const monthKeyOf = (year, month) => `${Number(year)}-${String(Number(month)).padStart(2, '0')}`
+    const monthTakenText = () => translate('flzbqplanung', 'Für diesen Monat existiert bereits ein BQ-Durchlauf.')
+    if (!app) return
     // Terminvorschlag uebernehmen (Monats- und Jahresansicht): POST accept, idempotent serverseitig.
     app.addEventListener('click', async event => {
         const acceptBtn = event.target?.closest?.('[data-proposal-accept], [data-year-accept]')
@@ -70,21 +61,467 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     })
 
-    app.addEventListener('click', event => {
-        const button = event.target?.closest?.('[data-curriculum-move], [data-curriculum-remove]')
-        if (!button) return
-        const row = button.closest('[data-curriculum-module-row]')
-        if (!row || !curriculumModuleRows) return
-        if (button.matches('[data-curriculum-remove]')) row.remove()
-        if (button.dataset.curriculumMove === 'up' && row.previousElementSibling) {
-            curriculumModuleRows.insertBefore(row, row.previousElementSibling)
+
+    // ---- Vorlagen-Planer: Wochenansicht, Drag & Drop + tastatur-Alternative ----
+    const planerZones = Array.from(app.querySelectorAll('[data-planer-zone]') || [])
+    // Modul-Pool ein-/ausklappbar (details/summary); Zustand lokal merken.
+    const planerPool = app.querySelector('[data-planer-pool]')
+    if (planerPool) {
+        // aria-expanded + Collapse-Leiste synchronisieren (Z15)
+        const planerSide = planerPool.closest?.('.bq-planer-side') || null
+        const syncPoolState = () => {
+            planerPool.setAttribute('aria-expanded', planerPool.open ? 'true' : 'false')
+            planerSide?.classList?.toggle('bq-planer-side-collapsed', !planerPool.open)
         }
-        if (button.dataset.curriculumMove === 'down' && row.nextElementSibling) {
-            curriculumModuleRows.insertBefore(row.nextElementSibling, row)
+        try {
+            const savedPool = globalThis.localStorage?.getItem('flzbqplanung.planerPoolOpen')
+            if (savedPool !== null && savedPool !== undefined) planerPool.open = savedPool === '1'
+        } catch (_) { /* localStorage nicht verfuegbar: Default (open) bleibt */ }
+        syncPoolState()
+        planerPool.addEventListener('toggle', () => {
+            try { globalThis.localStorage?.setItem('flzbqplanung.planerPoolOpen', planerPool.open ? '1' : '0') } catch (_) { /* ignorieren */ }
+            syncPoolState()
+        })
+    }
+    const planerDialog = app.querySelector('[data-planer-dialog]')
+    const planerForm = app.querySelector('[data-planer-form]')
+    const planerDialogStatus = app.querySelector('[data-planer-dialog-status]')
+    // Belegbare Kurstage: day_index 1..workdayCount (aus den Planungs-Settings,
+    // im Scroll-Wrapper als data-workday-count). Sonntag-Spalten und Spalten
+    // jenseits der Kursdauer tragen data-planer-disabled und sind keine Drop-Ziele.
+    const planerScroll = app.querySelector('.bq-planer-scroll')
+    const planerWorkdayCount = Math.max(1, Number(planerScroll?.dataset.workdayCount ?? 7))
+    const planerDays = Array.from({ length: planerWorkdayCount }, (_, i) => i + 1)
+    const zoneOf = (dayIndex) => planerZones.find(zone => String(zone.dataset.dayIndex || '') === String(dayIndex ?? '')) || null
+    const isDroppableZone = (zone) => !!zone && zone.dataset.planerDisabled !== '1' && zone.dataset.dayIndex !== ''
+    // Zeitachse der Wochentabelle (aus den data-Attributen des Planer-Rasters gelesen;
+    // jede Wochenzeile hat eine identische Achse).
+    const planerWeeks = Array.from(app.querySelectorAll('[data-planer-week]') || [])
+    const planerWeek = planerWeeks[0] || null
+    const planerRangeStart = Number(planerWeek?.dataset.rangeStart ?? 480)
+    const planerRangeEnd = Number(planerWeek?.dataset.rangeEnd ?? 1080)
+    const planerPxPerMin = Number(planerWeek?.dataset.pxPerMin ?? 1)
+    const minutesOfClock = (time) => {
+        const m = /^(\d{2}):(\d{2})$/.exec(String(time || ''))
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null
+    }
+    const clockOfMinutes = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    const snapQuarter = (minutes) => Math.floor(minutes / 15) * 15
+    // Startzeit eines Chips an einen Ziel-Tag klemmen (Tagesbeginn/-ende, Dauer beruecksichtigen).
+    const clampStartForZone = (zone, chip, startMinutes) => {
+        const dayStart = Number(zone?.dataset.dayStart ?? planerRangeStart)
+        const dayEnd = Number(zone?.dataset.dayEnd ?? planerRangeEnd)
+        const minutes = Number(chip.dataset.minutes || 0)
+        return Math.min(Math.max(startMinutes, dayStart), Math.max(dayStart, dayEnd - minutes))
+    }
+    // Z16: Modul-Bloecke werden nicht mehr linear pro Minute positioniert (top/height in px),
+    // sondern kompakt gestapelt (flzcalendar-artig): Der Block liegt im normalen Fluss der
+    // Tages-Spalte, die Zone sortiert ihre Bloecke nach Startzeit.
+    const sortZoneChips = (zone) => {
+        if (!zone || typeof zone.querySelectorAll !== 'function' || typeof zone.append !== 'function') return
+        const chips = Array.from(zone.querySelectorAll('[data-planer-module]'))
+        chips.sort((a, b) => (minutesOfClock(a.dataset?.startsAt) ?? Infinity) - (minutesOfClock(b.dataset?.startsAt) ?? Infinity))
+        chips.forEach(c => zone.append(c))
+    }
+    const positionChip = (chip) => {
+        if (!chip || !chip.style) return
+        chip.style.top = ''
+        chip.style.height = ''
+        const zone = chip.closest?.('[data-planer-zone]')
+        if (zone) sortZoneChips(zone)
+    }
+    const setChipTimeLabel = (chip) => {
+        const label = chip.querySelector?.('.bq-planer-module-time')
+        if (!label) return
+        const start = minutesOfClock(chip.dataset.startsAt)
+        if (start === null) { label.textContent = ''; return }
+        label.textContent = `${clockOfMinutes(start)} · ${chip.dataset.minutes || 0} ${translate('flzbqplanung', 'Min.')}`
+    }
+    // Nächster/vorheriger Kurstag (1..workdayCount), zyklisch.
+    const stepDay = (dayIndex, delta) => {
+        let day = dayIndex === '' || dayIndex === null || dayIndex === undefined ? 1 : Number(dayIndex)
+        if (!planerDays.includes(day)) day = 1
+        let idx = planerDays.indexOf(day)
+        idx = (idx + delta + planerDays.length) % planerDays.length
+        return planerDays[idx]
+    }
+    const buildPlanerChip = (module) => {
+        const dayIndex = module.dayIndex === null || module.dayIndex === undefined ? (module.weekday === null || module.weekday === undefined ? '' : String(module.weekday)) : String(module.dayIndex)
+        const chip = document.createElement('div')
+        chip.className = dayIndex === '' ? 'bq-planer-module' : 'bq-planer-module bq-planer-block'
+        chip.setAttribute('draggable', 'true')
+        chip.tabIndex = 0
+        chip.setAttribute('data-planer-module', '')
+        chip.dataset.moduleId = String(module.id || 0)
+        chip.dataset.dayIndex = dayIndex
+        chip.dataset.startsAt = module.startsAt === null || module.startsAt === undefined ? '' : String(module.startsAt)
+        chip.dataset.color = String(module.color || '')
+        chip.dataset.title = String(module.title || '')
+        chip.dataset.minutes = String(module.minutes || 0)
+        chip.title = translate('flzbqplanung', 'Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')
+        const badge = document.createElement('span')
+        badge.className = 'bq-planer-chip'
+        badge.setAttribute('data-planer-chip', '')
+        badge.setAttribute('aria-hidden', 'true')
+        if (module.color) badge.style.backgroundColor = String(module.color)
+        const title = document.createElement('span')
+        title.className = 'bq-planer-module-title'
+        title.textContent = dayIndex === '' ? `${module.title || ''} (${module.minutes || 0} ${translate('flzbqplanung', 'Min.')})` : `${module.title || ''}`
+        const timeLabel = document.createElement('span')
+        timeLabel.className = 'bq-planer-module-time'
+        const edit = document.createElement('button')
+        edit.type = 'button'
+        edit.className = 'bq-ibf-icon-btn'
+        edit.setAttribute('data-planer-edit', '')
+        edit.setAttribute('aria-label', translate('flzbqplanung', 'Modul bearbeiten'))
+        edit.title = translate('flzbqplanung', 'Modul bearbeiten')
+        const editIcon = document.createElement('span')
+        editIcon.className = 'icon icon-edit'
+        editIcon.setAttribute('aria-hidden', 'true')
+        edit.append(editIcon)
+        chip.append(badge, title, timeLabel, edit)
+        if (dayIndex !== '') {
+            // Z16: dreieckige Chevron-Zeit-Buttons an oberer/unterer Blockkante (volle Breite)
+            const earlier = document.createElement('button')
+            earlier.type = 'button'
+            earlier.className = 'bq-planer-time-btn bq-planer-time-btn-up'
+            earlier.setAttribute('data-planer-earlier', '')
+            earlier.setAttribute('aria-label', translate('flzbqplanung', 'Startzeit 15 Minuten früher'))
+            earlier.title = translate('flzbqplanung', 'Startzeit 15 Minuten früher')
+            const earlierIcon = document.createElement('span')
+            earlierIcon.className = 'bq-planer-chevron bq-planer-chevron-up'
+            earlierIcon.setAttribute('aria-hidden', 'true')
+            earlier.append(earlierIcon)
+            const later = document.createElement('button')
+            later.type = 'button'
+            later.className = 'bq-planer-time-btn bq-planer-time-btn-down'
+            later.setAttribute('data-planer-later', '')
+            later.setAttribute('aria-label', translate('flzbqplanung', 'Startzeit 15 Minuten später'))
+            later.title = translate('flzbqplanung', 'Startzeit 15 Minuten später')
+            const laterIcon = document.createElement('span')
+            laterIcon.className = 'bq-planer-chevron bq-planer-chevron-down'
+            laterIcon.setAttribute('aria-hidden', 'true')
+            later.append(laterIcon)
+            chip.append(earlier, later)
+            setChipTimeLabel(chip)
+            positionChip(chip)
         }
-        refreshCurriculumControls()
-    })
-    refreshCurriculumControls()
+        return chip
+    }
+    const movePlanerModule = async (moduleId, dayIndex, beforeModuleId, startsAt) => {
+        const payload = { dayIndex: dayIndex === '' || dayIndex === null ? null : Number(dayIndex), beforeModuleId: beforeModuleId ? Number(beforeModuleId) : null }
+        if (startsAt) payload.startsAt = String(startsAt)
+        const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/curriculum-template/modules/${encodeURIComponent(moduleId)}/move`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+            body: JSON.stringify(payload),
+        })
+        let result = {}
+        try { result = await response.json() } catch (_) { result = {} }
+        if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'))
+        return result.data || null
+    }
+    // Chip nach serverseitigem Move aktualisieren (Wochentag + Startzeit aus der Antwort).
+    const applyServerModule = (chip, data) => {
+        const modules = Array.isArray(data?.modules) ? data.modules : []
+        const serverModule = modules.find(m => String(m.id) === String(chip.dataset.moduleId))
+        if (serverModule) {
+            if (serverModule.dayIndex !== undefined) chip.dataset.dayIndex = serverModule.dayIndex === null ? '' : String(serverModule.dayIndex)
+            else if (serverModule.weekday !== undefined) chip.dataset.dayIndex = serverModule.weekday === null ? '' : String(serverModule.weekday)
+            if (serverModule.startsAt !== undefined) chip.dataset.startsAt = serverModule.startsAt === null ? '' : String(serverModule.startsAt)
+            if (serverModule.minutes !== undefined) chip.dataset.minutes = String(serverModule.minutes)
+        }
+        // Z16: Label + kompakte Sortierung der Zone werden immer neu berechnet,
+        // auch wenn die Server-Antwort das Modul nicht echo't.
+        setChipTimeLabel(chip)
+        positionChip(chip)
+    }
+    const placeChip = (chip, dayIndex, beforeModuleId) => {
+        const zone = zoneOf(dayIndex)
+        if (!zone) return
+        chip.dataset.dayIndex = dayIndex === null || dayIndex === undefined ? '' : String(dayIndex)
+        const beforeChip = beforeModuleId ? zone.querySelector?.(`[data-planer-module][data-module-id="${beforeModuleId}"]`) : null
+        zone.append(chip)
+        if (beforeChip && beforeChip !== chip && zone.insertBefore) zone.insertBefore(chip, beforeChip)
+        positionChip(chip)
+    }
+    if (planerZones.length > 0) {
+        app.addEventListener('dragstart', event => {
+            const chip = event.target?.closest?.('[data-planer-module]')
+            if (!chip || !event.dataTransfer) return
+            event.dataTransfer.setData('text/plain', chip.dataset.moduleId || '')
+            event.dataTransfer.effectAllowed = 'move'
+        })
+        app.addEventListener('dragover', event => {
+            const zone = event.target?.closest?.('[data-planer-zone]')
+            if (!isDroppableZone(zone) || !event.dataTransfer) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+        })
+        app.addEventListener('drop', event => {
+            const zone = event.target?.closest?.('[data-planer-zone]')
+            if (!isDroppableZone(zone)) return
+            event.preventDefault()
+            const moduleId = event.dataTransfer?.getData('text/plain') || ''
+            const chip = app.querySelector(`[data-planer-module][data-module-id="${moduleId}"]`)
+            if (!chip || moduleId === '') return
+            const beforeChip = event.target?.closest?.('[data-planer-module]')
+            const beforeModuleId = beforeChip && beforeChip !== chip ? beforeChip.dataset.moduleId : null
+            const dayIndex = zone.dataset.dayIndex || ''
+            // Vertikales Dropziel: Startzeit aus der Mausposition (15-Minuten-Raster, im Tagesbereich geklemmt).
+            let startsAt = null
+            if (typeof event.clientY === 'number' && typeof zone.getBoundingClientRect === 'function') {
+                const rect = zone.getBoundingClientRect()
+                const raw = planerRangeStart + ((event.clientY - rect.top) / planerPxPerMin)
+                startsAt = clockOfMinutes(clampStartForZone(zone, chip, snapQuarter(raw)))
+            }
+            if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
+            movePlanerModule(moduleId, dayIndex, beforeModuleId, startsAt).then(data => {
+                placeChip(chip, dayIndex, beforeModuleId)
+                applyServerModule(chip, data)
+                if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
+            }).catch(error => {
+                if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
+            })
+        })
+        // Tastatur-Alternative ohne Dropdown: ←/→ wechseln den Tag, ↑/↓ die Startzeit um 15 Minuten.
+        app.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            const chip = event.target?.closest?.('[data-planer-module]')
+            if (!chip) return
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                if (chip.dataset.dayIndex === '' || chip.dataset.dayIndex === undefined || chip.dataset.dayIndex === null) return
+                event.preventDefault()
+                const zone = zoneOf(chip.dataset.dayIndex)
+                const current = minutesOfClock(chip.dataset.startsAt) ?? Number(zone?.dataset.dayStart ?? planerRangeStart)
+                const delta = event.key === 'ArrowUp' ? -15 : 15
+                const startsAt = clockOfMinutes(clampStartForZone(zone, chip, snapQuarter(current + delta)))
+                if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
+                movePlanerModule(chip.dataset.moduleId, chip.dataset.dayIndex, null, startsAt).then(data => {
+                    chip.dataset.startsAt = startsAt
+                    applyServerModule(chip, data)
+                    chip.focus?.()
+                    if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
+                }).catch(error => {
+                    if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
+                })
+                return
+            }
+            event.preventDefault()
+            const next = stepDay(chip.dataset.dayIndex, event.key === 'ArrowRight' ? 1 : -1)
+            if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung wird gespeichert …'); feedback.dataset.state = 'pending' }
+            movePlanerModule(chip.dataset.moduleId, next, null).then(data => {
+                placeChip(chip, next, null)
+                applyServerModule(chip, data)
+                chip.focus?.()
+                if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modulzuordnung gespeichert.'); feedback.dataset.state = 'ok' }
+            }).catch(error => {
+                if (feedback) { feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Modulzuordnung konnte nicht gespeichert werden.'); feedback.dataset.state = 'error' }
+            })
+        })
+        // Z16: Chevron-Zeit-Buttons (▲/▼ an den Block-Kanten, −15/+15 Min.) als mausbedienbare Alternative zu ↑/↓.
+        app.addEventListener('click', event => {
+            const btn = event.target?.closest?.('[data-planer-earlier], [data-planer-later]')
+            if (!btn || typeof btn.closest !== 'function') return
+            const chip = btn.closest('[data-planer-module]')
+            const zone = btn.closest('[data-planer-zone]')
+            if (!chip || !zone || chip.dataset.dayIndex === '' || chip.dataset.dayIndex === undefined || chip.dataset.dayIndex === null) return
+            const current = minutesOfClock(chip.dataset.startsAt) ?? Number(zone.dataset.dayStart ?? planerRangeStart)
+            const delta = btn.hasAttribute('data-planer-earlier') ? -15 : 15
+            const startsAt = clockOfMinutes(clampStartForZone(zone, chip, snapQuarter(current + delta)))
+            movePlanerModule(chip.dataset.moduleId, chip.dataset.dayIndex, null, startsAt).then(data => {
+                chip.dataset.startsAt = startsAt
+                applyServerModule(chip, data)
+            }).catch(() => {})
+        })
+        const planerDialogTitle = app.querySelector('#bq-planer-dialog-title')
+        const curriculumVersionInput = app.querySelector('form[data-curriculum-template-form] input[name="expectedVersion"]')
+        const resetPlanerDialog = () => {
+            if (!planerForm) return
+            planerForm.reset()
+            planerForm.dataset.mode = 'create'
+            planerForm.dataset.moduleId = ''
+            planerForm.dataset.endpoint = '/api/curriculum-template/modules'
+            planerForm.dataset.method = 'POST'
+            if (planerDialogTitle) planerDialogTitle.textContent = translate('flzbqplanung', 'Neues Modul')
+        }
+        const openPlanerDialogForEdit = (chip) => {
+            if (!planerDialog || !planerForm) return
+            const ds = chip.dataset
+            planerForm.dataset.mode = 'edit'
+            planerForm.dataset.moduleId = String(ds.moduleId || '')
+            planerForm.dataset.endpoint = `/api/curriculum-template/modules/${encodeURIComponent(ds.moduleId || '')}`
+            planerForm.dataset.method = 'PUT'
+            planerForm.querySelector('[name="title"]').value = ds.title || ''
+            planerForm.querySelector('[name="minutes"]').value = ds.minutes || '45'
+            planerForm.querySelector('[name="color"]').value = ds.color || '#4a90d9'
+            planerForm.querySelector('[name="dayIndex"]').value = ds.dayIndex || ds.weekday || ''
+            if (planerDialogTitle) planerDialogTitle.textContent = translate('flzbqplanung', 'Modul bearbeiten')
+            if (planerDialogStatus) planerDialogStatus.textContent = ''
+            planerDialog.hidden = false
+            planerForm.querySelector('[name="title"]')?.focus()
+        }
+        app.querySelector('[data-planer-new]')?.addEventListener('click', () => {
+            if (!planerDialog || !planerForm) return
+            resetPlanerDialog()
+            planerDialog.hidden = false
+            if (planerDialogStatus) planerDialogStatus.textContent = ''
+            planerForm.querySelector('[name="title"]')?.focus()
+        })
+        // Edit-Button pro Chip: Dialog mit aktuellen Modul-Daten vorausgefüllt öffnen.
+        app.addEventListener('click', event => {
+            const editBtn = event.target?.closest?.('[data-planer-edit]')
+            if (!editBtn) return
+            const chip = editBtn.closest?.('[data-planer-module]')
+            if (!chip) return
+            event.preventDefault()
+            openPlanerDialogForEdit(chip)
+        })
+        app.querySelector('[data-planer-dialog-close]')?.addEventListener('click', () => {
+            if (!planerDialog) return
+            planerDialog.hidden = true
+            resetPlanerDialog()
+        })
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && planerDialog && !planerDialog.hidden) {
+                planerDialog.hidden = true
+                resetPlanerDialog()
+            }
+        })
+        // Zentrale Tages-Uhrzeiten im Planer (ein Paar gilt fuer alle Tage Mo-Sa):
+        // Aenderung -> PUT day-times (signiert via requesttoken, CSRF serverseitig)
+        const planerNotice = new globalThis.OCA.FlzBqPlanning.Shared.ui.Notice(feedback)
+        // Achse, Wochen-Range und Drop-Zonen auf ein neues zentrales Paar umstellen.
+        const applyPlanerDayTimes = (startClock, endClock) => {
+            const startMin = minutesOfClock(startClock)
+            const endMin = minutesOfClock(endClock)
+            if (startMin === null || endMin === null || endMin <= startMin) return
+            const pxPerMin = Number(planerWeek?.dataset.pxPerMin || 1)
+            const weeks = planerWeeks.length > 0 ? planerWeeks : (planerWeek ? [planerWeek] : [])
+            const rangeStart = Math.max(360, Math.floor(startMin / 60) * 60)
+            let rangeEnd = Math.min(1320, (Math.floor(endMin / 60) + 1) * 60)
+            if (rangeEnd <= rangeStart) rangeEnd = Math.min(1320, rangeStart + 60)
+            for (const week of weeks) {
+                week.dataset.rangeStart = String(rangeStart)
+                week.dataset.rangeEnd = String(rangeEnd)
+            }
+            for (const zone of planerZones) {
+                if (zone.dataset.planerDisabled === '1') continue
+                zone.dataset.dayStart = String(startMin)
+                zone.dataset.dayEnd = String(endMin)
+                if (zone.style) zone.style.height = String((rangeEnd - rangeStart) * pxPerMin) + 'px'
+            }
+            for (const week of weeks) {
+                const axis = week && typeof week.querySelector === 'function' ? week.querySelector('.bq-planer-time-axis') : null
+                if (axis && typeof axis.replaceChildren === 'function') {
+                    const labels = []
+                    for (let hour = rangeStart; hour <= rangeEnd; hour += 60) {
+                        const label = document.createElement('span')
+                        label.className = 'bq-planer-hour-label'
+                        label.style.top = String((hour - rangeStart) * pxPerMin) + 'px'
+                        label.textContent = clockOfMinutes(hour)
+                        labels.push(label)
+                    }
+                    axis.replaceChildren(...labels)
+                }
+            }
+        }
+        app.addEventListener('change', async event => {
+            const input = event.target?.closest?.('[data-planer-day-time]')
+            if (!input) return
+            const startInput = app.querySelector('[data-planer-day-time="start"]')
+            const endInput = app.querySelector('[data-planer-day-time="end"]')
+            const dayTimes = {
+                start: String(startInput?.value || '08:00'),
+                end: String(endInput?.value || '16:00'),
+            }
+            const expectedVersion = Number(curriculumVersionInput?.value || 0)
+            planerNotice.info(translate('flzbqplanung', 'Tageszeiten werden gespeichert …'))
+            try {
+                const response = await fetch(OC.generateUrl('/apps/flzbqplanung/api/curriculum-template/day-times'), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+                    body: JSON.stringify({ dayTimes, expectedVersion }),
+                })
+                let result = {}
+                try { result = await response.json() } catch (_) { result = {} }
+                if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Tageszeiten konnten nicht gespeichert werden.'))
+                if (curriculumVersionInput && result.data && result.data.version !== undefined) {
+                    curriculumVersionInput.value = String(result.data.version)
+                }
+                if (result.data && result.data.dayTimes) {
+                    applyPlanerDayTimes(String(result.data.dayTimes.start), String(result.data.dayTimes.end))
+                }
+                planerNotice.success(translate('flzbqplanung', 'Tageszeiten gespeichert.'))
+            } catch (error) {
+                planerNotice.error(error, translate('flzbqplanung', 'Die Tageszeiten konnten nicht gespeichert werden.'))
+            }
+        })
+        planerForm?.addEventListener('submit', async event => {
+            event.preventDefault()
+            const fd = new FormData(planerForm)
+            const isEdit = planerForm.dataset.mode === 'edit'
+            const payload = {
+                module: {
+                    title: String(fd.get('title') || ''),
+                    minutes: Number(fd.get('minutes') || 0),
+                    color: String(fd.get('color') || ''),
+                    dayIndex: fd.get('dayIndex') ? Number(fd.get('dayIndex')) : null,
+                },
+            }
+            if (isEdit && curriculumVersionInput) {
+                payload.expectedVersion = Number(curriculumVersionInput.value || 0)
+            }
+            const endpoint = planerForm.dataset.endpoint || '/api/curriculum-template/modules'
+            const method = planerForm.dataset.method || 'POST'
+            if (planerDialogStatus) planerDialogStatus.textContent = isEdit
+                ? translate('flzbqplanung', 'Modul wird gespeichert …')
+                : translate('flzbqplanung', 'Modul wird angelegt …')
+            try {
+                const response = await fetch(OC.generateUrl(`/apps/flzbqplanung${endpoint}`), {
+                    method,
+                    headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+                    body: JSON.stringify(payload),
+                })
+                let result = {}
+                try { result = await response.json() } catch (_) { result = {} }
+                if (!response.ok) throw new Error(result.error || (isEdit ? translate('flzbqplanung', 'Das Modul konnte nicht gespeichert werden.') : translate('flzbqplanung', 'Das Modul konnte nicht angelegt werden.')))
+                const modules = Array.isArray(result.data?.modules) ? result.data.modules : []
+                if (isEdit) {
+                    // Bestehenden Chip ohne Reload aktualisieren (Titel/Farbe/Minuten/Wochentag).
+                    const moduleId = String(planerForm.dataset.moduleId || '')
+                    const module = modules.find(m => String(m.id) === moduleId) || payload.module
+                    const chip = app.querySelector(`[data-planer-module][data-module-id="${moduleId}"]`)
+                    if (chip) {
+                        chip.dataset.title = String(module.title ?? payload.module.title)
+                        chip.dataset.minutes = String(module.minutes ?? payload.module.minutes)
+                        chip.dataset.color = String(module.color ?? payload.module.color)
+                        const titleEl = chip.querySelector?.('.bq-planer-module-title')
+                        if (titleEl) titleEl.textContent = `${chip.dataset.title} (${chip.dataset.minutes} ${translate('flzbqplanung', 'Min.')})`
+                        const badge = chip.querySelector?.('[data-planer-chip]')
+                        if (badge) badge.style.backgroundColor = chip.dataset.color ? String(chip.dataset.color) : ''
+                        const di = module.dayIndex === null || module.dayIndex === undefined ? (module.weekday === null || module.weekday === undefined ? '' : String(module.weekday)) : String(module.dayIndex)
+                        if (module.startsAt !== undefined) chip.dataset.startsAt = module.startsAt === null ? '' : String(module.startsAt)
+                        setChipTimeLabel(chip)
+                        if (di !== chip.dataset.dayIndex) placeChip(chip, di, null)
+                        else positionChip(chip)
+                    }
+                    if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modul „{title}“ wurde gespeichert.', { title: chip ? chip.dataset.title : String(module.title || '') }); feedback.dataset.state = 'ok' }
+                } else {
+                    // Antwort ist die gesamte Vorlage (requireCurrent) — neues Modul darin finden.
+                    const module = modules.find(m => String(m.title) === String(payload.module.title)) || modules[modules.length - 1] || {}
+                    const chip = buildPlanerChip(module)
+                    placeChip(chip, module.dayIndex === null || module.dayIndex === undefined ? (module.weekday === null || module.weekday === undefined ? '' : String(module.weekday)) : String(module.dayIndex), null)
+                    chip.focus?.()
+                    if (feedback) { feedback.textContent = translate('flzbqplanung', 'Modul „{title}“ wurde angelegt.', { title: String(module.title || '') }); feedback.dataset.state = 'ok' }
+                }
+                planerDialog.hidden = true
+                resetPlanerDialog()
+            } catch (error) {
+                if (planerDialogStatus) planerDialogStatus.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Das Modul konnte nicht gespeichert werden.')
+            }
+        })
+    }
 
     let horizontalScrollCleanup = () => {}
     const bindPersistentHorizontalScroll = () => {
@@ -209,7 +646,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const calendar = result.data?.calendar
                 renderCalendarSources(calendar?.sources)
                 if (!proposal) {
-                    if (proposalAccept) proposalAccept.hidden = true
+                    if (proposalAccept) {
+                        proposalAccept.hidden = true
+                        proposalAccept.disabled = false
+                        proposalAccept.title = ''
+                    }
                     if (proposalResult) proposalResult.textContent = calendar?.message || translate('flzbqplanung', 'Die Kalenderquelle ist nicht vollständig verfügbar.')
                     return
                 }
@@ -224,7 +665,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     proposalAccept.hidden = false
                     proposalAccept.dataset.year = String(Number(match[1]))
                     proposalAccept.dataset.month = String(Number(match[2]))
-                    proposalAccept.disabled = false
+                    if (readRunsMonths().has(monthKeyOf(Number(match[1]), Number(match[2])))) {
+                        // Monat bereits mit BQ-Durchlauf belegt: Button deaktiviert mit Tooltip (Server: 409).
+                        proposalAccept.disabled = true
+                        proposalAccept.title = monthTakenText()
+                    } else {
+                        proposalAccept.disabled = false
+                        proposalAccept.title = ''
+                    }
                 }
             } catch (error) {
                 if (proposalResult) proposalResult.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.')
@@ -278,6 +726,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         acceptBtn.dataset.year = String(year)
                         acceptBtn.dataset.month = String(month.month)
                         acceptBtn.textContent = translate('flzbqplanung', 'Vorschlag übernehmen')
+                        // Monat bereits belegt (runExists vom Server oder lokaler Stand): deaktiviert + Tooltip.
+                        if (month.runExists === true || readRunsMonths().has(monthKeyOf(year, month.month))) {
+                            acceptBtn.disabled = true
+                            acceptBtn.title = monthTakenText()
+                            statusCell.textContent += ` ${translate('flzbqplanung', 'BQ-Durchlauf für diesen Monat vorhanden.')}`
+                        } else {
+                            acceptBtn.disabled = false
+                            acceptBtn.title = ''
+                        }
                         proposalCell.append(document.createElement('br'), acceptBtn)
                     }
                     row.append(monthCell, proposalCell, statusCell)
@@ -291,24 +748,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return
         }
         if (!form.matches('form[data-endpoint]')) return
+        if (form.hasAttribute?.('data-planer-form')) return // Planer-Formular hat eigenen Submit-Handler (Edit/Anlegen)
         event.preventDefault()
         const formData = new FormData(form)
         const payload = Object.fromEntries(formData.entries())
         if (form.matches('form[data-curriculum-template-form]')) {
-            const keys = formData.getAll('moduleKey[]')
-            const titles = formData.getAll('moduleTitle[]')
-            const minutes = formData.getAll('moduleMinutes[]')
+            // Titelfeld oben im Vorlagen-Tab: nur title + expectedVersion (Titel-only-Update, Module bleiben serverseitig unveraendert).
             payload.expectedVersion = Number(formData.get('expectedVersion'))
-            payload.modules = keys.map((moduleKey, index) => ({
-                moduleKey: String(moduleKey),
-                title: String(titles[index] ?? ''),
-                minutes: Number(minutes[index]),
-            }))
-            delete payload['moduleKey[]']
-            delete payload['moduleTitle[]']
-            delete payload['moduleMinutes[]']
         }
-        for (const field of ['workdayCount', 'startWeekday', 'defaultCapacity', 'capacity', 'version', 'minutes', 'additionalCapacity', 'lecturerId', 'runVersion', 'moduleVersion', 'moduleId']) {
+        for (const field of ['workdayCount', 'startWeekday', 'defaultCapacity', 'capacity', 'version', 'minutes', 'additionalCapacity', 'lecturerId', 'runVersion', 'moduleVersion', 'moduleId', 'expectedVersion']) {
             if (field in payload) payload[field] = Number(payload[field])
         }
         if ('reflectionMonthOffsets' in payload) {

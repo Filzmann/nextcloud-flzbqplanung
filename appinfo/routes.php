@@ -16,6 +16,11 @@ return [
         ['name' => 'run#updateSettings', 'url' => '/api/settings', 'verb' => 'PUT'],
         ['name' => 'curriculumTemplate#current', 'url' => '/api/curriculum-template', 'verb' => 'GET'],
         ['name' => 'curriculumTemplate#save', 'url' => '/api/curriculum-template', 'verb' => 'PUT'],
+        // Vorlagen-Planer (Wochenplaner): CSRF-geschützt, Planungs-Capability serverseitig.
+        ['name' => 'curriculumTemplate#addModule', 'url' => '/api/curriculum-template/modules', 'verb' => 'POST'],
+        ['name' => 'curriculumTemplate#moveModule', 'url' => '/api/curriculum-template/modules/{moduleId}/move', 'verb' => 'POST'],
+        ['name' => 'curriculumTemplate#updateModule', 'url' => '/api/curriculum-template/modules/{moduleId}', 'verb' => 'PUT'],
+        ['name' => 'curriculumTemplate#saveDayTimes', 'url' => '/api/curriculum-template/day-times', 'verb' => 'PUT'],
         ['name' => 'roleSettings#current', 'url' => '/api/role-settings', 'verb' => 'GET'],
         ['name' => 'roleSettings#update', 'url' => '/api/role-settings', 'verb' => 'PUT'],
         ['name' => 'proposal#suggest', 'url' => '/api/proposals', 'verb' => 'GET'],

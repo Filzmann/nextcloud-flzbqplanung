@@ -114,7 +114,7 @@ namespace FlzBqPlanning\Tests {
         $groups = new OverlayGateGroups();
         $temporaryAdminAccess = new TemporaryAdminAccessService($session, $groups, $repository, $clock, $logger, new GroupTemporaryAdminAccessManagerPolicy($groups, 'Datenschutzbeauftragte'));
         $authorization = new AuthorizationService($session, $groups, new OverlayGateConfig(), $temporaryAdminAccess);
-        $templates = new CurriculumTemplateRepository($database, $clock);
+        $templates = new CurriculumTemplateRepository($database, $clock, new OverlayGateConfig());
         return new PageController(
             new class implements IRequest {},
             new RunRepository($database, $clock, $templates),

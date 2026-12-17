@@ -8,6 +8,7 @@ use DomainException;
 use OCA\FlzBqPlanning\AppInfo\Application;
 use OCA\FlzBqPlanning\Contract\RunStore;
 use OCA\FlzBqPlanning\Exception\AccessDeniedException;
+use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CalendarProposalService;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
@@ -102,6 +103,9 @@ final class ProposalController extends Controller {
             return new JSONResponse(['data' => $data], !empty($data['created']) ? Http::STATUS_CREATED : Http::STATUS_OK);
         } catch (AccessDeniedException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);
+        } catch (ConflictException $error) {
+            // Monat bereits mit einem BQ-Durchlauf belegt -> 409 mit klarem fachlichem Fehler.
+            return new JSONResponse(['error' => $this->t('Für diesen Monat existiert bereits ein BQ-Durchlauf.')], Http::STATUS_CONFLICT);
         } catch (DomainException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], 422);
         } catch (Throwable $error) {
@@ -118,11 +122,19 @@ final class ProposalController extends Controller {
         try {
             return new JSONResponse(['data' => $this->authorization->execute(AuthorizationService::PLANNING, function () use ($year): array {
                 $settings = $this->settings->current();
-                return $this->proposals->suggestYear(
+                $months = $this->proposals->suggestYear(
                 $year,
                 $this->settings->rules(),
                 $settings['bridgeDays'],
                 );
+                // UI-Markierung: Monate, fuer die bereits ein BQ-Durchlauf
+                // existiert, duerfen keinen Uebernehmen-Button erhalten (409 serverseitig).
+                $monthsWithRuns = $this->runService->monthsWithRuns($this->runStore);
+                foreach ($months as $index => $month) {
+                    $key = sprintf('%04d-%02d', $year, (int)$month['month']);
+                    $months[$index]['runExists'] = isset($monthsWithRuns[$key]);
+                }
+                return $months;
             })]);
         } catch (AccessDeniedException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);

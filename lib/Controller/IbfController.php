@@ -138,6 +138,8 @@ final class IbfController extends Controller {
         int $kapazitaet = 0,
         string $anmeldeschluss = '',
         bool $sichtbar = true,
+        string $kategorie = '',
+        string $farbe = '',
         array $termine = [],
     ): JSONResponse {
         $this->requirePlanning();
@@ -149,6 +151,8 @@ final class IbfController extends Controller {
             'kapazitaet' => $kapazitaet,
             'anmeldeschluss' => $anmeldeschluss,
             'sichtbar' => $sichtbar,
+            'kategorie' => $kategorie,
+            'farbe' => $farbe,
             'termine' => $termine,
         ]);
         if (!$result['ok']) {
@@ -184,6 +188,8 @@ final class IbfController extends Controller {
         int $kapazitaet = 0,
         string $anmeldeschluss = '',
         bool $sichtbar = true,
+        string $kategorie = '',
+        string $farbe = '',
         array $termine = [],
     ): JSONResponse {
         $this->requirePlanning();
@@ -195,6 +201,8 @@ final class IbfController extends Controller {
             'kapazitaet' => $kapazitaet,
             'anmeldeschluss' => $anmeldeschluss,
             'sichtbar' => $sichtbar,
+            'kategorie' => $kategorie,
+            'farbe' => $farbe,
             'termine' => $termine,
         ]);
         if (!$result['ok']) {

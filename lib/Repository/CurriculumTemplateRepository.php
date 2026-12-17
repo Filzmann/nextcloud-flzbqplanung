@@ -7,15 +7,22 @@ namespace OCA\FlzBqPlanning\Repository;
 use DateTimeInterface;
 use DomainException;
 use OCA\FlzBqPlanning\Contract\CurriculumTemplateStore;
+use OCA\FlzBqPlanning\Exception\ConflictException;
+use OCA\FlzBqPlanning\Service\CurriculumTemplateService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 use Throwable;
 
 final class CurriculumTemplateRepository implements CurriculumTemplateStore {
     private const CENTRAL_KEY = 'central';
 
-    public function __construct(private IDBConnection $db, private ITimeFactory $clock) {
+    public function __construct(
+        private IDBConnection $db,
+        private ITimeFactory $clock,
+        private IAppConfig $appConfig,
+    ) {
     }
 
     public function current(): ?array {
@@ -38,14 +45,108 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             'key' => (string)$row['template_key'],
             'title' => (string)$row['title'],
             'version' => (int)$row['version'],
+            'dayTimes' => $this->decodeDayTimes($row),
             'modules' => $this->modules($templateId),
         ];
+    }
+
+    /**
+     * Zentrale Tageszeiten der Vorlage lesen (day_start/day_end, HH:MM).
+     * Fallback fuer Altbestand ohne day_start/day_end: fruehester Beginn und
+     * spaetestes Ende aus weekday_times (JSON, pro Tag) als ein zentrales Paar.
+     * Default 08:00-16:00.
+     *
+     * @param array<string,mixed> $row
+     * @return array{start:string,end:string}
+     */
+    private function decodeDayTimes(array $row): array {
+        $default = ['start' => CurriculumTemplateService::DEFAULT_DAY_START, 'end' => CurriculumTemplateService::DEFAULT_DAY_END];
+        $start = isset($row['day_start']) ? (string)$row['day_start'] : '';
+        $end = isset($row['day_end']) ? (string)$row['day_end'] : '';
+        if (preg_match('/^\d{2}:\d{2}$/', $start) === 1 && preg_match('/^\d{2}:\d{2}$/', $end) === 1) {
+            return ['start' => $start, 'end' => $end];
+        }
+        $perDay = $this->decodeWeekdayTimes($row['weekday_times'] ?? null);
+        $starts = [];
+        $ends = [];
+        foreach ($perDay as $times) {
+            $starts[] = $times['start'];
+            $ends[] = $times['end'];
+        }
+        if ($starts === []) {
+            return $default;
+        }
+        return ['start' => min($starts), 'end' => max($ends)];
+    }
+
+    /** @return array<int,array{start:string,end:string}> */
+    private function decodeWeekdayTimes(mixed $raw): array {
+        $defaults = [];
+        for ($day = 1; $day <= 6; $day++) {
+            $defaults[$day] = ['start' => CurriculumTemplateService::DEFAULT_DAY_START, 'end' => CurriculumTemplateService::DEFAULT_DAY_END];
+        }
+        if (!is_string($raw) || trim($raw) === '') {
+            return $defaults;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return $defaults;
+        }
+        foreach ($decoded as $day => $times) {
+            $day = filter_var($day, FILTER_VALIDATE_INT);
+            if ($day === false || $day < 1 || $day > 6 || !is_array($times)) {
+                continue;
+            }
+            $start = is_string($times['start'] ?? null) ? $times['start'] : null;
+            $end = is_string($times['end'] ?? null) ? $times['end'] : null;
+            if ($start !== null && $end !== null) {
+                $defaults[$day] = ['start' => $start, 'end' => $end];
+            }
+        }
+        return $defaults;
+    }
+
+    /** @return list<array{id:int,key:string,title:string,version:int,moduleCount:int}> */
+    public function list(): array {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('t.id', 't.template_key', 't.title', 't.version')
+            ->from('flz_bq_templates', 't')
+            ->orderBy('t.id', 'ASC')
+            ->executeQuery();
+        try {
+            $rows = $result->fetchAllAssociative();
+        } finally {
+            $result->closeCursor();
+        }
+        $templates = [];
+        foreach ($rows as $row) {
+            $templateId = (int)$row['id'];
+            $count = $this->db->getQueryBuilder();
+            $countResult = $count->select($count->func()->count('*', 'module_count'))
+                ->from('flz_bq_template_modules')
+                ->where($count->expr()->eq('template_id', $count->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            try {
+                $moduleCount = (int)$countResult->fetchOne();
+            } finally {
+                $countResult->closeCursor();
+            }
+            $templates[] = [
+                'id' => $templateId,
+                'key' => (string)$row['template_key'],
+                'title' => (string)$row['title'],
+                'version' => (int)$row['version'],
+                'moduleCount' => $moduleCount,
+            ];
+        }
+        return $templates;
     }
 
     public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array {
         $this->db->beginTransaction();
         try {
             $now = $this->now();
+            $preserved = [];
             if ($expectedVersion === 0) {
                 if ($this->current() !== null) {
                     throw new DomainException('Die Curriculum-Vorlage wurde zwischenzeitlich angelegt.');
@@ -79,6 +180,11 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
                     throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
                 }
                 $templateId = (int)$current['id'];
+                // Vorhandene Modul-Merkmale (Farbe/Wochentag aus dem Planer) pro
+                // Modulschlüssel bewahren, damit das Formular-Speichern sie nicht löscht.
+                foreach ($current['modules'] as $existingModule) {
+                    $preserved[(string)$existingModule['moduleKey']] = $existingModule;
+                }
                 $delete = $this->db->getQueryBuilder();
                 $delete->delete('flz_bq_template_modules')
                     ->where($delete->expr()->eq('template_id', $delete->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
@@ -86,6 +192,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             }
 
             foreach ($modules as $position => $module) {
+                $keep = $preserved[(string)$module['moduleKey']] ?? [];
                 $qb = $this->db->getQueryBuilder();
                 $qb->insert('flz_bq_template_modules')->values([
                     'template_id' => $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT),
@@ -93,6 +200,8 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
                     'title' => $qb->createNamedParameter($module['title']),
                     'minutes' => $qb->createNamedParameter($module['minutes'], IQueryBuilder::PARAM_INT),
                     'position' => $qb->createNamedParameter($position, IQueryBuilder::PARAM_INT),
+                    'color' => $qb->createNamedParameter((string)($keep['color'] ?? '')),
+                    'weekday' => $qb->createNamedParameter(isset($keep['weekday']) ? (int)$keep['weekday'] : null, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT),
                 ])->executeStatement();
             }
             $this->db->commit();
@@ -108,7 +217,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $saved;
     }
 
-    /** @return list<array{moduleKey:string,title:string,minutes:int,position:int}> */
+    /** @return list<array{id:int,moduleKey:string,title:string,minutes:int,position:int,color:string,dayIndex:?int,weekday:?int}> */
     private function modules(int $templateId): array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')
@@ -118,15 +227,323 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             ->addOrderBy('id', 'ASC')
             ->executeQuery();
         try {
-            return array_map(static fn (array $row): array => [
-                'moduleKey' => (string)$row['module_key'],
-                'title' => (string)$row['title'],
-                'minutes' => (int)$row['minutes'],
-                'position' => (int)$row['position'],
-            ], $result->fetchAllAssociative());
+            $rows = $result->fetchAllAssociative();
         } finally {
             $result->closeCursor();
         }
+        // Zentrale Tageszeiten der Vorlage laden (Fallback fuer Altbestand ohne starts_at).
+        $timesQb = $this->db->getQueryBuilder();
+        $timesResult = $timesQb->select('day_start', 'day_end', 'weekday_times')
+            ->from('flz_bq_templates')
+            ->where($timesQb->expr()->eq('id', $timesQb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try {
+            $rawTimes = $timesResult->fetchAssociative() ?: [];
+        } finally {
+            $timesResult->closeCursor();
+        }
+        $dayTimes = $this->decodeDayTimes(is_array($rawTimes) ? $rawTimes : []);
+        return array_map(function (array $row) use ($dayTimes): array {
+            $dayIndex = isset($row['day_index']) ? (int)$row['day_index'] : null;
+            if ($dayIndex === null && isset($row['weekday'])) {
+                // Altbestand ohne day_index: aus weekday ableiten (s. Migration 000012).
+                $dayIndex = $this->dayIndexFromWeekday((int)$row['weekday']);
+            }
+            $minutes = (int)$row['minutes'];
+            $startsAt = isset($row['starts_at']) ? (string)$row['starts_at'] : null;
+            $endsAt = isset($row['ends_at']) ? (string)$row['ends_at'] : null;
+            if ($dayIndex !== null && $startsAt === null) {
+                // Altbestand ohne Zeit: Fallback Tagesbeginn laut Vorlage.
+                $slot = CurriculumTemplateService::timesForDay($dayTimes, $minutes);
+                $startsAt = $slot['start'];
+                $endsAt = $slot['end'];
+            }
+            return [
+                'id' => (int)$row['id'],
+                'moduleKey' => (string)$row['module_key'],
+                'title' => (string)$row['title'],
+                'minutes' => $minutes,
+                'position' => (int)$row['position'],
+                'color' => (string)($row['color'] ?? ''),
+                'dayIndex' => $dayIndex,
+                'weekday' => $dayIndex === null ? null : $this->weekdayFromDayIndex($dayIndex),
+                'startsAt' => $startsAt,
+                'endsAt' => $endsAt,
+            ];
+        }, $rows);
+    }
+
+    /** startWeekday aus den Planungs-Settings (Default Freitag=5). */
+    private function startWeekday(): int {
+        return max(1, min(6, $this->appConfig->getValueInt('flzbqplanung', 'start_weekday', 5)));
+    }
+
+    /**
+     * Kurstag-Folge ab startWeekday: workdayCount buchbare Tage (workday_count aus
+     * den Planungs-Settings), Sonntag (7) wird uebersprungen.
+     * @return array<int,int> dayIndex (1-basiert) => weekday (Mo=1..So=7, nie 7)
+     */
+    private function courseDaySequence(): array {
+        $max = max(1, min(30, $this->appConfig->getValueInt('flzbqplanung', 'workday_count', 7)));
+        $seq = [];
+        $wd = $this->startWeekday();
+        $idx = 0;
+        while ($idx < $max && count($seq) < 60) {
+            if ($wd !== 7) {
+                $idx++;
+                $seq[$idx] = $wd;
+            }
+            $wd = $wd % 7 + 1;
+        }
+        return $seq;
+    }
+
+    /** Altbestand: weekday (Mo=1..So=7) -> day_index (1..workdayCount) ueber die Kurstag-Folge; Sonntag -> null. */
+    private function dayIndexFromWeekday(int $weekday): ?int {
+        if ($weekday < 1 || $weekday > 7) {
+            return null;
+        }
+        // Erster Treffer in der Folge (Kurstag mit diesem Wochentag; Sonntag -> null)
+        $dayIndex = array_search($weekday, $this->courseDaySequence(), true);
+        return $dayIndex === false ? null : (int)$dayIndex;
+    }
+
+    /** day_index -> kanonischer Wochentag (Mo=1..So=7) ueber die Kurstag-Folge inkl. Sonntag-Skip, fuer BC-Feld weekday. */
+    private function weekdayFromDayIndex(int $dayIndex): int {
+        $seq = $this->courseDaySequence();
+        return $seq[$dayIndex] ?? (((($this->startWeekday() - 1 + ($dayIndex - 1)) % 7) + 7) % 7 + 1);
+    }
+
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->db->beginTransaction();
+        try {
+            $templateId = $this->centralTemplateId();
+            $position = $this->db->getQueryBuilder();
+            $posResult = $position->select($position->func()->max('position', 'max_pos'))
+                ->from('flz_bq_template_modules')
+                ->where($position->expr()->eq('template_id', $position->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+                ->executeQuery();
+            try {
+                $maxPos = (int)$posResult->fetchOne();
+            } finally {
+                $posResult->closeCursor();
+            }
+            $qb = $this->db->getQueryBuilder();
+            $qb->insert('flz_bq_template_modules')->values([
+                'template_id' => $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT),
+                'module_key' => $qb->createNamedParameter($moduleKey),
+                'title' => $qb->createNamedParameter($title),
+                'minutes' => $qb->createNamedParameter($minutes, IQueryBuilder::PARAM_INT),
+                'position' => $qb->createNamedParameter($maxPos + 1, IQueryBuilder::PARAM_INT),
+                'color' => $qb->createNamedParameter($color),
+                'day_index' => $qb->createNamedParameter($dayIndex, IQueryBuilder::PARAM_INT),
+                'starts_at' => $qb->createNamedParameter($startsAt),
+                'ends_at' => $qb->createNamedParameter($endsAt),
+            ])->executeStatement();
+            $this->bumpVersion($templateId, $actorUid);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $this->requireCurrent();
+    }
+
+    public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->db->beginTransaction();
+        try {
+            $templateId = $this->centralTemplateId();
+            $module = $this->moduleRow($templateId, $moduleId);
+            if ($module === null) {
+                throw new DomainException('Das Vorlagenmodul wurde nicht gefunden.');
+            }
+            $all = $this->modules($templateId);
+            // Ziel-Kurstag setzen und Buckets neu nummerieren: ungeplant (null)
+            // zuerst (in bisheriger Reihenfolge), dann Kurstage 1..N aufsteigend.
+            $buckets = [null => []];
+            foreach ($all as $row) {
+                if ((int)$row['id'] === $moduleId) {
+                    continue;
+                }
+                $key = $row['dayIndex'] ?? null;
+                $buckets[$key] = $buckets[$key] ?? [];
+                $buckets[$key][] = $row;
+            }
+            $target = ['id' => $moduleId, 'position' => (int)$module['position'], 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
+            $bucket = $buckets[$dayIndex ?? null] ?? [];
+            if ($beforeModuleId !== null) {
+                $inserted = false;
+                foreach ($bucket as $i => $row) {
+                    if ((int)$row['id'] === $beforeModuleId) {
+                        array_splice($bucket, $i, 0, [$target]);
+                        $inserted = true;
+                        break;
+                    }
+                }
+                if (!$inserted) {
+                    $bucket[] = $target;
+                }
+            } else {
+                $bucket[] = $target;
+            }
+            $buckets[$dayIndex ?? null] = $bucket;
+            ksort($buckets, SORT_NUMERIC);
+            $position = 0;
+            foreach ($buckets as $bucketRows) {
+                foreach ($bucketRows as $row) {
+                    $isTarget = (int)$row['id'] === $moduleId;
+                    $qb = $this->db->getQueryBuilder();
+                    $qb->update('flz_bq_template_modules')
+                        ->set('position', $qb->createNamedParameter($position, IQueryBuilder::PARAM_INT))
+                        ->set('day_index', $qb->createNamedParameter($row['dayIndex'] ?? ($isTarget ? $dayIndex : null), IQueryBuilder::PARAM_INT))
+                        ->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$row['id'], IQueryBuilder::PARAM_INT)));
+                    if ($isTarget) {
+                        $qb->set('starts_at', $qb->createNamedParameter($startsAt))
+                            ->set('ends_at', $qb->createNamedParameter($endsAt));
+                    }
+                    $qb->executeStatement();
+                    $position++;
+                }
+            }
+            $this->bumpVersion($templateId, $actorUid);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $this->requireCurrent();
+    }
+
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null): array {
+        $this->db->beginTransaction();
+        try {
+            $templateId = $this->centralTemplateId();
+            $module = $this->moduleRow($templateId, $moduleId);
+            if ($module === null) {
+                throw new DomainException('Das Vorlagenmodul wurde nicht gefunden.');
+            }
+            if ($expectedVersion !== null) {
+                $current = $this->current();
+                if ($current === null || (int)$current['version'] !== $expectedVersion) {
+                    throw new ConflictException('version_conflict');
+                }
+            }
+            $qb = $this->db->getQueryBuilder();
+            $qb->update('flz_bq_template_modules')
+                ->set('title', $qb->createNamedParameter($title))
+                ->set('minutes', $qb->createNamedParameter($minutes, IQueryBuilder::PARAM_INT))
+                ->set('color', $qb->createNamedParameter($color))
+                ->set('day_index', $qb->createNamedParameter($dayIndex, IQueryBuilder::PARAM_INT))
+                ->set('starts_at', $qb->createNamedParameter($startsAt))
+                ->set('ends_at', $qb->createNamedParameter($endsAt))
+                ->where($qb->expr()->eq('id', $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            $this->bumpVersion($templateId, $actorUid);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $this->requireCurrent();
+    }
+
+    public function saveTitle(string $title, int $expectedVersion, string $actorUid): array {
+        $this->db->beginTransaction();
+        try {
+            $templateId = $this->centralTemplateId();
+            $current = $this->current();
+            if ($current === null || (int)$current['version'] !== $expectedVersion) {
+                throw new ConflictException('version_conflict');
+            }
+            $qb = $this->db->getQueryBuilder();
+            $qb->update('flz_bq_templates')
+                ->set('title', $qb->createNamedParameter($title))
+                ->where($qb->expr()->eq('id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            $this->bumpVersion($templateId, $actorUid);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $this->requireCurrent();
+    }
+
+    public function saveDayTimes(array $dayTimes, ?int $expectedVersion, string $actorUid): array {
+        $this->db->beginTransaction();
+        try {
+            $templateId = $this->centralTemplateId();
+            if ($expectedVersion !== null) {
+                $current = $this->current();
+                if ($current === null || (int)$current['version'] !== $expectedVersion) {
+                    throw new ConflictException('version_conflict');
+                }
+            }
+            $qb = $this->db->getQueryBuilder();
+            $qb->update('flz_bq_templates')
+                ->set('day_start', $qb->createNamedParameter($dayTimes['start']))
+                ->set('day_end', $qb->createNamedParameter($dayTimes['end']))
+                ->where($qb->expr()->eq('id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            $this->bumpVersion($templateId, $actorUid);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $this->requireCurrent();
+    }
+
+    private function centralTemplateId(): int {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('id')
+            ->from('flz_bq_templates')
+            ->where($qb->expr()->eq('template_key', $qb->createNamedParameter(self::CENTRAL_KEY)))
+            ->executeQuery();
+        try {
+            $id = $result->fetchOne();
+        } finally {
+            $result->closeCursor();
+        }
+        if ($id === false) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return (int)$id;
+    }
+
+    /** @return array<string,mixed>|null */
+    private function moduleRow(int $templateId, int $moduleId): ?array {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('*')
+            ->from('flz_bq_template_modules')
+            ->where($qb->expr()->eq('id', $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+            ->andWhere($qb->expr()->eq('template_id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+            ->executeQuery();
+        try {
+            $row = $result->fetchAssociative();
+        } finally {
+            $result->closeCursor();
+        }
+        return $row === false ? null : $row;
+    }
+
+    private function bumpVersion(int $templateId, string $actorUid): void {
+        $qb = $this->db->getQueryBuilder();
+        $qb->update('flz_bq_templates')
+            ->set('version', $qb->createFunction('version + 1'))
+            ->set('updated_by', $qb->createNamedParameter($actorUid))
+            ->set('updated_at', $qb->createNamedParameter($this->now()))
+            ->where($qb->expr()->eq('id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
+    }
+
+    /** @return array<string,mixed> */
+    private function requireCurrent(): array {
+        $current = $this->current();
+        if ($current === null) {
+            throw new DomainException('Die Curriculum-Vorlage wurde nicht gefunden.');
+        }
+        return $current;
     }
 
     private function now(): string {

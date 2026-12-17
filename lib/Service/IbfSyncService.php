@@ -115,6 +115,8 @@ final class IbfSyncService {
                 if (isset($payload['kurzbeschreibung'])) {
                     $payload['kurzbeschreibung'] = IbfHtmlSanitizer::sanitize((string)$payload['kurzbeschreibung']);
                 }
+                $payload['kategorie'] = self::sanitizeKategorie((string)($payload['kategorie'] ?? ''));
+                $payload['farbe'] = self::sanitizeFarbe((string)($payload['farbe'] ?? ''));
                 $id = $this->repository->upsertFortbildung($payload);
                 if (isset($payload['termine']) && is_array($payload['termine'])) {
                     $this->repository->replaceTermine($id, $this->sanitizeTermine($payload['termine']));
@@ -183,6 +185,8 @@ final class IbfSyncService {
                 if (isset($fb['kurzbeschreibung'])) {
                     $fb['kurzbeschreibung'] = IbfHtmlSanitizer::sanitize((string)$fb['kurzbeschreibung']);
                 }
+                $fb['kategorie'] = self::sanitizeKategorie((string)($fb['kategorie'] ?? ''));
+                $fb['farbe'] = self::sanitizeFarbe((string)($fb['farbe'] ?? ''));
                 $id = $this->repository->upsertFortbildung($fb);
                 if (isset($fb['termine']) && is_array($fb['termine'])) {
                     $this->repository->replaceTermine($id, $this->sanitizeTermine($fb['termine']));
@@ -374,6 +378,30 @@ final class IbfSyncService {
     }
 
     /**
+     * Kategorie sanitizen: HTML entfernen, auf 128 Zeichen begrenzen (Vertrag §12 v1.2).
+     */
+    public static function sanitizeKategorie(string $value): string {
+        // script/style-Blöcke samt Inhalt entfernen, dann Tags strippen.
+        $value = (string)preg_replace('#<(script|style)[^>]*>.*?</\1>#is', '', $value);
+        $clean = trim(strip_tags($value));
+        if (function_exists('mb_substr')) {
+            return mb_substr($clean, 0, 128);
+        }
+        return substr($clean, 0, 128);
+    }
+
+    /**
+     * Farbe sanitizen: nur #RRGGBB (Großbuchstaben) oder leerer String (Vertrag §12 v1.2).
+     */
+    public static function sanitizeFarbe(string $value): string {
+        $value = trim($value);
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1) {
+            return strtoupper($value);
+        }
+        return '';
+    }
+
+    /**
      * Volles §4.1-Payload (inkl. kurzbeschreibung, Vertrag §11) für Persistenz
      * und Rückkanal bauen.
      *
@@ -389,6 +417,8 @@ final class IbfSyncService {
             'kapazitaet' => max(0, (int)($data['kapazitaet'] ?? 0)),
             'anmeldeschluss' => (string)($data['anmeldeschluss'] ?? ''),
             'sichtbar' => !empty($data['sichtbar']),
+            'kategorie' => self::sanitizeKategorie((string)($data['kategorie'] ?? '')),
+            'farbe' => self::sanitizeFarbe((string)($data['farbe'] ?? '')),
             'felder' => array_values((array)($data['felder'] ?? [])),
             'termine' => $this->sanitizeTermine((array)($data['termine'] ?? [])),
             'updated_at' => gmdate('c'),

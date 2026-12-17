@@ -205,6 +205,13 @@
     margin-top: 28px;
 }
 
+/* Planungsbereich unter der zentralen Durchlauf-Uebersicht */
+.bq-planning {
+    margin-top: 28px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+}
+
 .bq-run {
     margin-bottom: 16px;
 }
@@ -439,4 +446,413 @@
 }
 .bq-ibf-anmeldung-archived td:first-child {
     font-style: italic;
+}
+
+/* Vorlagen-Planer: Wochenansicht + Modul-Pool (Drag & Drop + Tastatur) */
+.bq-planer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: stretch;
+}
+/* Linke Spalte: "Neues Modul"-Button ganz oben, darunter der Modul-Pool */
+.bq-planer-side {
+    flex: 0 0 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    transition: flex-basis 0.15s ease;
+}
+.bq-planer-side-collapsed,
+.bq-planer-side:has(.bq-planer-pool:not([open])) {
+    flex-basis: 44px;
+}
+.bq-planer-new-btn {
+    width: 100%;
+}
+/* Eingeklappter Zustand: Neu-Button schrumpft auf Icon-Breite (Plus-Zeichen),
+   damit die 44px-Collapse-Leiste nicht durch den Button-Text aufgezogen wird.
+   Der Button-Text bleibt im Accessibility-Tree erhalten (font-size blendet nur visuell aus). */
+.bq-planer-side-collapsed .bq-planer-new-btn,
+.bq-planer-side:has(.bq-planer-pool:not([open])) .bq-planer-new-btn {
+    min-width: 0;
+    padding: 6px 0;
+    font-size: 0;
+    line-height: 1;
+}
+.bq-planer-side-collapsed .bq-planer-new-btn::after,
+.bq-planer-side:has(.bq-planer-pool:not([open])) .bq-planer-new-btn::after {
+    content: '+';
+    font-size: 20px;
+    font-weight: bold;
+}
+.bq-planer-pool,
+.bq-planer-day {
+    min-width: 180px;
+    flex: 1 1 180px;
+    border: 1px dashed var(--color-border-dark, #ccc);
+    border-radius: 6px;
+    padding: 8px;
+    min-height: 80px;
+}
+.bq-planer-pool {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-style: solid;
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Eingeklappter Pool kollabiert auf eine schmale vertikale Leiste am linken Planerrand
+   (direkt neben der Zeitachse, volle Hoehe des Planers), Klick klappt wieder auf. */
+.bq-planer-pool:not([open]) {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 8px 4px;
+    overflow: hidden;
+}
+.bq-planer-pool:not([open]) > summary {
+    height: 100%;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+}
+.bq-planer-pool:not([open]) > summary::before {
+    content: none;
+    margin: 0;
+}
+.bq-planer-pool:not([open]) .bq-planer-pool-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+}
+.bq-planer-pool > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 2px 0;
+    border-radius: 4px;
+}
+.bq-planer-pool > summary::-webkit-details-marker {
+    display: inline-block;
+}
+.bq-planer-pool > summary::before {
+    content: '\25B8'; /* auf/zu-Dreieck */
+    display: inline-block;
+    margin-right: 4px;
+    transition: transform 0.15s ease;
+}
+.bq-planer-pool[open] > summary::before {
+    transform: rotate(90deg);
+}
+.bq-planer-pool > summary:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+.bq-planer-pool-title {
+    font-weight: bold;
+    font-size: 0.9em;
+}
+.bq-planer-day h3 {
+    margin: 0 0 6px;
+    font-size: 0.9em;
+}
+/* Titelfeld oben im Vorlagen-Tab: normaler Dokumentfluss, kein Overlap */
+.bq-template-title-form {
+    margin-bottom: 12px;
+}
+.bq-template-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+}
+.bq-template-title-row label {
+    font-weight: bold;
+}
+.bq-template-version {
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+}
+/* Wochentabelle scrollt horizontal nur innerhalb des inneren Wrappers */
+.bq-planer-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 6px;
+    flex: 3 1 480px;
+    min-width: 0;
+}
+.bq-planer-scroll:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+/* Tageskopf mit Uhrzeiten (Pattern an flzcalendar week-table/calendar-cell angelehnt) */
+.bq-planer-day-times {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 6px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    background: var(--color-background-dark, #f7f7f7);
+    font-size: 0.8em;
+}
+.bq-planer-day-times label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+}
+.bq-planer-day-times input[type="time"] {
+    width: 6.2em;
+    padding: 1px 3px;
+    font-size: 1em;
+}
+
+/* Wochentabelle wie in flzcalendar (week-table/calendar-cell-Pattern):
+   Zeitachse links, Tage als Spalten, Sonntag dünn/abgesetzt. */
+.bq-planer-week {
+    display: grid;
+    grid-template-columns: 52px repeat(6, minmax(120px, 1fr)) minmax(44px, 0.4fr);
+    gap: 4px;
+    min-width: 760px; /* ensures horizontal scroll inside .bq-planer-scroll on narrow cards */
+    align-items: start;
+}
+/* Header-Zeile spannt ueber ALLE Spalten (grid-column 1 / -1 via display:contents + Auto-Placement Zeile 1);
+   die Zeitlegende (bq-planer-time-axis) liegt darunter in Zeile 2, Spalte 1 — keine L-Kante mehr. */
+.bq-planer-week-head {
+    display: contents;
+}
+.bq-planer-head-axis {
+    padding: 6px 6px 4px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: 6px 6px 0 0;
+    border-bottom: 1px solid var(--color-border, #ddd);
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Mehrere Wochen-Zeilen bei Kursdauer > 7 Tage: untereinander, mit Abstand. */
+.bq-planer-week + .bq-planer-week {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border, #ddd);
+}
+/* Spalten jenseits der Kursdauer (day_index > workdayCount): abgesetzt, nicht belegbar. */
+.bq-planer-day-beyond {
+    opacity: 0.45;
+}
+.bq-planer-day-index {
+    font-size: 0.75em;
+    font-weight: normal;
+    color: var(--color-text-maxcontrast, #666);
+    margin-left: 4px;
+}
+.bq-planer-time-axis {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    align-self: stretch; /* Z16: volle Hoehe der Tabellenzeile (nicht-lineare Skala) */
+    background: var(--color-main-background, #fff);
+}
+.bq-planer-hour-label {
+    position: absolute;
+    left: 0;
+    right: 4px;
+    transform: translateY(-50%);
+    font-size: 0.72em;
+    line-height: 1;
+    color: var(--color-text-maxcontrast, #767676);
+    border-top: 1px solid var(--color-border, #ddd);
+    padding-top: 1px;
+}
+.bq-planer-day {
+    min-width: 0;
+    flex: none;
+    border: 1px dashed var(--color-border-dark, #ccc);
+    border-radius: 6px;
+    padding: 0;
+    min-height: 80px;
+    overflow: hidden;
+}
+.bq-planer-day-head {
+    padding: 6px 6px 4px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: 6px 6px 0 0;
+    border-bottom: 1px solid var(--color-border, #ddd);
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Body-Spalte (.bq-planer-day) schliesst nahtlos unter dem Header an */
+.bq-planer-week .bq-planer-day {
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+}
+.bq-planer-day-span.bq-planer-day-head,
+.bq-planer-day-sunday.bq-planer-day-head,
+.bq-planer-day-beyond.bq-planer-day-head {
+    border-bottom-color: var(--color-border, #ddd);
+}
+.bq-planer-day-head h3 {
+    margin: 0 0 4px;
+    font-size: 0.85em;
+}
+.bq-planer-day-canvas {
+    position: relative;
+    /* Z16: kompakte, nicht-lineare Anordnung (flzcalendar-artig) — Bloecke stapeln sich
+       als eigene Zeilen (feste kompakte Hoehe, minimaler Abstand), statt linear pro Minute.
+       Das Stundenraster bleibt als dezentes Hintergrundmuster erhalten. */
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px;
+    min-height: 160px;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--color-border, #e5e5e5) 59px, var(--color-border, #e5e5e5) 60px);
+}
+.bq-planer-day-canvas[data-planer-disabled="1"] {
+    background-color: var(--color-background-dark, #f0f0f0);
+}
+.bq-planer-module.bq-planer-block {
+    position: relative; /* Z16: im Fluss (kompakt gestapelt); Anker fuer die Chevron-Streifen */
+    flex: 0 0 auto;
+    min-height: 40px;
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    font-size: 0.78em;
+    padding-top: 13px;    /* Platz fuer die Zeit-Chevron-Streifen an oberer/unterer Kante */
+    padding-right: 4px;
+    padding-bottom: 13px;
+    padding-left: 4px;
+    gap: 4px;
+    border-radius: 4px;
+    cursor: grab;
+}
+/* Z16: dreieckige Chevron-Zeit-Buttons als schmale volle-breite Streifen an den Block-Kanten */
+.bq-planer-module.bq-planer-block button.bq-planer-time-btn {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 12px;
+    min-height: 0; /* NC-Core setzt min-height: var(--default-clickable-area) auf alle <button> — Streifen bleibt schmal */
+    margin: 0;     /* kein Core-Button-Margin: Streifen liegt exakt an der Block-Kante */
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-maxcontrast, #767676);
+}
+.bq-planer-block .bq-planer-time-btn-up { top: 0; }
+.bq-planer-block .bq-planer-time-btn-down { bottom: 0; }
+.bq-planer-block .bq-planer-time-btn:hover { background: var(--color-background-hover, rgba(0, 0, 0, 0.06)); color: var(--color-main-text, #222); }
+.bq-planer-block .bq-planer-time-btn:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: -2px;
+}
+.bq-planer-chevron {
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 12px solid transparent;  /* sehr breites Dreieck */
+    border-right: 12px solid transparent;
+}
+.bq-planer-chevron-up { border-bottom: 7px solid currentColor; }
+.bq-planer-chevron-down { border-top: 7px solid currentColor; }
+.bq-planer-block .bq-planer-module-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1 1 auto;
+}
+.bq-planer-module-time {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-maxcontrast, #767676);
+    white-space: nowrap;
+}
+.bq-planer-module {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    margin-bottom: 6px;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    background: var(--color-background-hover, #fafafa);
+    cursor: grab;
+}
+.bq-planer-module:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+.bq-planer-chip {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border-dark, #999);
+    background: transparent;
+    flex: 0 0 auto;
+}
+.bq-planer-module-title {
+    flex: 1 1 auto;
+    min-width: 80px;
+}
+.bq-planer-module select,
+.bq-planer-module button {
+    flex: 0 0 auto;
+}
+#bq-planer-dialog {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 10000;
+}
+#bq-planer-dialog[hidden] {
+    display: none;
+}
+#bq-planer-dialog .bq-card {
+    max-width: 480px;
+    width: calc(100% - 32px);
+    background: var(--color-main-background, #fff);
+}
+
+/* IBF: Kategorie-Chip mit Farbe in der Übersicht (Bedeutung nicht nur Farbe) */
+.bq-ibf-kat-chip {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    font-size: 0.85em;
+    color: var(--color-main-text, #222);
+    background: var(--color-background-hover, #f5f5f5);
+}
+
+/* Vorlagen-Planer: BQ-Spanne markieren, Sonntag dünn/abgesetzt (kein Drop-Ziel) */
+.bq-planer-day-span {
+    border-style: solid;
+    border-color: var(--color-primary, #2271b1);
+    background: var(--color-primary-light, #e7f0fa);
+}
+.bq-planer-day-sunday {
+    opacity: 0.55;
+    border-style: dotted;
+    background: var(--color-background-dark, #f0f0f0);
+}
+.bq-planer-day-sunday .bq-planer-day-canvas {
+    min-height: 120px;
+}
+.bq-planer-day-canvas.bq-planer-drop-hover {
+    outline: 2px dashed var(--color-primary, #2271b1);
+    outline-offset: -2px;
+}
+.bq-planer-span-note {
+    font-size: 0.85em;
+    opacity: 0.8;
 }

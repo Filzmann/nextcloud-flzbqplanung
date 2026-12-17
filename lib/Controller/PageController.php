@@ -61,6 +61,7 @@ final class PageController extends Controller {
         return new TemplateResponse(Application::APP_ID, 'index', [
             'runs' => $runs,
             'curriculumTemplate' => $capabilities['planning'] ? $this->curriculumTemplates->current() : null,
+            'curriculumTemplates' => $capabilities['planning'] ? $this->curriculumTemplates->list() : [],
             'settings' => $capabilities['admin'] || $capabilities['planning'] ? $this->settingsService->current() : [],
             'lecturers' => $capabilities['teaching']
                 ? $this->teaching->lecturers()

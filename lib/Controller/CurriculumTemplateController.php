@@ -7,6 +7,7 @@ namespace OCA\FlzBqPlanning\Controller;
 use DomainException;
 use OCA\FlzBqPlanning\AppInfo\Application;
 use OCA\FlzBqPlanning\Exception\AccessDeniedException;
+use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CurriculumTemplateService;
@@ -52,6 +53,15 @@ final class CurriculumTemplateController extends Controller {
      */
     #[NoAdminRequired]
     public function save(?string $title = null, ?array $modules = null, ?int $expectedVersion = null): JSONResponse {
+        if ($title !== null && $modules === null && $expectedVersion !== null) {
+            // Titel-only-Update (Titelfeld oben im Vorlagen-Tab): Module bleiben unveraendert.
+            return $this->respond(fn (): array => $this->service->rename(
+                $this->templates,
+                $title,
+                $expectedVersion,
+                $this->authorization->actorUid(),
+            ));
+        }
         if ($title === null || $modules === null || $expectedVersion === null) {
             // Literal 400: Der Test-Stub von OCP\AppFramework\Http kennt STATUS_BAD_REQUEST nicht.
             return new JSONResponse(
@@ -68,6 +78,93 @@ final class CurriculumTemplateController extends Controller {
         ));
     }
 
+    /**
+     * POST /api/curriculum-template/modules — Modul im Vorlagen-Planer anlegen
+     * (Titel, Minuten, Farbe, optionaler Kurstag dayIndex 1..workdayCount).
+     * CSRF-geschützt, planning.
+     *
+     * @param array<string,mixed>|null $module
+     */
+    #[NoAdminRequired]
+    public function addModule(?array $module = null): JSONResponse {
+        if ($module === null) {
+            return new JSONResponse(
+                ['error' => $this->t('Die Anfrage ist unvollständig: Moduldaten fehlen.')],
+                400,
+            );
+        }
+        return $this->respond(fn (): array => $this->service->addModule(
+            $this->templates,
+            $module,
+            $this->authorization->actorUid(),
+        ));
+    }
+
+    /**
+     * POST /api/curriculum-template/modules/{moduleId}/move — Modul im
+     * Vorlagen-Planer verschieben (Kurstag dayIndex 1..workdayCount + Position
+     * + Startzeit in der Tages-Spalte). CSRF-geschützt, planning.
+     */
+    #[NoAdminRequired]
+    public function moveModule(int $moduleId, ?int $dayIndex = null, ?int $beforeModuleId = null, ?string $startsAt = null): JSONResponse {
+        return $this->respond(fn (): array => $this->service->moveModule(
+            $this->templates,
+            $moduleId,
+            $dayIndex ?? $this->request->getParam('weekday'),
+            $beforeModuleId,
+            $this->authorization->actorUid(),
+            $startsAt,
+        ));
+    }
+
+    /**
+     * PUT /api/curriculum-template/modules/{moduleId} — Modultitel/-dauer/-farbe
+     * aktualisieren. CSRF-geschützt, planning.
+     *
+     * @param array<string,mixed>|null $module
+     */
+    #[NoAdminRequired]
+    public function updateModule(int $moduleId, ?array $module = null, ?int $expectedVersion = null): JSONResponse {
+        if ($module === null) {
+            return new JSONResponse(
+                ['error' => $this->t('Die Anfrage ist unvollständig: Moduldaten fehlen.')],
+                400,
+            );
+        }
+        if ($expectedVersion !== null) {
+            $module['expectedVersion'] = $expectedVersion;
+        }
+        return $this->respond(fn (): array => $this->service->updateModule(
+            $this->templates,
+            $moduleId,
+            $module,
+            $this->authorization->actorUid(),
+        ));
+    }
+
+    /**
+     * PUT /api/curriculum-template/day-times — zentrale Tages-Uhrzeiten der
+     * Vorlage speichern (ein Paar start/end gilt fuer alle BQ-Tage Mo-Sa).
+     * CSRF-geschützt, planning, deny by default.
+     *
+     * @param array{start?:string,end?:string}|null $dayTimes
+     */
+    #[NoAdminRequired]
+    public function saveDayTimes(?array $dayTimes = null, ?int $expectedVersion = null): JSONResponse {
+        if ($dayTimes === null) {
+            return new JSONResponse(
+                ['error' => $this->t('Die Anfrage ist unvollständig: Tageszeiten fehlen.')],
+                400,
+            );
+        }
+        return $this->respond(fn (): array => $this->service->saveDayTimes(
+            $this->templates,
+            $dayTimes,
+            $expectedVersion,
+            $this->authorization->actorUid(),
+        ));
+    }
+
     private function respond(callable $callback): JSONResponse {
         try {
             return new JSONResponse([
@@ -75,6 +172,8 @@ final class CurriculumTemplateController extends Controller {
             ]);
         } catch (AccessDeniedException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);
+        } catch (ConflictException $error) {
+            return new JSONResponse(['error' => $this->t('Die Curriculum-Vorlage wurde zwischenzeitlich geändert — bitte neu laden.'), 'code' => 'version_conflict'], Http::STATUS_CONFLICT);
         } catch (DomainException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], 422);
         } catch (Throwable $error) {

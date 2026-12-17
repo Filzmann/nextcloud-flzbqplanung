@@ -250,6 +250,27 @@ unverändert gültig.
   mit `{ ok, code, fortbildungen, anmeldungen }` (Anzahlen), WP meldet das
   Erstsync-Ergebnis als Admin-Notice mit Anzahlen.
 
+## 12. Additive Erweiterungen (v1.2 — Vertragsname bleibt `ibf-wp-sync-v1`)
+
+Alle folgenden Erweiterungen sind additiv; bestehende Felder und Events bleiben
+unverändert gültig.
+
+- **Kategorie und Farbe der Fortbildung:** Fortbildungs-Payload (§4.1) erhält die
+  optionalen Felder `kategorie` (String, max. 128 Zeichen, ohne HTML-Tags) und
+  `farbe` (String, nur `#RRGGBB` in Großbuchstaben oder leer `""`).
+  Mapping: WP Post-Meta `_flz_ibf_kategorie` / `_flz_ibf_farbe` ↔ NC
+  `flz_bq_ibf_fortbildungen.kategorie` / `.farbe` (NC-Spalten via Migration
+  `Version000008`, VARCHAR, Default `''`). Beide Felder sind in **beide
+  Richtungen** Bestandteil von `fortbildung.created` / `fortbildung.updated`
+  (und damit auch von `sync.initial`); LWW-Regel pro Feld wie üblich über den
+  Gesamtdatensatz-Zeitstempel des Events. Sanitizing serverseitig auf beiden
+  Seiten: NC `IbfSyncService::sanitizeKategorie` (strip_tags, mb_substr 128) /
+  `sanitizeFarbe` (Regex `^#[0-9a-fA-F]{6}$` → Uppercase, sonst `''`);
+  WP analog in `Flz_Ibf_Store::save_fortbildung`. Ungültige Farbe wird zu `''`
+  (nie ungeprüft persistieren). Die Felder sind in WP im Admin-Metabox
+  editierbar und in der NC-IBF-Übersicht als Kategorie-Chip mit Farbfeld
+  sichtbar.
+
 ## 10. Umgebungen
 
 Vorerst nur lokale DDEV-Instanzen (NC: `nextcloud-dev.ddev.site`, WP: DDEV unter

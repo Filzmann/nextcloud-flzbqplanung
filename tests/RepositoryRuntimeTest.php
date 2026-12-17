@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OCP {
     if (!interface_exists(IDBConnection::class)) {
-        interface IDBConnection { public function getQueryBuilder(); }
+        interface IDBConnection { public function getQueryBuilder();
+ }
     }
 }
 
@@ -26,6 +27,14 @@ namespace OCP\AppFramework\Utility {
 }
 
 namespace FlzBqPlanning\Tests {
+    /** Minimaler IAppConfig-Stub fuer das Repository (start_weekday Default 5). */
+    final class ZRepoAppConfig implements \OCP\IAppConfig {
+        public function getValueInt(string $appId, string $key, int $default): int { return $default; }
+        public function getValueString(string $appId, string $key, string $default): string { return $default; }
+        public function setValueInt(string $appId, string $key, int $value): void {}
+        public function setValueString(string $appId, string $key, string $value): void {}
+    }
+
     use DateTimeImmutable;
     use DomainException;
     use OCA\FlzBqPlanning\Repository\RunRepository;
@@ -41,7 +50,7 @@ namespace FlzBqPlanning\Tests {
 
     TestRunner::test('run repository persists maps orders and protects optimistic updates transactionally', static function (): void {
         $db = new InMemoryDatabase();
-        $templates = new CurriculumTemplateRepository($db, new RepositoryClock());
+        $templates = new CurriculumTemplateRepository($db, new RepositoryClock(), new ZRepoAppConfig());
         $repository = new RunRepository($db, new RepositoryClock(), $templates);
 
         $templates->save('Basisqualifizierung', [
@@ -121,7 +130,7 @@ namespace FlzBqPlanning\Tests {
         $repository = new RunRepository(
             $db,
             new RepositoryClock(),
-            new CurriculumTemplateRepository($db, new RepositoryClock()),
+            new CurriculumTemplateRepository($db, new RepositoryClock(), new ZRepoAppConfig()),
         );
         $legacyId = $db->seed('flz_bq_runs', [
             'label' => 'Bestand', 'starts_on' => '2026-09-04', 'ends_on' => '2026-09-14',
@@ -144,7 +153,7 @@ namespace FlzBqPlanning\Tests {
     TestRunner::test('teaching repository preserves minimal profiles and rolls back stale request writes', static function (): void {
         $db = new InMemoryDatabase();
         $clock = new RepositoryClock();
-        $templates = new CurriculumTemplateRepository($db, $clock);
+        $templates = new CurriculumTemplateRepository($db, $clock, new ZRepoAppConfig());
         $runs = new RunRepository($db, $clock, $templates);
         $teaching = new TeachingRepository($db, $clock);
         $templates->save('Basisqualifizierung', [
@@ -211,3 +220,4 @@ namespace FlzBqPlanning\Tests {
         assertThrows(static fn () => $teaching->request(999), DomainException::class);
     });
 }
+

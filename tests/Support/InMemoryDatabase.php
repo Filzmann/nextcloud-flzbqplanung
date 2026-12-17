@@ -36,6 +36,12 @@ final class InMemoryResult {
         return $this->rows[0] ?? false;
     }
 
+    /** @return mixed */
+    public function fetchOne(): mixed {
+        $row = $this->rows[0] ?? [];
+        return $row === [] ? false : reset($row);
+    }
+
     public function closeCursor(): void {
     }
 }

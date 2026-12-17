@@ -46,7 +46,7 @@ function runControllerFixture(?AuthorizationService $authorization = null): arra
     $database = new InMemoryDatabase();
     $config = new RunControllerConfig();
     $logger = new ProposalControllerLogger();
-    (new CurriculumTemplateRepository($database, new RepositoryClock()))->save('Basisqualifizierung', [
+    (new CurriculumTemplateRepository($database, new RepositoryClock(), new RunControllerConfig()))->save('Basisqualifizierung', [
         ['moduleKey' => 'grundlagen', 'title' => 'Grundlagen', 'minutes' => 120],
     ], 0, 'planner-a');
     return [
@@ -55,7 +55,7 @@ function runControllerFixture(?AuthorizationService $authorization = null): arra
             new RunRepository(
                 $database,
                 new RepositoryClock(),
-                new CurriculumTemplateRepository($database, new RepositoryClock()),
+                new CurriculumTemplateRepository($database, new RepositoryClock(), new RunControllerConfig()),
             ),
             new RunService(),
             new PlanningSettingsService($config),

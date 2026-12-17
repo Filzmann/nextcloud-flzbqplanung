@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace FlzBqPlanning\Tests;
 
+
 use FlzBqPlanning\Tests\Support\InMemoryDatabase;
 use OCA\FlzBqPlanning\Controller\CurriculumTemplateController;
 use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CurriculumTemplateService;
 use OCP\IRequest;
+
+/** Minimaler IAppConfig-Stub fuer das Repository (start_weekday Default 5). */
+final class ZCtrlAppConfig implements \OCP\IAppConfig {
+    public function getValueInt(string $appId, string $key, int $default): int { return $default; }
+    public function getValueString(string $appId, string $key, string $default): string { return $default; }
+    public function setValueInt(string $appId, string $key, int $value): void {}
+    public function setValueString(string $appId, string $key, string $value): void {}
+}
 
 TestRunner::test('curriculum template API saves semantic modules with planning authorization and optimistic versioning', static function (): void {
     assertTrue(class_exists(CurriculumTemplateController::class), 'CurriculumTemplateController is missing');
@@ -18,7 +27,7 @@ TestRunner::test('curriculum template API saves semantic modules with planning a
     $logger = new ProposalControllerLogger();
     $controller = new CurriculumTemplateController(
         new class implements IRequest {},
-        new CurriculumTemplateRepository($database, new RepositoryClock()),
+        new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),
         $logger,
@@ -54,7 +63,7 @@ TestRunner::test('curriculum template API: unvollstaendige Anfrage liefert JSON-
     // fuehren (clientseitiges response.json() wirft sonst V8-SyntaxError).
     $controller = new CurriculumTemplateController(
         new class implements IRequest {},
-        new CurriculumTemplateRepository(new InMemoryDatabase(), new RepositoryClock()),
+        new CurriculumTemplateRepository(new InMemoryDatabase(), new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),
         new ProposalControllerLogger(),
@@ -71,7 +80,7 @@ TestRunner::test('curriculum template API rejects unassigned actors before persi
     $logger = new ProposalControllerLogger();
     $denied = new CurriculumTemplateController(
         new class implements IRequest {},
-        new CurriculumTemplateRepository($database, new RepositoryClock()),
+        new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         new AuthorizationService(
             new FrameworkSession(new FrameworkUser('unassigned')),
@@ -88,7 +97,7 @@ TestRunner::test('curriculum template API rejects unassigned actors before persi
 
     $allowed = new CurriculumTemplateController(
         new class implements IRequest {},
-        new CurriculumTemplateRepository($database, new RepositoryClock()),
+        new CurriculumTemplateRepository($database, new RepositoryClock(), new ZCtrlAppConfig()),
         new CurriculumTemplateService(),
         adminAuthorization(),
         $logger,
@@ -99,3 +108,4 @@ TestRunner::test('curriculum template API rejects unassigned actors before persi
     assertSame('Die Curriculum-Vorlage konnte nicht verarbeitet werden.', $failed->data['error']);
     assertTrue($logger->errors !== []);
 });
+
