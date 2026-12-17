@@ -43,9 +43,22 @@ final class CurriculumTemplateController extends Controller {
         return $this->respond(fn (): ?array => $this->templates->current());
     }
 
-    /** @param list<array<string,mixed>> $modules */
+    /**
+     * @param list<array<string,mixed>>|null $modules
+     *
+     * Fehlende Parameter duerfen nicht zu NCs leerer 400-Antwort fuehren
+     * (clientseitiges response.json() wuerde sonst eine V8-SyntaxError werfen):
+     * unvollstaendige Anfragen werden hier als sauberes JSON mit 400 beantwortet.
+     */
     #[NoAdminRequired]
-    public function save(string $title, array $modules, int $expectedVersion): JSONResponse {
+    public function save(?string $title = null, ?array $modules = null, ?int $expectedVersion = null): JSONResponse {
+        if ($title === null || $modules === null || $expectedVersion === null) {
+            // Literal 400: Der Test-Stub von OCP\AppFramework\Http kennt STATUS_BAD_REQUEST nicht.
+            return new JSONResponse(
+                ['error' => $this->t('Die Anfrage ist unvollständig: Titel, Module und erwartete Version fehlen.')],
+                400,
+            );
+        }
         return $this->respond(fn (): array => $this->service->save(
             $this->templates,
             $title,

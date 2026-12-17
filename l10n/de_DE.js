@@ -62,6 +62,8 @@ OC.L10N.register(
         "Die Curriculum-Vorlage benötigt einen kurzen Titel.": "Die Curriculum-Vorlage benötigt einen kurzen Titel.",
         "Die Curriculum-Vorlage benötigt mindestens ein Modul.": "Die Curriculum-Vorlage benötigt mindestens ein Modul.",
         "Die Curriculum-Vorlage konnte nicht verarbeitet werden.": "Die Curriculum-Vorlage konnte nicht verarbeitet werden.",
+        "Die Antwort des Servers war nicht lesbar (HTTP {status}).": "Die Antwort des Servers war nicht lesbar (HTTP {status}).",
+        "Die Anfrage ist unvollständig: Titel, Module und erwartete Version fehlen.": "Die Anfrage ist unvollständig: Titel, Module und erwartete Version fehlen.",
         "Die Curriculum-Vorlage wurde nicht gefunden.": "Die Curriculum-Vorlage wurde nicht gefunden.",
         "Die Curriculum-Vorlage wurde zwischenzeitlich angelegt.": "Die Curriculum-Vorlage wurde zwischenzeitlich angelegt.",
         "Die Curriculum-Vorlage wurde zwischenzeitlich geändert.": "Die Curriculum-Vorlage wurde zwischenzeitlich geändert.",

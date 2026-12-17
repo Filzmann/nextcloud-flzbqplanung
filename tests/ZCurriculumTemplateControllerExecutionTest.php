@@ -49,6 +49,21 @@ TestRunner::test('curriculum template API saves semantic modules with planning a
     assertSame($beforeRejected, $database->rows);
 });
 
+TestRunner::test('curriculum template API: unvollstaendige Anfrage liefert JSON-400 statt leerem/HTML-Body', static function (): void {
+    // Regression BUG 1 (Live): fehlende Parameter duerfen nicht zu NCs leerer 400-Antwort
+    // fuehren (clientseitiges response.json() wirft sonst V8-SyntaxError).
+    $controller = new CurriculumTemplateController(
+        new class implements IRequest {},
+        new CurriculumTemplateRepository(new InMemoryDatabase(), new RepositoryClock()),
+        new CurriculumTemplateService(),
+        adminAuthorization(),
+        new ProposalControllerLogger(),
+    );
+    $res = $controller->save(null, null, null);
+    assertSame(400, $res->status);
+    assertTrue(isset($res->data['error']) && is_string($res->data['error']) && $res->data['error'] !== '', 'JSON-Fehlermeldung im Body erwartet');
+});
+
 TestRunner::test('curriculum template API rejects unassigned actors before persistence and logs unexpected failures safely', static function (): void {
     assertTrue(class_exists(CurriculumTemplateController::class), 'CurriculumTemplateController is missing');
 

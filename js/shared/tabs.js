@@ -41,9 +41,25 @@
             }
         }
 
+        // root kann document ODER ein Element sein — Element.getElementById existiert
+        // nicht (nur document.getElementById), daher querySelector('#id') als Fallback.
+        findById(id) {
+            if (!id) {
+                return null;
+            }
+            if (typeof this.root.getElementById === 'function') {
+                return this.root.getElementById(id);
+            }
+            try {
+                const escaped = window.CSS && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
+                return this.root.querySelector('#' + escaped);
+            } catch (error) {
+                return null;
+            }
+        }
+
         panelFor(tab) {
-            const panelId = tab.getAttribute('aria-controls');
-            return panelId ? this.root.getElementById(panelId) : null;
+            return this.findById(tab.getAttribute('aria-controls'));
         }
 
         hashTarget(hash) {
@@ -51,7 +67,7 @@
                 return null;
             }
             try {
-                return this.root.getElementById(decodeURIComponent(hash.slice(1)));
+                return this.findById(decodeURIComponent(hash.slice(1)));
             } catch (error) {
                 return null;
             }

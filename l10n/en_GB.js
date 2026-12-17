@@ -61,6 +61,8 @@ OC.L10N.register(
     "Die Curriculum-Vorlage benötigt einen kurzen Titel.": "The curriculum template requires a short title.",
     "Die Curriculum-Vorlage benötigt mindestens ein Modul.": "The curriculum template requires at least one module.",
     "Die Curriculum-Vorlage konnte nicht verarbeitet werden.": "The curriculum template could not be processed.",
+    "Die Antwort des Servers war nicht lesbar (HTTP {status}).": "The server response was not readable (HTTP {status}).",
+    "Die Anfrage ist unvollständig: Titel, Module und erwartete Version fehlen.": "The request is incomplete: title, modules and expected version are missing.",
     "Die Curriculum-Vorlage wurde nicht gefunden.": "The curriculum template was not found.",
     "Die Curriculum-Vorlage wurde zwischenzeitlich angelegt.": "The curriculum template was created in the meantime.",
     "Die Curriculum-Vorlage wurde zwischenzeitlich geändert.": "The curriculum template was changed in the meantime.",

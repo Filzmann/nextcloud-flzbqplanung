@@ -273,8 +273,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 body: JSON.stringify(payload),
             })
-            const result = await response.json()
-            if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Änderung konnte nicht gespeichert werden.'))
+            // Robustes Parsen: nicht-JSON-Bodies (z. B. leere 400-Antwort oder
+            // PHP-Warning vor dem JSON) duerfen keine rohe V8-SyntaxError-Meldung
+            // ins UI liefern, sondern eine verstaendliche Meldung mit HTTP-Status.
+            let result
+            try {
+                result = await response.json()
+            } catch (parseError) {
+                throw new Error(translate('flzbqplanung', 'Die Antwort des Servers war nicht lesbar (HTTP {status}).', { status: response.status }))
+            }
+            if (!response.ok) throw new Error((result && result.error) || translate('flzbqplanung', 'Die Änderung konnte nicht gespeichert werden.'))
             location.reload()
         } catch (error) {
             if (feedback) {

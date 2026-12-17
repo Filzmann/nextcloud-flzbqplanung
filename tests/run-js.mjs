@@ -207,13 +207,13 @@ const app = {
         if (selector === '[data-pfk-search]') return [pfkInput]
         return []
     },
-    getElementById(id) {
-        return panels.find(panel => panel.id === id) ?? null
-    },
     querySelector(selector) {
         if (selector === '[data-add-curriculum-module]') return addCurriculumModule
+        if (selector.startsWith('#')) return panels.find(panel => panel.id === selector.slice(1)) ?? null
         return selector === '.bq-tab-panel:not([hidden]) .bq-table-wrap' ? tableWrap : null
     },
+    // WICHTIG: Ein echtes DOM-Element (main#flzbqplanung-app) hat KEIN getElementById —
+    // nur document hat es. Der Mock darf das nicht vorgaukeln (BUG-2-Regression).
 }
 const feedback = { textContent: '', dataset: {} }
 const proposalResult = { textContent: '' }
@@ -346,6 +346,17 @@ tabListeners.get('bq-tab-settings:keydown')({
 assert.equal(tabs[0].attributes['aria-selected'], 'true')
 assert.equal(panels[0].hidden, false)
 assert.equal(tabs[0].focused, true)
+
+// Regression BUG 2: Element-Root (main#flzbqplanung-app) ohne getElementById —
+// Tabs muessen Panels per querySelector('#id') finden und hidden toggeln.
+tabListeners.get('bq-tab-lecturers:click')({ currentTarget: tabs[1] })
+assert.equal(tabs[1].attributes['aria-selected'], 'true')
+assert.equal(panels[1].hidden, false, 'Panel des ausgewaehlten Tabs muss sichtbar sein (hidden=false)')
+assert.equal(panels[0].hidden, true, 'Panel des vorherigen Tabs muss hidden sein')
+assert.equal(tabs[0].attributes['aria-selected'], 'false')
+// Initialzustand laut Vorlage: genau ein Tab aria-selected="true" (runs), zugehoeriges Panel ohne hidden.
+assert.equal(template.match(/aria-selected="true"/g)?.length, 1, 'genau ein initial ausgewaehlter Tab in der Vorlage')
+assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden/)
 
 const form = {
     dataset: { endpoint: '/api/runs', method: 'POST' },
@@ -533,6 +544,27 @@ assert.deepEqual(JSON.parse(requests.at(-1).options.body), {
         { moduleKey: 'recht', title: 'Recht', minutes: 90 },
     ],
 })
+
+// Regression BUG 1: response.json() darf bei nicht-JSON-Body (polluted/empty, z. B.
+// PHP-Warning an JSON angehaengt oder leere 400-Antwort) keine rohe V8-SyntaxError-
+// Meldung ins UI schreiben, sondern eine verstaendliche Fehlermeldung mit HTTP-Status.
+globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    json: async () => { throw new SyntaxError('Unexpected non-whitespace character after JSON at position 4 (line 1 column 5)') },
+})
+await listeners.submit({ target: curriculumForm, preventDefault() {} })
+assert.equal(feedback.dataset.state, 'error')
+assert.match(feedback.textContent, /HTTP 400/)
+assert.ok(!feedback.textContent.includes('Unexpected non-whitespace'), 'rohe V8-SyntaxError-Meldung darf nicht im UI landen')
+globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
+})
+await listeners.submit({ target: curriculumForm, preventDefault() {} })
+assert.match(feedback.textContent, /nicht lesbar/)
+assert.match(feedback.textContent, /HTTP 400/)
 
 await import('./admin-access-smoke.mjs')
 await import('./shared-bundle-runtime-smoke.mjs')
