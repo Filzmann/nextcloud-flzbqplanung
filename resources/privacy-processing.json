@@ -67,15 +67,15 @@
     "blocking": false
    },
    "retention": {
-     "policy_id": "bq_run_completed_plus_three_years",
-     "trigger": "Abschluss oder Absage des BQ-Durchlaufs",
-     "duration_or_deadline": "P3Y nach Durchlaufabschluss",
-     "action": "delete",
-     "conditions_or_holds": [
-       "Gilt für abgeschlossene und abgesagte Durchläufe, Module und Bearbeitungsreferenzen.",
-       "Aktive Sperren (Holds) blockieren die Löschung und dürfen nur durch die autorisierte Datenschutzrolle begründet und auditiert gesetzt oder aufgehoben werden.",
-       "Löschvorgang und Ergebnis werden im Audit protokolliert."
-     ]
+    "policy_id": "bq_run_completed_plus_three_years",
+    "trigger": "Abschluss oder Absage des BQ-Durchlaufs",
+    "duration_or_deadline": "P3Y nach Durchlaufabschluss",
+    "action": "delete",
+    "conditions_or_holds": [
+     "Gilt für abgeschlossene und abgesagte Durchläufe, Module und Bearbeitungsreferenzen.",
+     "Aktive Sperren (Holds) blockieren die Löschung und dürfen nur durch die autorisierte Datenschutzrolle begründet und auditiert gesetzt oder aufgehoben werden.",
+     "Löschvorgang und Ergebnis werden im Audit protokolliert."
+    ]
    },
    "logging": {
     "audit_requirements": [
@@ -574,6 +574,115 @@
     "Nextcloud",
     "Filzmann BQ-Planer (IAppConfig-Schlüssel bq_hiring_events_v1)",
     "Optionaler Provider Filzmann Recruitment (PublicApi V1 ApplicationHiredEvent)"
+   ]
+  },
+  {
+   "processing_id": "ibf_registration_sync",
+   "name": "IBF-Fortbildungsanmeldungen (Sync aus WordPress flz_ibf_anmeldung)",
+   "controller": {
+    "component": "Filzmann BQ-Planer",
+    "business_owner": "Personalreferat / BQ-Koordination"
+   },
+   "data_categories": [
+    "Fortbildungs-Stammdaten inkl. Terminblöcke (Titel, Zielgruppe, Ort, Kapazität, Anmeldeschluss, Zusatzfelddefinitionen)",
+    "Anmeldedaten: Name, E-Mail, Zusatzfeldwerte, interne Notiz, Status (angemeldet/bestaetigt/warteliste/abgemeldet/krank)",
+    "Pseudonyme Fremdschlüssel der WordPress-Quelle (WP-Post-ID, WP-Anmeldungs-ID) und Sync-Zeitstempel",
+    "Verarbeitungsprotokoll der Sync-Events (event_id, Event-Typ, Empfangszeit; keine Inhaltsdaten)"
+   ],
+   "data_subjects": [
+    "Angemeldete Personen einer IBF-Fortbildung (Subject-Typ ibf-anmeldung, Kennung E-Mail-Adresse)",
+    "Bearbeitende BQ-Planungsverantwortliche"
+   ],
+   "purposes": [
+    "Durchführung und Verwaltung innerbetrieblicher Fortbildungen inkl. Anmeldungsstatus",
+    "Art. 15 DSGVO: Selbstauskunft über übernommene Anmeldedaten",
+    "Nachweis der quittierten Übernahme (ACK) und Pseudonymisierung in WordPress"
+   ],
+   "access_roles": [
+    "Für die BQ-Planung konfigurierte semantische Organigrammrollen",
+    "Native Nextcloud-Administration nur mit aktiver app-lokaler Freigabe"
+   ],
+   "recipients": [
+    {
+     "category": "WordPress-Instanz (flz_ibf_anmeldung) als Quellsystem",
+     "allowed_disclosures": [
+      "Signierte Status- und Lösch-Rückmeldungen sowie ACK; nach ACK keine personenbezogenen Anmeldedaten mehr"
+     ],
+     "conditions": [
+      "HMAC-SHA256-signierte Requests (ibf-wp-sync-v1)",
+      "Nur pseudonyme Referenzen nach quittierter Übernahme"
+     ]
+    },
+    {
+     "category": "Berechtigte BQ-Planungsrollen",
+     "allowed_disclosures": [
+      "Fortbildungs- und Anmeldedaten im IBF-Planungstab"
+     ],
+     "conditions": [
+      "Serverseitig geprüfte Planungs-Fähigkeit"
+     ]
+    }
+   ],
+   "data_sources": [
+    "Signierte Webhooks des WordPress-Plugins flz_ibf_anmeldung (ibf-wp-sync-v1)",
+    "Initialer Vollabgleich (sync.initial) bzw. signierter Vollabzug von WordPress",
+    "App-eigene Tabellen flz_bq_ibf_fortbildungen, flz_bq_ibf_termine, flz_bq_ibf_anmeldungen, flz_bq_ibf_sync_state"
+   ],
+   "legal_basis": {
+    "status": "PRIVACY-DECISION-REQUIRED",
+    "affected_data": "Personenbezogene Anmeldedaten (Name, E-Mail, Zusatzfelder, Notiz)",
+    "planned_processing": "Verwaltung von IBF-Fortbildungsanmeldungen in der Nextcloud",
+    "missing_decision": "Rechtsgrundlage (z. B. Vertrag/Einwilligung/Dienstvereinbarung) für die Übernahme der Anmeldedaten",
+    "reason": "Die Rechtsgrundlage ist fachlich und rechtlich zu entscheiden.",
+    "technical_impact": "Keine freigegebene Rechtsgrundlage wird behauptet.",
+    "privacy_preserving_alternative": "Datenminimierung: WordPress pseudonymisiert nach ACK; Pufferfrist in WP max. 30 Tage.",
+    "responsible_party": "ungeklärt",
+    "blocking": false
+   },
+   "retention": {
+    "policy_id": "ibf_registration_after_training_plus_three_years",
+    "trigger": "Abschluss oder Absage der Fortbildung",
+    "duration_or_deadline": "P3Y nach Veranstaltungsende",
+    "action": "delete",
+    "conditions_or_holds": [
+     "Gilt für Anmeldungen, Zusatzfeldwerte und Notizen der Fortbildung.",
+     "In WordPress verbleiben nach ACK nur pseudonyme Referenzen; Pufferfrist für PB-Daten bei NC-Ausfall max. 30 Tage, danach Löschung mit Log.",
+     "Aktive Sperren (Holds) blockieren die Löschung und werden im Audit protokolliert."
+    ]
+   },
+   "logging": {
+    "logs_personal_data": false,
+    "log_content": "Nur Event-Typen, Fehlercodes, Zeitstempel und Fremdschlüssel; keine Namen, E-Mails oder Notizinhalte",
+    "retention": "siehe Processing-Katalog der Plattform"
+   },
+   "backup": {
+    "included_in_backup": true,
+    "note": "Tabellen flz_bq_ibf_* sind Bestandteil der Plattform-Backups; Löschungen wirken sich auf Backups gemäß Plattform-Retention aus."
+   },
+   "exports_and_reports": {
+    "art_15_export": "PersonalDataProvider (Subject-Typ ibf-anmeldung, Kennung E-Mail-Adresse) liefert alle Anmeldungen der betroffenen Person.",
+    "art_20_export": "Nicht über diese App; die Quelle WordPress exportiert im Koppelungsmodus nur die pseudonyme Referenz."
+   },
+   "data_subject_rights": {
+    "access": "Art. 15 über den Privacy-Provider der App (Subject-Typ ibf-anmeldung).",
+    "rectification": "Status-/Notizänderungen über den IBF-Planungstab, signiert an WordPress zurückgemeldet.",
+    "erasure": "Löschung der Anmeldung in NC (anmeldung.deleted) und Pseudonymisierung in WP; WordPress-Privacy-Eraser im Koppelungsmodus nur Referenz.",
+    "restriction_and_objection": "PRIVACY-DECISION-REQUIRED"
+   },
+   "international_transfers": {
+    "occurs": false,
+    "note": "WordPress und Nextcloud werden auf Servern des Verantwortlichen betrieben; kein Drittlandtransfer vorgesehen."
+   },
+   "automated_decisions": {
+    "occurs": false,
+    "note": "Keine automatisierte Entscheidung mit rechtlicher oder vergleichbar erheblicher Wirkung; Last-Write-Wins dient nur der Synchronisation."
+   },
+   "special_safeguards": {
+    "notes": "HMAC-SHA256-Signatur mit Replay-Fenster, serverseitige deny-by-default-Rechteprüfung, Pseudonymisierung nach ACK, Pufferfrist max. 30 Tage in WP."
+   },
+   "systems": [
+    "Nextcloud-App flzbqplanung (Tabellen flz_bq_ibf_*)",
+    "WordPress-Plugin flz_ibf_anmeldung (Quellsystem, pseudonyme Referenzen nach ACK)"
    ]
   }
  ]

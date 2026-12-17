@@ -28,6 +28,14 @@ return [
         ['name' => 'teaching#setLead', 'url' => '/api/runs/{id}/lead-lecturer', 'verb' => 'POST'],
         ['name' => 'teaching#createRequest', 'url' => '/api/modules/{id}/teaching-requests', 'verb' => 'POST'],
         ['name' => 'teaching#transitionRequest', 'url' => '/api/teaching-requests/{id}/transition', 'verb' => 'POST'],
+        // IBF-WP-Sync (Vertrag ibf-wp-sync-v1): Webhook/Health sind Maschinen-Endpunkte
+        // mit HMAC-Signatur statt CSRF (dokumentierte Ausnahme im Controller).
+        ['name' => 'ibfWebhook#webhook', 'url' => '/api/ibf-sync/webhook', 'verb' => 'POST'],
+        ['name' => 'ibfWebhook#health', 'url' => '/api/ibf-sync/health', 'verb' => 'POST'],
+        // IBF-Planungs-API (CSRF-geschützt, Planungs-Berechtigung serverseitig).
+        ['name' => 'ibf#fortbildungen', 'url' => '/api/ibf/fortbildungen', 'verb' => 'GET'],
+        ['name' => 'ibf#updateAnmeldungStatus', 'url' => '/api/ibf/anmeldungen/{wpAnmeldungId}/status', 'verb' => 'POST'],
+        ['name' => 'ibf#pullInitial', 'url' => '/api/ibf/sync/pull', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#status', 'url' => '/api/admin/full-access', 'verb' => 'GET'],
         ['name' => 'temporary_admin_access#activate', 'url' => '/api/admin/full-access', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#revoke', 'url' => '/api/admin/full-access/{targetUid}', 'verb' => 'DELETE'],

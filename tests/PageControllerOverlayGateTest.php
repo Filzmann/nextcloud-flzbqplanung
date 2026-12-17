@@ -124,6 +124,10 @@ namespace FlzBqPlanning\Tests {
             new RunService(),
             $authorization,
             $temporaryAdminAccess,
+            new \OCA\FlzBqPlanning\Service\IbfSyncService(
+                new \OCA\FlzBqPlanning\Repository\IbfSyncRepository($database, $clock),
+                $logger,
+            ),
         );
     }
 

@@ -9,6 +9,7 @@ script(Application::APP_ID, 'admin-access');
 if ($_['hasBqAccess'] ?? false) {
     script(Application::APP_ID, 'shared/tabs');
     script(Application::APP_ID, 'main');
+    script(Application::APP_ID, 'ibf');
 }
 style(Application::APP_ID, 'style');
 
@@ -24,6 +25,14 @@ if ($curriculumTemplateModules === []) {
 }
 $hasBqAccess = (bool)($_['hasBqAccess'] ?? false);
 $hasRunAccess = (bool)($_['hasRunAccess'] ?? false);
+$ibfFortbildungen = is_array($_['ibfFortbildungen'] ?? null) ? $_['ibfFortbildungen'] : [];
+$ibfStatusLabels = [
+    'angemeldet' => $l->t('angemeldet'),
+    'bestaetigt' => $l->t('bestätigt'),
+    'warteliste' => $l->t('Warteliste'),
+    'abgemeldet' => $l->t('abgemeldet'),
+    'krank' => $l->t('krank'),
+];
 $internalLecturers = array_values(array_filter($lecturers, static fn (array $lecturer): bool => ($lecturer['kind'] ?? '') === 'internal' && ($lecturer['active'] ?? false)));
 $externalLecturers = array_values(array_filter($lecturers, static fn (array $lecturer): bool => ($lecturer['kind'] ?? '') === 'external' && ($lecturer['active'] ?? false)));
 $lecturersById = [];
@@ -69,8 +78,55 @@ $requestStatusNames = ['requested' => 'Angefragt', 'confirmed' => 'Zugesagt', 'd
         <button type="button" id="bq-tab-runs" class="bq-tab" role="tab" aria-controls="bq-panel-runs" aria-selected="true" tabindex="0" data-tab-target="bq-panel-runs">Durchläufe</button>
         <?php endif; ?>
         <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?><button type="button" id="bq-tab-lecturers" class="bq-tab" role="tab" aria-controls="bq-panel-lecturers" aria-selected="<?php p($hasRunAccess ? 'false' : 'true'); ?>" tabindex="<?php p($hasRunAccess ? '-1' : '0'); ?>" data-tab-target="bq-panel-lecturers">Dozentinnen</button><?php endif; ?>
+        <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-ibf" class="bq-tab" role="tab" aria-controls="bq-panel-ibf" aria-selected="false" tabindex="-1" data-tab-target="bq-panel-ibf"><?php p($l->t('IBF-Fortbildungen')); ?></button><?php endif; ?>
         <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-settings" class="bq-tab" role="tab" aria-controls="bq-panel-settings" aria-selected="false" tabindex="-1" data-tab-target="bq-panel-settings">Einstellungen</button><?php endif; ?>
     </nav>
+
+    <?php if ($capabilities['planning']): ?>
+    <section id="bq-panel-ibf" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-ibf" hidden>
+        <section class="bq-card" aria-label="<?php p($l->t('IBF-Fortbildungen aus WordPress')); ?>">
+            <h2><?php p($l->t('IBF-Fortbildungen')); ?></h2>
+            <p><?php p($l->t('Synchronisierte Fortbildungen aus dem WordPress-Plugin flz_ibf_anmeldung inklusive Anmeldungen. Statusänderungen werden signiert an WordPress zurückgemeldet.')); ?></p>
+            <p><button type="button" id="bq-ibf-pull" data-ibf-pull data-endpoint="/api/ibf/sync/pull"><?php p($l->t('Vollabgleich von WordPress abrufen')); ?></button>
+            <span id="bq-ibf-pull-status" role="status" aria-live="polite"></span></p>
+            <?php if ($ibfFortbildungen === []): ?>
+                <p><?php p($l->t('Noch keine Fortbildungen synchronisiert.')); ?></p>
+            <?php endif; ?>
+            <?php foreach ($ibfFortbildungen as $ibfFb): ?>
+            <article class="bq-card" data-ibf-fortbildung data-wp-post-id="<?php p((string)($ibfFb['wpPostId'] ?? 0)); ?>">
+                <h3><?php p((string)($ibfFb['title'] ?? '')); ?></h3>
+                <p><?php p($l->t('Ort')); ?>: <?php p((string)($ibfFb['ort'] ?? '')); ?> · <?php p($l->t('Kapazität')); ?>: <?php p((string)($ibfFb['kapazitaet'] ?? 0)); ?> · <?php p($l->t('Anmeldeschluss')); ?>: <?php p((string)($ibfFb['anmeldeschluss'] ?? '')); ?></p>
+                <ul>
+                <?php foreach (($ibfFb['termine'] ?? []) as $termin): ?>
+                    <li><?php p((string)($termin['datum'] ?? '')); ?> <?php p((string)($termin['beginn'] ?? '')); ?>–<?php p((string)($termin['ende'] ?? '')); ?></li>
+                <?php endforeach; ?>
+                </ul>
+                <div class="bq-table-wrap" tabindex="0" role="region" aria-label="<?php p($l->t('Anmeldungen dieser Fortbildung')); ?>">
+                    <table>
+                        <thead><tr><th scope="col"><?php p($l->t('Name')); ?></th><th scope="col"><?php p($l->t('E-Mail')); ?></th><th scope="col"><?php p($l->t('Status')); ?></th></tr></thead>
+                        <tbody>
+                        <?php foreach (($ibfFb['anmeldungen'] ?? []) as $ibfAn): ?>
+                        <tr data-ibf-anmeldung data-wp-anmeldung-id="<?php p((string)($ibfAn['wpAnmeldungId'] ?? 0)); ?>">
+                            <td><?php p((string)($ibfAn['name'] ?? '')); ?></td>
+                            <td><?php p((string)($ibfAn['email'] ?? '')); ?></td>
+                            <td>
+                                <label class="bq-visually-hidden" for="bq-ibf-status-<?php p((string)($ibfAn['wpAnmeldungId'] ?? 0)); ?>"><?php p($l->t('Status ändern')); ?></label>
+                                <select id="bq-ibf-status-<?php p((string)($ibfAn['wpAnmeldungId'] ?? 0)); ?>" data-ibf-status data-endpoint="/api/ibf/anmeldungen/<?php p((string)($ibfAn['wpAnmeldungId'] ?? 0)); ?>/status">
+                                <?php foreach ($ibfStatusLabels as $statusValue => $statusLabel): ?>
+                                    <option value="<?php p($statusValue); ?>" <?php if ($statusValue === ($ibfAn['status'] ?? '')): ?>selected<?php endif; ?>><?php p($statusLabel); ?></option>
+                                <?php endforeach; ?>
+                                </select>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            <?php endforeach; ?>
+        </section>
+    </section>
+    <?php endif; ?>
 
     <?php if ($capabilities['admin']): ?>
     <section id="bq-panel-settings" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-settings" hidden>

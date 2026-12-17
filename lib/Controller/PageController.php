@@ -11,6 +11,7 @@ use OCA\FlzBqPlanning\Repository\TeachingRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
+use OCA\FlzBqPlanning\Service\IbfSyncService;
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -30,6 +31,7 @@ final class PageController extends Controller {
         private RunService $runService,
         private AuthorizationService $authorization,
         private TemporaryAdminAccessManager $temporaryAdminAccess,
+        private IbfSyncService $ibfSync,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -70,6 +72,7 @@ final class PageController extends Controller {
             'showAdminAccessLink' => $canManageAdminAccess && $showMissingAdminGrant,
             'hasBqAccess' => $hasBqAccess,
             'hasRunAccess' => $hasRunAccess,
+            'ibfFortbildungen' => $capabilities['planning'] ? $this->ibfSync->listFortbildungen() : [],
         ]);
     }
 

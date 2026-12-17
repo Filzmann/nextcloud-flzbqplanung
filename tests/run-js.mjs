@@ -539,3 +539,17 @@ await import('./shared-bundle-runtime-smoke.mjs')
 await import('./admin-settings-smoke.mjs')
 
 console.log('Filzmann BQ-Planer JavaScript/UI contracts passed')
+
+// IBF-Planungstab (ibf-wp-sync-v1): Tab-Accessibility-Vertrag + Panel-Marker.
+assert.match(template, /id="bq-tab-ibf"[^>]+role="tab" aria-controls="bq-panel-ibf"/)
+assert.match(template, /id="bq-panel-ibf"[^>]+role="tabpanel" aria-labelledby="bq-tab-ibf"/)
+assert.match(template, /data-tab-target="bq-panel-ibf"/)
+assert.match(template, /data-ibf-status/)
+assert.match(template, /data-ibf-pull/)
+assert.match(template, /\/api\/ibf\/sync\/pull/)
+assert.match(template, /\/api\/ibf\/anmeldungen\//)
+assert.match(template, /IBF-Fortbildungen/)
+const ibfScript = await readFile(path.join(root, 'js/ibf.js'), 'utf8')
+assert.match(ibfScript, /data-ibf-status/)
+assert.match(ibfScript, /data-ibf-pull/)
+console.log('IBF tab contracts passed')
