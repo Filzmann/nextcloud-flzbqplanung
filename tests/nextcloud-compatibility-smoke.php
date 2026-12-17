@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use OCA\FlzBqPlanning\Service\AuthorizationService;
-use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessService;
 
 return [
     'providerRegistrations' => [

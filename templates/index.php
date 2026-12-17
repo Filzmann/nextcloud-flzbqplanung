@@ -7,6 +7,7 @@ use OCA\FlzBqPlanning\AppInfo\Application;
 script(Application::APP_ID, 'shared/overlay');
 script(Application::APP_ID, 'admin-access');
 if ($_['hasBqAccess'] ?? false) {
+    script(Application::APP_ID, 'shared/tabs');
     script(Application::APP_ID, 'main');
 }
 style(Application::APP_ID, 'style');

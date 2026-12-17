@@ -7,8 +7,8 @@
     "packages": {
         "browser": {
             "name": "@filzmann/shared-browser",
-            "version": "0.1.0",
-            "sha256": "1c40294520dbfc9fd82c6696075ee14a65b0c9798fad05797ba00bebbe34a4d7"
+            "version": "0.4.0",
+            "sha256": "c305ebb8d1d58eba6d66bdcacbe65ae6c2fe943dbd25948b622dc967245810b8"
         }
     }
 }

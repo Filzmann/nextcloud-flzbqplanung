@@ -11,7 +11,7 @@ use OCA\FlzBqPlanning\Repository\TeachingRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
-use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -29,7 +29,7 @@ final class PageController extends Controller {
         private TeachingRepository $teaching,
         private RunService $runService,
         private AuthorizationService $authorization,
-        private TemporaryAdminAccessService $temporaryAdminAccess,
+        private TemporaryAdminAccessManager $temporaryAdminAccess,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -38,8 +38,8 @@ final class PageController extends Controller {
     #[NoAdminRequired]
     public function index(): TemplateResponse {
         $hasBqAccess = $this->authorization->hasAnyAccess();
-        $canManageAdminAccess = $this->temporaryAdminAccess->canManage();
-        $showMissingAdminGrant = $this->temporaryAdminAccess->currentAdminNeedsGrant();
+        $canManageAdminAccess = $this->temporaryAdminAccess->canManageGrants();
+        $showMissingAdminGrant = $this->temporaryAdminAccess->currentAdminNeedsGrant() && $this->privacyAppActive();
         if (!$hasBqAccess && !$canManageAdminAccess && !$showMissingAdminGrant) {
             return new TemplateResponse('core', '403', [], 'guest', Http::STATUS_FORBIDDEN);
         }
@@ -71,5 +71,23 @@ final class PageController extends Controller {
             'hasBqAccess' => $hasBqAccess,
             'hasRunAccess' => $hasRunAccess,
         ]);
+    }
+
+    /**
+     * The missing-admin-grant overlay may only be shown when the privacy app
+     * flz_data_protection is available with a confirmed data protection role.
+     * Deny by default: a missing capability or a failing capability lookup
+     * disables the overlay.
+     */
+    private function privacyAppActive(): bool {
+        try {
+            $capabilities = \OCP\Server::get('\\OC\\CapabilitiesManager')->getCapabilities();
+            $dataProtection = $capabilities['flz_data_protection'] ?? null;
+            return is_array($dataProtection)
+                && ($dataProtection['available'] ?? false) === true
+                && ($dataProtection['dpo_configured'] ?? false) === true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

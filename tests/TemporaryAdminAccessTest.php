@@ -9,9 +9,10 @@ namespace OCP\AppFramework\Utility {
 namespace FlzBqPlanning\Tests {
     use DateTimeImmutable;
     use InvalidArgumentException;
-    use OCA\FlzBqPlanning\Repository\TemporaryAdminAccessRepositoryInterface;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessDeniedException;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessService;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\GroupTemporaryAdminAccessManagerPolicy;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessDeniedException;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessRepositoryInterface;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessService;
     use OCP\AppFramework\Utility\ITimeFactory;
     use OCP\IGroup;
     use OCP\IGroupManager;
@@ -37,10 +38,12 @@ namespace FlzBqPlanning\Tests {
             public function revokeActive(string $targetUid,string $revokedBy,DateTimeImmutable $revokedAt):bool{if($this->rows===[]||$this->rows[0]['targetUid']!==$targetUid)return false;$this->rows[0]['revokedAt']=$revokedAt;$this->rows[0]['revokedBy']=$revokedBy;$this->mutations++;return true;}
             public function activeFor(string $targetUid,DateTimeImmutable $at):?array{if($this->fail)throw new \RuntimeException();$row=$this->rows[0]??null;return $row!==null&&$row['targetUid']===$targetUid&&$row['revokedAt']===null&&$row['endsAt']>$at?$row:null;}
             public function history():array{return $this->rows;}
+            public function historyForUid(string $uid,int $limit):array{return array_slice($this->history(),0,$limit);}
         };
         $logger=new class implements LoggerInterface { public array $errors=[];public function warning(string $message,array $context=[]):void{}public function error(string $message,array $context=[]):void{$this->errors[]=$message;}public function info(string $message,array $context=[]):void{} };
-        $service=new TemporaryAdminAccessService($session,$groups,$repository,$clock,$logger);
-        assertSame(true,$service->canManage());assertSame(false,$service->currentAdminNeedsGrant());assertSame([],$service->state()['history']);
+        $policy=new GroupTemporaryAdminAccessManagerPolicy($groups,'Datenschutzbeauftragte');
+        $service=new TemporaryAdminAccessService($session,$groups,$repository,$clock,$logger,$policy);
+        assertSame(true,$service->canManageGrants());assertSame(false,$service->currentAdminNeedsGrant());assertSame([],$service->state()['history']);
         assertThrows(static fn()=> $service->activate('admin-b',1441),InvalidArgumentException::class);
         assertThrows(static fn()=> $service->activate('ordinary',60),InvalidArgumentException::class);
         assertThrows(static fn()=> $service->revoke('ordinary'),InvalidArgumentException::class);
@@ -51,17 +54,17 @@ namespace FlzBqPlanning\Tests {
         $repository->fail=true;assertSame(false,$service->hasActiveGrant('admin-b'));assertTrue($logger->errors!==[]);
 
         foreach (['admin-a','user-a'] as $actorUid) {
-            $denied=new TemporaryAdminAccessService(new FrameworkSession(new FrameworkUser($actorUid)),$groups,$repository,$clock,$logger);
+            $denied=new TemporaryAdminAccessService(new FrameworkSession(new FrameworkUser($actorUid)),$groups,$repository,$clock,$logger,$policy);
             $before=$repository->mutations;
-            assertSame(false,$denied->canManage());
+            assertSame(false,$denied->canManageGrants());
             assertThrows(static fn()=> $denied->state(),TemporaryAdminAccessDeniedException::class);
             assertThrows(static fn()=> $denied->activate('admin-b',60),TemporaryAdminAccessDeniedException::class);
             assertThrows(static fn()=> $denied->revoke('admin-b'),TemporaryAdminAccessDeniedException::class);
             assertSame($before,$repository->mutations);
         }
-        $nativeAdmin=new TemporaryAdminAccessService(new FrameworkSession(new FrameworkUser('admin-a')),$groups,$repository,$clock,$logger);
+        $nativeAdmin=new TemporaryAdminAccessService(new FrameworkSession(new FrameworkUser('admin-a')),$groups,$repository,$clock,$logger,$policy);
         assertSame(true,$nativeAdmin->currentAdminNeedsGrant());
         $groups->memberships['admin-a']=['Datenschutzbeauftragte'];
-        assertSame(true,$nativeAdmin->canManage());assertSame(true,$nativeAdmin->currentAdminNeedsGrant());
+        assertSame(true,$nativeAdmin->canManageGrants());assertSame(true,$nativeAdmin->currentAdminNeedsGrant());
     });
 }

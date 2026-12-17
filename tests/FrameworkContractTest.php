@@ -31,6 +31,9 @@ namespace OCP {
             public function setValueString(string $appId, string $key, string $value): void;
         }
     }
+    if (!interface_exists(IL10N::class)) {
+        interface IL10N { public function t(string $text, array $parameters = []): string; }
+    }
 }
 
 namespace OCP\AppFramework {
@@ -54,6 +57,7 @@ namespace OCP\AppFramework\Bootstrap {
     }
 
     interface IRegistrationContext {
+    public function registerCapability(string $capability): void;
         public function registerEventListener(string $event, string $listener): void;
         public function registerServiceAlias(string $service, string $target): void;
     }
@@ -96,6 +100,15 @@ namespace OCP {
     interface INavigationManager { public const TYPE_APPS = 'link'; public function add(callable $entry): void; }
 }
 
+namespace OC {
+    if (!class_exists(CapabilitiesManager::class)) {
+        class CapabilitiesManager {
+            /** @return array<string, mixed> */
+            public function getCapabilities(bool $public = false, bool $initialState = false): array { return []; }
+        }
+    }
+}
+
 namespace OCP\AppFramework\Http\Attribute {
     use Attribute;
 
@@ -129,7 +142,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Contract\OrganizationSnapshotSource;
     use OCA\FlzBqPlanning\Service\AuthorizationService;
     use OCA\FlzBqPlanning\Service\OrganizationRolePolicy;
-    use OCA\FlzBqPlanning\Service\TemporaryAdminAccessChecker;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessChecker;
     use OCP\App\IAppManager;
     use OCP\EventDispatcher\Event;
     use OCP\IURLGenerator;
@@ -170,8 +183,9 @@ namespace FlzBqPlanning\Tests {
     }
 
     final class FrameworkAppManager implements IAppManager {
+        public function __construct(private bool $suiteEnabled = false) {}
         public function isEnabledForUser($appId, $user = null): bool {
-            return false;
+            return $appId === 'orgsuite' && $this->suiteEnabled;
         }
 
         public function getAppInstalledVersions(bool $onlyEnabled = false): array {
@@ -191,6 +205,15 @@ namespace FlzBqPlanning\Tests {
         public function imagePath(string $appName, string $file): string {
             return "$appName/$file";
         }
+    }
+
+    final class FrameworkL10n implements \OCP\IL10N {
+        public function t(string $text, array $parameters = []): string { return $text; }
+    }
+
+    final class FrameworkCapabilities extends \OC\CapabilitiesManager {
+        public function __construct(private array $capabilities = []) {}
+        public function getCapabilities(bool $public = false, bool $initialState = false): array { return $this->capabilities; }
     }
 
     final class FrameworkGrants implements TemporaryAdminAccessChecker {
@@ -235,11 +258,12 @@ namespace FlzBqPlanning\Tests {
     TestRunner::test('standalone navigation delegates only the Nextcloud navigation event', static function (): void {
         $navigation = new FrameworkNavigation();
         $listener = new StandaloneNavigationListener(
-            adminAuthorization(),
             new FrameworkSession(new FrameworkUser('admin-a')),
             new FrameworkAppManager(),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
+            new FrameworkL10n(),
         );
 
         $listener->handle(new Event());
@@ -254,17 +278,13 @@ namespace FlzBqPlanning\Tests {
 
     TestRunner::test('standalone navigation stays absent without BQ access', static function (): void {
         $navigation = new FrameworkNavigation();
-        $authorization = new AuthorizationService(
-            new FrameworkSession(new FrameworkUser('user-a')),
-            new FrameworkGroups(false),
-            new FrameworkConfig(),
-        );
         $listener = new StandaloneNavigationListener(
-            $authorization,
             new FrameworkSession(new FrameworkUser('user-a')),
-            new FrameworkAppManager(),
+            new FrameworkAppManager(true),
             $navigation,
+            new FrameworkCapabilities(),
             new FrameworkUrlGenerator(),
+            new FrameworkL10n(),
         );
         $listener->handle(new LoadAdditionalEntriesEvent());
         assertSame([], $navigation->entries);

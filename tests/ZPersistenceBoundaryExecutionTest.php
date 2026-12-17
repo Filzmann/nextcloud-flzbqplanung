@@ -39,7 +39,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Migration\Version000002Date202608150202;
     use OCA\FlzBqPlanning\Migration\Version000003Date202608250001;
     use OCA\FlzBqPlanning\Migration\Version000004Date202610260001;
-    use OCA\FlzBqPlanning\Repository\TemporaryAdminAccessRepository;
+    use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\DbTemporaryAdminAccessRepository;
     use OCP\DB\ISchemaWrapper;
     use OCP\IDBConnection;
     use OCP\Migration\IOutput;
@@ -105,7 +105,7 @@ namespace FlzBqPlanning\Tests {
         $connection = new PersistenceConnection([
             new PersistenceBuilder(), new PersistenceBuilder(lastId: '5'),
         ]);
-        $grant = (new TemporaryAdminAccessRepository($connection))->replaceActive(
+        $grant = (new DbTemporaryAdminAccessRepository($connection, 'flz_bq_admin_access'))->replaceActive(
             'admin-a', 'privacy-officer',
             new DateTimeImmutable('2026-09-09T00:00:00+00:00'),
             new DateTimeImmutable('2026-09-10T00:00:00+00:00'),
@@ -119,7 +119,7 @@ namespace FlzBqPlanning\Tests {
             new PersistenceBuilder(error: new RuntimeException('synthetic insert failure')),
         ]);
         assertThrows(
-            static fn () => (new TemporaryAdminAccessRepository($failed))->replaceActive(
+            static fn () => (new DbTemporaryAdminAccessRepository($failed, 'flz_bq_admin_access'))->replaceActive(
                 'admin-a', 'privacy-officer',
                 new DateTimeImmutable('2026-09-09T00:00:00+00:00'),
                 new DateTimeImmutable('2026-09-10T00:00:00+00:00'),
@@ -130,34 +130,34 @@ namespace FlzBqPlanning\Tests {
     });
 
     TestRunner::test('temporary admin grants are time-bounded mapped and revocable', static function (): void {
-        assertSame(true, (new TemporaryAdminAccessRepository(new PersistenceConnection([
+        assertSame(true, (new DbTemporaryAdminAccessRepository(new PersistenceConnection([
             new PersistenceBuilder(),
-        ])))->revokeActive(
+        ]), 'flz_bq_admin_access'))->revokeActive(
             'admin-a', 'privacy-officer', new DateTimeImmutable('2026-09-09T12:00:00+00:00'),
         ));
-        assertSame(false, (new TemporaryAdminAccessRepository(new PersistenceConnection([
+        assertSame(false, (new DbTemporaryAdminAccessRepository(new PersistenceConnection([
             new PersistenceBuilder(affected: 0),
-        ])))->revokeActive(
+        ]), 'flz_bq_admin_access'))->revokeActive(
             'admin-a', 'privacy-officer', new DateTimeImmutable('2026-09-09T12:00:00+00:00'),
         ));
 
-        $active = (new TemporaryAdminAccessRepository(new PersistenceConnection([
+        $active = (new DbTemporaryAdminAccessRepository(new PersistenceConnection([
             new PersistenceBuilder(rows: [persistenceGrantRow()]),
-        ])))->activeFor('admin-a', new DateTimeImmutable('2026-09-09T12:00:00+00:00'));
+        ]), 'flz_bq_admin_access'))->activeFor('admin-a', new DateTimeImmutable('2026-09-09T12:00:00+00:00'));
         assertSame('2026-09-09T00:00:00+00:00', $active['startsAt']->format(DATE_ATOM));
         assertSame('2026-09-10T00:00:00+00:00', $active['endsAt']->format(DATE_ATOM));
         assertSame(null, $active['revokedAt']);
 
-        assertSame(null, (new TemporaryAdminAccessRepository(new PersistenceConnection([
+        assertSame(null, (new DbTemporaryAdminAccessRepository(new PersistenceConnection([
             new PersistenceBuilder(rows: []),
-        ])))->activeFor('admin-a', new DateTimeImmutable('2026-09-11T00:00:00+00:00')));
+        ]), 'flz_bq_admin_access'))->activeFor('admin-a', new DateTimeImmutable('2026-09-11T00:00:00+00:00')));
 
         $historyRow = persistenceGrantRow();
         $historyRow['revoked_at'] = new DateTimeImmutable('2026-09-09T13:00:00+00:00');
         $historyRow['revoked_by'] = 'privacy-officer';
-        $history = (new TemporaryAdminAccessRepository(new PersistenceConnection([
+        $history = (new DbTemporaryAdminAccessRepository(new PersistenceConnection([
             new PersistenceBuilder(rows: [$historyRow]),
-        ])))->history();
+        ]), 'flz_bq_admin_access'))->history();
         assertSame('privacy-officer', $history[0]['revokedBy']);
         assertSame('2026-09-09T13:00:00+00:00', $history[0]['revokedAt']->format(DATE_ATOM));
     });

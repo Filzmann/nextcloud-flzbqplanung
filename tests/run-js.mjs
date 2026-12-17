@@ -64,6 +64,11 @@ for (const tab of ['runs', 'lecturers', 'settings']) {
     assert.match(template, new RegExp(`id="bq-tab-${tab}"[^>]+role="tab"[^>]+aria-controls="bq-panel-${tab}"`))
     assert.match(template, new RegExp(`id="bq-panel-${tab}"[^>]+role="tabpanel"[^>]+aria-labelledby="bq-tab-${tab}"`))
 }
+assert.ok(template.includes("script(Application::APP_ID, 'shared/tabs')"), 'shared/tabs fehlt in der Vorlage.')
+assert.ok(
+    template.indexOf("script(Application::APP_ID, 'shared/tabs')") < template.indexOf("script(Application::APP_ID, 'main')"),
+    'shared/tabs muss vor main.js geladen werden.',
+)
 assert.match(css, /overflow-y:\s*auto/)
 assert.match(css, /min-height:\s*0/)
 assert.match(css, /\.bq-tab\[aria-selected="true"\]/)
@@ -75,6 +80,8 @@ assert.match(script, /ResizeObserver/)
 assert.match(script, /proxy\.addEventListener\('scroll'/)
 assert.match(script, /target\.addEventListener\('scroll'/)
 assert.match(script, /app\.querySelector\?\.\('\.bq-tab-panel:not\(\[hidden\]\) \.bq-table-wrap'\)/)
+assert.match(script, /globalThis\.OCA\.FlzBqPlanning\.Shared\.ui\.Tabs/)
+assert.match(script, /tabSelector: '\[role="tab"\]\[data-tab-target\]'/)
 assert.doesNotMatch(css, /body\s*\{/)
 assert.doesNotMatch(script, /window\./)
 
@@ -111,6 +118,9 @@ const tabs = ['runs', 'lecturers', 'settings'].map((name, index) => ({
     },
     setAttribute(name, value) {
         this.attributes[name] = value
+    },
+    getAttribute(name) {
+        return name === 'aria-controls' ? this.dataset.tabTarget : (this.attributes[name] ?? null)
     },
     focus() {
         this.focused = true
@@ -193,10 +203,12 @@ const app = {
         listeners[type] = callback
     },
     querySelectorAll(selector) {
-        if (selector === '[role="tab"][data-tab-target]') return tabs
-        if (selector === '[role="tabpanel"]') return panels
+        if (selector === '[role="tablist"] [role="tab"][data-tab-target]') return tabs
         if (selector === '[data-pfk-search]') return [pfkInput]
         return []
+    },
+    getElementById(id) {
+        return panels.find(panel => panel.id === id) ?? null
     },
     querySelector(selector) {
         if (selector === '[data-add-curriculum-module]') return addCurriculumModule
@@ -278,6 +290,9 @@ globalThis.fetch = async (url, options) => {
     requests.push({ url, options })
     return { ok: true, json: async () => ({ data: { id: 1 } }) }
 }
+globalThis.window = globalThis
+await import('../js/shared/tabs.js')
+assert.equal(typeof globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs, 'function', 'shared.ui.Tabs fehlt im Browser-Bundle.')
 await import('../js/main.js')
 assert.equal(app.dataset.planningCore, 'ready')
 assert.equal(curriculumModuleRows.rows[0].controls.up.disabled, true)

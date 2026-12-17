@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OCP { interface IDBConnection { public function getQueryBuilder(); } }
+namespace OCP { if (!interface_exists(IDBConnection::class)) { interface IDBConnection { public function getQueryBuilder(); } } }
 
 namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Privacy\NextcloudBqPrivacySource;
