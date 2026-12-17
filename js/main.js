@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const app = document.getElementById('flzbqplanung-app')
     const feedback = document.getElementById('bq-feedback')
     const proposalResult = document.getElementById('bq-proposal-result')
+    const proposalAccept = document.getElementById('bq-proposal-accept')
     const yearProposalRows = document.getElementById('bq-year-proposal-rows')
     const yearProposalStatus = document.getElementById('bq-year-proposal-status')
     const calendarSources = document.getElementById('bq-calendar-sources')
@@ -29,6 +30,46 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshCurriculumControls()
         row.querySelector?.('input')?.focus()
     })
+    // Terminvorschlag uebernehmen (Monats- und Jahresansicht): POST accept, idempotent serverseitig.
+    app.addEventListener('click', async event => {
+        const acceptBtn = event.target?.closest?.('[data-proposal-accept], [data-year-accept]')
+        if (!acceptBtn) return
+        event.preventDefault()
+        const year = Number(acceptBtn.dataset?.year)
+        const month = Number(acceptBtn.dataset?.month)
+        if (!Number.isInteger(year) || !Number.isInteger(month)) return
+        acceptBtn.disabled = true
+        if (feedback) {
+            feedback.textContent = translate('flzbqplanung', 'Der Vorschlag wird übernommen …')
+            feedback.dataset.state = 'pending'
+        }
+        try {
+            const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/proposals/${year}/${month}/accept`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+                body: '{}',
+            })
+            let result = {}
+            try { result = await response.json() } catch (_) { result = {} }
+            if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Der Vorschlag konnte nicht übernommen werden.'))
+            const run = result.data?.run || {}
+            if (feedback) {
+                feedback.textContent = result.data?.created
+                    ? translate('flzbqplanung', 'Durchlauf „{label}“ wurde angelegt (ID {id}).', { label: String(run.label || ''), id: String(run.id || '') })
+                    : translate('flzbqplanung', 'Durchlauf „{label}“ existiert bereits — kein Doppel-Anlegen (ID {id}).', { label: String(run.label || ''), id: String(run.id || '') })
+                feedback.dataset.state = 'ok'
+            }
+            // Run-Liste aktualisieren (server-gerendert -> kurzer Reload).
+            setTimeout(() => { location.reload() }, 1200)
+        } catch (error) {
+            acceptBtn.disabled = false
+            if (feedback) {
+                feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Der Vorschlag konnte nicht übernommen werden.')
+                feedback.dataset.state = 'error'
+            }
+        }
+    })
+
     app.addEventListener('click', event => {
         const button = event.target?.closest?.('[data-curriculum-move], [data-curriculum-remove]')
         if (!button) return
@@ -168,11 +209,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 const calendar = result.data?.calendar
                 renderCalendarSources(calendar?.sources)
                 if (!proposal) {
+                    if (proposalAccept) proposalAccept.hidden = true
                     if (proposalResult) proposalResult.textContent = calendar?.message || translate('flzbqplanung', 'Die Kalenderquelle ist nicht vollständig verfügbar.')
                     return
                 }
-                const prefix = calendar?.complete ? translate('flzbqplanung', 'Kalender vollständig geprüft.') : translate('flzbqplanung', 'Kalenderstand eingeschränkt.')
+                // AGENTS.md: konfliktfrei darf nur bei vollstaendigem Kalender behauptet werden.
+                const prefix = calendar?.complete
+                    ? translate('flzbqplanung', 'Kalender vollständig geprüft — der Vorschlag ist konfliktfrei.')
+                    : (calendar?.status === 'stale'
+                        ? translate('flzbqplanung', 'Kalenderstand eingeschränkt (veraltet) — der Vorschlag ist nur eingeschränkt konfliktfrei.')
+                        : translate('flzbqplanung', 'Kalenderstand eingeschränkt.'))
                 if (proposalResult) proposalResult.textContent = `${prefix} Vorschlag: ${proposal.startsOn} bis ${proposal.endsOn}. ${calendar?.message || ''}`
+                if (proposalAccept) {
+                    proposalAccept.hidden = false
+                    proposalAccept.dataset.year = String(Number(match[1]))
+                    proposalAccept.dataset.month = String(Number(match[2]))
+                    proposalAccept.disabled = false
+                }
             } catch (error) {
                 if (proposalResult) proposalResult.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.')
             }
@@ -214,8 +267,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         const conflictText = rejected.length === 0
                             ? translate('flzbqplanung', 'Keine verworfenen Starttermine.')
                             : `${rejected.length} verworfene Starttermine${labels.length > 0 ? `: ${labels.join(', ')}` : '.'}`
-                        const coverage = month.calendar?.complete ? translate('flzbqplanung', 'Kalender vollständig.') : translate('flzbqplanung', 'Kalenderstand eingeschränkt.')
+                        // AGENTS.md: konfliktfrei nur bei vollstaendigem Kalender behaupten.
+                        const coverage = month.calendar?.complete
+                            ? `${translate('flzbqplanung', 'Kalender vollständig.')} ${translate('flzbqplanung', 'konfliktfrei')}`
+                            : translate('flzbqplanung', 'Kalenderstand eingeschränkt.')
                         statusCell.textContent = `${coverage} ${conflictText}${sourceText === '' ? '' : ` ${sourceText}`}`
+                        const acceptBtn = document.createElement('button')
+                        acceptBtn.type = 'button'
+                        acceptBtn.dataset.yearAccept = ''
+                        acceptBtn.dataset.year = String(year)
+                        acceptBtn.dataset.month = String(month.month)
+                        acceptBtn.textContent = translate('flzbqplanung', 'Vorschlag übernehmen')
+                        proposalCell.append(document.createElement('br'), acceptBtn)
                     }
                     row.append(monthCell, proposalCell, statusCell)
                     return row

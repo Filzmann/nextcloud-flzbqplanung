@@ -10,6 +10,7 @@ use OCA\FlzBqPlanning\Domain\Scheduling\BlockedCalendar;
 use OCA\FlzBqPlanning\Domain\Scheduling\CalendarCoverage;
 use OCA\FlzBqPlanning\Domain\Scheduling\DateProposalService;
 use OCA\FlzBqPlanning\Service\CalendarProposalService;
+use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCP\IAppConfig;
@@ -36,6 +37,33 @@ final class ProposalControllerConfig implements IAppConfig {
     public function setValueString(string $appId, string $key, string $value): void {}
 }
 
+
+/** Minimaler RunStore fuer Accept-Tests (ohne Persistenz). */
+final class ProposalControllerRunStore implements \OCA\FlzBqPlanning\Contract\RunStore {
+    /** @var array<int,array<string,mixed>> */
+    public array $runRows = [];
+    private int $nextId = 1;
+    public function createRun(array $run): int {
+        $id = $this->nextId++;
+        $this->runRows[$id] = $run + ['id' => $id, 'status' => 'draft', 'version' => 1, 'modules' => []];
+        return $id;
+    }
+    public function updateRun(int $runId, array $run, int $expectedVersion, string $actorUid): array {
+        $this->runRows[$runId] = array_merge($this->runRows[$runId], $run);
+        return $this->runRows[$runId];
+    }
+    public function runs(): array { return array_values($this->runRows); }
+    public function run(int $runId): array { return $this->runRows[$runId]; }
+    public function addModule(int $runId, array $module, int $expectedVersion, string $actorUid): int { return 0; }
+    public function updateModule(int $runId, int $moduleId, array $module, int $expectedRunVersion, int $expectedModuleVersion, string $actorUid): array { return []; }
+    public function modules(int $runId): array { return []; }
+    public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array { return []; }
+    public function changeStatus(int $runId, string $from, string $to, int $expectedVersion, string $actorUid): array {
+        $this->runRows[$runId]['status'] = $to;
+        return $this->runRows[$runId];
+    }
+}
+
 final class ProposalControllerLogger implements LoggerInterface {
     public array $errors = [];
     public function warning(string $message, array $context = []): void {}
@@ -51,6 +79,8 @@ TestRunner::test('proposal controller returns checked data validation errors and
         new PlanningSettingsService(new ProposalControllerConfig()),
         adminAuthorization(),
         $logger,
+        new RunService(),
+        new ProposalControllerRunStore(),
     );
 
     $success = $controller->suggest(2026, 9);
@@ -77,6 +107,8 @@ TestRunner::test('proposal controller exposes a complete annual planning overvie
         new PlanningSettingsService(new ProposalControllerConfig()),
         adminAuthorization(),
         new ProposalControllerLogger(),
+        new RunService(),
+        new ProposalControllerRunStore(),
     );
 
     $success = $controller->suggestYear(2026);
@@ -102,6 +134,8 @@ TestRunner::test('proposal controller returns 403 before calendar access for an 
         new PlanningSettingsService(new ProposalControllerConfig()),
         $authorization,
         new ProposalControllerLogger(),
+        new RunService(),
+        new ProposalControllerRunStore(),
     );
 
     $denied = $controller->suggest(2026, 9);

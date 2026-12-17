@@ -184,15 +184,64 @@ final class IbfSyncRepository {
     }
 
     /** @return list<array<string, mixed>> */
-    public function fortbildungen(): array {
+    /**
+     * Fortbildungen auflisten. Ohne $includeDeleted werden als gelöscht
+     * markierte (historische, archivierte) Datensätze ausgeblendet.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fortbildungen(bool $includeDeleted = false): array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')->from('flz_bq_ibf_fortbildungen')
             ->orderBy('wp_post_id', 'ASC')->executeQuery();
         try {
-            return array_map(fn (array $row): array => $this->mapFortbildung($row), $result->fetchAllAssociative());
+            $rows = $result->fetchAllAssociative();
         } finally {
             $result->closeCursor();
         }
+        if (!$includeDeleted) {
+            $rows = array_values(array_filter($rows, static fn (array $row): bool => ($row['deleted_at'] ?? '') === '' || $row['deleted_at'] === null));
+        }
+        return array_map(fn (array $row): array => $this->mapFortbildung($row), $rows);
+    }
+
+    /**
+     * Fortbildung als gelöscht markieren (Soft-Delete, Archiv-Modus für
+     * historische Fortbildungen). Liefert false, wenn unbekannt.
+     */
+    public function markFortbildungDeleted(int $wpPostId, string $deletedAt): bool {
+        $existing = $this->findFortbildungByWpId($wpPostId);
+        if ($existing === null) {
+            return false;
+        }
+        $qb = $this->db->getQueryBuilder();
+        $qb->update('flz_bq_ibf_fortbildungen')
+            ->set('deleted_at', $qb->createNamedParameter($deletedAt))
+            ->set('updated_at', $qb->createNamedParameter($this->now()))
+            ->where($qb->expr()->eq('wp_post_id', $qb->createNamedParameter($wpPostId, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
+        return true;
+    }
+
+    /**
+     * Alle Anmeldungen einer Fortbildung löschen (Hart-Löschung personenbezogener
+     * Daten im Modus "aktuell/zukünftig"). Liefert die Anzahl der Löschungen.
+     */
+    public function deleteAnmeldungenByFortbildungId(int $fortbildungId): int {
+        $qb = $this->db->getQueryBuilder();
+        return $qb->delete('flz_bq_ibf_anmeldungen')
+            ->where($qb->expr()->eq('fortbildung_id', $qb->createNamedParameter($fortbildungId, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
+    }
+
+    /**
+     * Alle Terminblöcke einer Fortbildung löschen. Liefert die Anzahl der Löschungen.
+     */
+    public function deleteTermineByFortbildungId(int $fortbildungId): int {
+        $qb = $this->db->getQueryBuilder();
+        return $qb->delete('flz_bq_ibf_termine')
+            ->where($qb->expr()->eq('fortbildung_id', $qb->createNamedParameter($fortbildungId, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
     }
 
     /** @return list<array<string, mixed>> */
@@ -324,6 +373,7 @@ final class IbfSyncRepository {
             'sichtbar' => (bool)$row['sichtbar'],
             'felder' => json_decode((string)$row['felder'], true) ?: [],
             'sourceUpdatedAt' => (string)$row['source_updated_at'],
+            'deletedAt' => (string)($row['deleted_at'] ?? ''),
             'termine' => [],
         ];
     }

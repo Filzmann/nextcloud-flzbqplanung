@@ -6,10 +6,12 @@ namespace OCA\FlzBqPlanning\Controller;
 
 use DomainException;
 use OCA\FlzBqPlanning\AppInfo\Application;
+use OCA\FlzBqPlanning\Contract\RunStore;
 use OCA\FlzBqPlanning\Exception\AccessDeniedException;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CalendarProposalService;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
+use OCA\FlzBqPlanning\Service\RunService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -27,6 +29,8 @@ final class ProposalController extends Controller {
         private PlanningSettingsService $settings,
         private AuthorizationService $authorization,
         private LoggerInterface $logger,
+        private RunService $runService,
+        private RunStore $runStore,
         private ?IL10N $l10n = null
     ) {
         parent::__construct(Application::APP_ID, $request);
@@ -60,6 +64,52 @@ final class ProposalController extends Controller {
                 'exceptionClass' => $error::class,
             ]);
             return new JSONResponse(['error' => $this->t('Der BQ-Terminvorschlag konnte nicht erstellt werden.')], 500);
+        }
+    }
+
+    /**
+     * POST /api/proposals/{year}/{month}/accept — konfliktfreien Vorschlag
+     * uebernehmen: legt einen BQ-Durchlauf mit dem vorgeschlagenen Startdatum an
+     * (Kapazitaet aus den Settings, Curriculum-Snapshot wie beim manuellen
+     * Anlegen). CSRF-geschuetzt (kein NoCSRFRequired), deny by default via
+     * Planungs-Capability. Idempotent: Doppelklick legt keinen zweiten Run an,
+     * Antwort enthaelt den (neuen oder vorhandenen) Run.
+     */
+    #[NoAdminRequired]
+    public function accept(int $year, int $month): JSONResponse {
+        try {
+            $data = $this->authorization->execute(AuthorizationService::PLANNING, function () use ($year, $month): array {
+                $settings = $this->settings->current();
+                $rules = $this->settings->rules();
+                $result = $this->proposals->suggest($year, $month, $rules, $settings['bridgeDays']);
+                $proposal = $result['proposal'] ?? null;
+                if ($proposal === null) {
+                    throw new DomainException((string)($result['calendar']['message'] ?? 'Es ist kein automatischer Vorschlag verfügbar.'));
+                }
+                $accepted = $this->runService->acceptProposal(
+                    $this->runStore,
+                    $proposal,
+                    (int)$settings['defaultCapacity'],
+                    $rules,
+                    $this->authorization->actorUid(),
+                );
+                return [
+                    'run' => $accepted['run'],
+                    'created' => $accepted['created'],
+                    'proposal' => $proposal,
+                ];
+            });
+            return new JSONResponse(['data' => $data], !empty($data['created']) ? Http::STATUS_CREATED : Http::STATUS_OK);
+        } catch (AccessDeniedException $error) {
+            return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);
+        } catch (DomainException $error) {
+            return new JSONResponse(['error' => $this->t($error->getMessage())], 422);
+        } catch (Throwable $error) {
+            $this->logger->error('Unexpected BQ proposal accept failure.', [
+                'app' => Application::APP_ID,
+                'exceptionClass' => $error::class,
+            ]);
+            return new JSONResponse(['error' => $this->t('Der BQ-Terminvorschlag konnte nicht übernommen werden.')], 500);
         }
     }
 

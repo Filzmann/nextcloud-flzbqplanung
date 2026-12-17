@@ -73,6 +73,7 @@ final class PageController extends Controller {
             'hasBqAccess' => $hasBqAccess,
             'hasRunAccess' => $hasRunAccess,
             'ibfFortbildungen' => $capabilities['planning'] ? $this->ibfSync->listFortbildungen() : [],
+            'ibfAnmeldungen' => $capabilities['planning'] ? $this->ibfSync->listAnmeldungen() : [],
         ]);
     }
 

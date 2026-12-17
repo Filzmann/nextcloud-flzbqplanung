@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FlzBqPlanning\Service;
 
 use OCA\FlzBqPlanning\Repository\IbfSyncRepository;
+use OCA\FlzBqPlanning\Sync\IbfHtmlSanitizer;
 use OCA\FlzBqPlanning\Sync\IbfSyncSignature;
 use Psr\Log\LoggerInterface;
 
@@ -111,6 +112,9 @@ final class IbfSyncService {
                 if ($existing !== null && !$this->isNewer($payload['updated_at'] ?? '', $existing['sourceUpdatedAt'])) {
                     return null; // LWW: älterer Stand wird verworfen.
                 }
+                if (isset($payload['kurzbeschreibung'])) {
+                    $payload['kurzbeschreibung'] = IbfHtmlSanitizer::sanitize((string)$payload['kurzbeschreibung']);
+                }
                 $id = $this->repository->upsertFortbildung($payload);
                 if (isset($payload['termine']) && is_array($payload['termine'])) {
                     $this->repository->replaceTermine($id, $this->sanitizeTermine($payload['termine']));
@@ -176,6 +180,9 @@ final class IbfSyncService {
             }
             $existing = $this->repository->findFortbildungByWpId((int)$fb['wp_post_id']);
             if ($existing === null || $this->isNewer($fb['updated_at'] ?? '', $existing['sourceUpdatedAt'])) {
+                if (isset($fb['kurzbeschreibung'])) {
+                    $fb['kurzbeschreibung'] = IbfHtmlSanitizer::sanitize((string)$fb['kurzbeschreibung']);
+                }
                 $id = $this->repository->upsertFortbildung($fb);
                 if (isset($fb['termine']) && is_array($fb['termine'])) {
                     $this->repository->replaceTermine($id, $this->sanitizeTermine($fb['termine']));
@@ -376,7 +383,7 @@ final class IbfSyncService {
         return [
             'wp_post_id' => $wpPostId,
             'title' => trim((string)$data['title']),
-            'kurzbeschreibung' => (string)($data['kurzbeschreibung'] ?? ''),
+            'kurzbeschreibung' => IbfHtmlSanitizer::sanitize((string)($data['kurzbeschreibung'] ?? '')),
             'zielgruppe' => (string)($data['zielgruppe'] ?? ''),
             'ort' => (string)($data['ort'] ?? ''),
             'kapazitaet' => max(0, (int)($data['kapazitaet'] ?? 0)),
@@ -397,6 +404,96 @@ final class IbfSyncService {
             return false;
         }
         return $this->repository->setAnmeldungStatus($wpAnmeldungId, self::STATUS_MAP[$status], $sourceUpdatedAt);
+    }
+
+    /**
+     * Alle Anmeldungen über alle Fortbildungen (flache Liste inkl. Fortbildungs-Titel
+     * und wp_post_id), optional gefiltert. Für die Gesamtübersicht und den Endpoint
+     * GET /api/ibf/anmeldungen. Archivierte (historische) Fortbildungen bleiben
+     * hier erhalten (Archiv-Modus).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listAnmeldungen(?int $wpPostId = null, ?string $status = null): array {
+        if ($status !== null && $status !== '' && !isset(self::STATUS_MAP[$status])) {
+            $errorCode = 'invalid_status';
+            throw new \InvalidArgumentException($errorCode);
+        }
+        $out = [];
+        foreach ($this->repository->fortbildungen(true) as $fb) {
+            if ($wpPostId !== null && (int)$fb['wpPostId'] !== $wpPostId) {
+                continue;
+            }
+            foreach ($this->repository->anmeldungen((int)$fb['id']) as $an) {
+                if ($status !== null && $status !== '' && (string)$an['status'] !== $status) {
+                    continue;
+                }
+                $an['wpPostId'] = (int)$fb['wpPostId'];
+                $an['fortbildungTitle'] = (string)$fb['title'];
+                $an['fortbildungWpPostId'] = (int)$fb['wpPostId'];
+                $an['fortbildungArchived'] = !empty($fb['deletedAt']);
+                $out[] = $an;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Fortbildung löschen mit Modus-Unterscheidung (Vertrag: Konsequenzen im
+     * Lösch-Dialog). Historisch (alle Terminblöcke + Anmeldeschluss in der
+     * Vergangenheit) -> Soft-Delete (deleted_at), Anmeldungen bleiben als Archiv.
+     * Aktuell/zukünftig -> Hart-Löschung von Fortbildung, Terminen und allen
+     * Anmeldungen (personenbezogene Daten). Idempotent über bereits_deleted.
+     *
+     * @return array{ok: bool, error?: string, mode?: string, wp_post_id?: int}
+     */
+    public function deleteFortbildung(int $wpPostId): array {
+        $fb = $this->repository->findFortbildungByWpId($wpPostId);
+        if ($fb === null) {
+            return ['ok' => false, 'error' => 'unknown_reference'];
+        }
+        if (!empty($fb['deletedAt'])) {
+            return ['ok' => false, 'error' => 'already_deleted'];
+        }
+        $fb['termine'] = $this->repository->termine((int)$fb['id']);
+        if ($this->isHistoricalFortbildung($fb)) {
+            // DATETIME-Spalte: MySQL-kompatibles Format (gmdate('c') wäre ISO-8601 und würde abgelehnt).
+            $this->repository->markFortbildungDeleted($wpPostId, gmdate('Y-m-d H:i:s'));
+            return ['ok' => true, 'mode' => 'archived', 'wp_post_id' => $wpPostId];
+        }
+        $this->repository->deleteAnmeldungenByFortbildungId((int)$fb['id']);
+        $this->repository->deleteTermineByFortbildungId((int)$fb['id']);
+        $this->repository->deleteFortbildungByWpId($wpPostId);
+        return ['ok' => true, 'mode' => 'deleted', 'wp_post_id' => $wpPostId];
+    }
+
+    /**
+     * Historisch = alle Terminblöcke UND der Anmeldeschluss liegen in der
+     * Vergangenheit (vs. heute, UTC wie serverseitig). Ohne Datumswerte ->
+     * nicht historisch (Vorsicht: totale Löschung).
+     *
+     * @param array<string, mixed> $fb
+     */
+    public function isHistoricalFortbildung(array $fb): bool {
+        $dates = [];
+        foreach ((array)($fb['termine'] ?? []) as $t) {
+            if (!empty($t['datum']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$t['datum']) === 1) {
+                $dates[] = (string)$t['datum'];
+            }
+        }
+        if (!empty($fb['anmeldeschluss']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$fb['anmeldeschluss']) === 1) {
+            $dates[] = (string)$fb['anmeldeschluss'];
+        }
+        if ($dates === []) {
+            return false;
+        }
+        $today = gmdate('Y-m-d');
+        foreach ($dates as $date) {
+            if ($date >= $today) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

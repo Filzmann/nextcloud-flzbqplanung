@@ -228,7 +228,13 @@ unverändert gültig.
   `kurzbeschreibung` (String). Mapping: WP `post_content` ↔ NC
   `flz_bq_ibf_fortbildungen.kurzbeschreibung` (NC-Spalte via Migration
   `Version000006`, TEXT, Default `''`). WP→NC bei jedem Fortbildungs-Event;
-  NC→WP setzt `post_content`.
+  NC→WP setzt `post_content`. Der Wert ist **HTML aus einem Rich-Text-Feld**
+  (RTE, contenteditable-Fallback ohne Text-App): NC sanitizt serverseitig vor
+  Persistenz und vor dem Rückkanal per Allowlist (`IbfHtmlSanitizer`: nur
+  p/br/b/strong/i/em/u/s/ul/ol/li/a/h1-h3/blockquote/code/pre, nur `a[href]`
+  mit http/https/mailto; script/style/on*/javascript: werden entfernt), WP
+  filtert `post_content` zusätzlich mit `wp_kses_post`. Nie ungefiltertes HTML
+  persistieren.
 - **NC-seitig erzeugte Fortbildungen:** Legt NC eine Fortbildung an (POST
   `/api/ibf/fortbildungen`), vergeben NC **reservierte negative `wp_post_id`**
   (-1, -2, …) als Platzhalter und senden `fortbildung.created` mit diesem

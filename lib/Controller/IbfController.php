@@ -43,6 +43,55 @@ final class IbfController extends Controller {
     }
 
     /**
+     * GET /api/ibf/anmeldungen?fortbildung=&status= — alle Anmeldungen über alle
+     * Fortbildungen, optional gefiltert (fortbildung = wp_post_id, status = WP-Status).
+     * CSRF-geschützt wie die übrigen IBF-APIs, deny by default (Planung).
+     */
+    #[NoAdminRequired]
+    public function anmeldungen(string $fortbildung = '', string $status = ''): JSONResponse {
+        $this->requirePlanning();
+        $wpPostId = null;
+        if ($fortbildung !== '') {
+            if (preg_match('/^-?\d+$/', $fortbildung) !== 1) {
+                return new JSONResponse(['ok' => false, 'error' => 'invalid_filter'], 422);
+            }
+            $wpPostId = (int)$fortbildung;
+        }
+        if ($status !== '' && !isset(IbfSyncService::STATUS_MAP[$status])) {
+            return new JSONResponse(['ok' => false, 'error' => 'invalid_status'], 422);
+        }
+        try {
+            $anmeldungen = $this->syncService->listAnmeldungen($wpPostId, $status !== '' ? $status : null);
+        } catch (\InvalidArgumentException) {
+            return new JSONResponse(['ok' => false, 'error' => 'invalid_status'], 422);
+        }
+        return new JSONResponse(['ok' => true, 'anmeldungen' => $anmeldungen]);
+    }
+
+    /**
+     * DELETE /api/ibf/fortbildungen/{wpPostId} — Fortbildung löschen.
+     * Modus serverseitig aus Terminen/Anmeldeschluss vs. heute bestimmt:
+     * historisch -> Soft-Delete (Archiv, Anmeldungen bleiben), sonst Hart-Löschung
+     * inkl. aller Anmeldungen. Signiertes fortbildung.deleted geht an WP
+     * (dort Post + Anmeldungen DSGVO-Löschung). Idempotent: 410 bei bereits gelöscht.
+     */
+    #[NoAdminRequired]
+    public function deleteFortbildung(int $wpPostId): JSONResponse {
+        $this->requirePlanning();
+        $result = $this->syncService->deleteFortbildung($wpPostId);
+        if (!$result['ok']) {
+            $status = ($result['error'] ?? '') === 'already_deleted' ? 410 : 404;
+            return new JSONResponse(['ok' => false, 'error' => $result['error']], $status);
+        }
+        $sync = $this->outbound->sendEvent('fortbildung.deleted', [
+            'wp_post_id' => $wpPostId,
+            'mode' => $result['mode'],
+            'deleted_at' => gmdate('c'),
+        ]);
+        return new JSONResponse(['ok' => true, 'mode' => $result['mode'], 'wp_post_id' => $wpPostId, 'sync' => $sync]);
+    }
+
+    /**
      * POST /api/ibf/anmeldungen/{wpAnmeldungId}/status — Status in NC ändern
      * und signiert an WP zurückmelden (Rückkanal NC→WP).
      */

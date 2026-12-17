@@ -20,6 +20,8 @@ return [
         ['name' => 'roleSettings#update', 'url' => '/api/role-settings', 'verb' => 'PUT'],
         ['name' => 'proposal#suggest', 'url' => '/api/proposals', 'verb' => 'GET'],
         ['name' => 'proposal#suggestYear', 'url' => '/api/proposals/year', 'verb' => 'GET'],
+        // CSRF-geschuetzt (kein NoCSRFRequired), Planungs-Capability serverseitig, idempotent.
+        ['name' => 'proposal#accept', 'url' => '/api/proposals/{year}/{month}/accept', 'verb' => 'POST'],
         ['name' => 'teaching#lecturers', 'url' => '/api/lecturers', 'verb' => 'GET'],
         ['name' => 'teaching#createLecturer', 'url' => '/api/lecturers', 'verb' => 'POST'],
         ['name' => 'teaching#internalPfkMembers', 'url' => '/api/internal-pfk-members', 'verb' => 'GET'],
@@ -34,8 +36,10 @@ return [
         ['name' => 'ibfWebhook#health', 'url' => '/api/ibf-sync/health', 'verb' => 'POST'],
         // IBF-Planungs-API (CSRF-geschützt, Planungs-Berechtigung serverseitig).
         ['name' => 'ibf#fortbildungen', 'url' => '/api/ibf/fortbildungen', 'verb' => 'GET'],
+        ['name' => 'ibf#anmeldungen', 'url' => '/api/ibf/anmeldungen', 'verb' => 'GET'],
         ['name' => 'ibf#createFortbildung', 'url' => '/api/ibf/fortbildungen', 'verb' => 'POST'],
         ['name' => 'ibf#updateFortbildung', 'url' => '/api/ibf/fortbildungen/{wpPostId}', 'verb' => 'PUT'],
+        ['name' => 'ibf#deleteFortbildung', 'url' => '/api/ibf/fortbildungen/{wpPostId}', 'verb' => 'DELETE'],
         ['name' => 'ibf#updateAnmeldungStatus', 'url' => '/api/ibf/anmeldungen/{wpAnmeldungId}/status', 'verb' => 'POST'],
         ['name' => 'ibf#pullInitial', 'url' => '/api/ibf/sync/pull', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#status', 'url' => '/api/admin/full-access', 'verb' => 'GET'],

@@ -52,7 +52,7 @@ final class RunController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(string $label, string $startsOn, string $endsOn, int $capacity): JSONResponse {
+    public function create(string $label = '', string $startsOn = '', string $endsOn = '', int $capacity = 0): JSONResponse {
         return $this->respond(AuthorizationService::PLANNING, fn (): array => [
             'id' => $this->service->createRun(
                 $this->runs,

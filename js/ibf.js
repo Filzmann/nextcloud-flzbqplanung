@@ -52,6 +52,26 @@ const initIbf = () => {
     const formStatus = document.getElementById('bq-ibf-form-status')
     const termineBox = app.querySelector('[data-ibf-termine]')
 
+    // Rich-Text-Editor (contenteditable-Fallback, funktioniert ohne Text-App):
+    // HTML-Wert wird in ein verstecktes Input gespiegelt (FormData-Pfad name="kurzbeschreibung").
+    const rte = form ? form.querySelector('[data-ibf-rte]') : null
+    const rteHidden = form ? form.querySelector('input[name="kurzbeschreibung"]') : null
+    const syncRte = () => { if (rte && rteHidden) rteHidden.value = rte.innerHTML }
+    if (rte) {
+        rte.addEventListener('input', syncRte)
+        rte.addEventListener('blur', syncRte)
+        rte.addEventListener('paste', event => {
+            event.preventDefault()
+            const text = event.clipboardData ? String(event.clipboardData.getData('text/plain') || '') : ''
+            if (typeof document.execCommand === 'function') {
+                document.execCommand('insertText', false, text)
+            } else {
+                rte.textContent = (rte.textContent || '') + text
+            }
+            syncRte()
+        })
+    }
+
     const terminRow = () => {
         const row = document.createElement('div')
         row.className = 'bq-ibf-termin-row'
@@ -64,7 +84,183 @@ const initIbf = () => {
         return row
     }
 
+    /* ---------- Ansichts-Umschaltung (overview | form | teilnehmer | anmeldungen) ---------- */
+    const viewPanels = {}
+    app.querySelectorAll('[data-ibf-view-panel]').forEach(panel => { viewPanels[panel.dataset.ibfViewPanel] = panel })
+    const showView = (name) => {
+        Object.entries(viewPanels).forEach(([key, panel]) => { panel.hidden = key !== name })
+        app.querySelectorAll('[data-ibf-view]').forEach(btn => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.ibfView === name))
+        })
+    }
+
+    // Teilnehmerverwaltung: Anmeldungsliste einer Fortbildung aus den Zeilen-Daten rendern.
+    const teilnehmerTitle = document.getElementById('bq-ibf-teilnehmer-title')
+    const teilnehmerRows = app.querySelector('[data-ibf-teilnehmer-rows]')
+    const renderTeilnehmer = (row) => {
+        if (teilnehmerTitle) teilnehmerTitle.textContent = row.dataset.title || ''
+        if (!teilnehmerRows) return
+        let labels = {}
+        try { labels = JSON.parse(viewPanels.anmeldungen?.dataset.statusLabels || '{}') } catch (_) { labels = {} }
+        teilnehmerRows.innerHTML = ''
+        let anmeldungen = []
+        try { anmeldungen = JSON.parse(row.dataset.anmeldungen || '[]') } catch (_) { anmeldungen = [] }
+        for (const an of Array.isArray(anmeldungen) ? anmeldungen : []) {
+            const id = String(an.wpAnmeldungId ?? 0)
+            let options = ''
+            for (const [value, label] of Object.entries(labels)) {
+                options += '<option value="' + value + '"' + (value === an.status ? ' selected' : '') + '>' + label + '</option>'
+            }
+            const tr = document.createElement('tr')
+            tr.setAttribute('data-ibf-anmeldung', '')
+            tr.setAttribute('data-wp-anmeldung-id', id)
+            tr.innerHTML = '<td></td><td></td><td><label class="bq-visually-hidden" for="bq-ibf-status-' + id + '">' + translate('flzbqplanung', 'Status ändern') + '</label>'
+                + '<select id="bq-ibf-status-' + id + '" data-ibf-status data-endpoint="/api/ibf/anmeldungen/' + id + '/status">' + options + '</select></td>'
+            tr.children[0].textContent = String(an.name ?? '')
+            tr.children[1].textContent = String(an.email ?? '')
+            teilnehmerRows.appendChild(tr)
+        }
+    }
+
+    // Gesamtübersicht: clientseitiger Filter nach Fortbildung und/oder Status.
+    const applyAnmeldungenFilter = () => {
+        const view = viewPanels.anmeldungen
+        if (!view) return
+        const fb = app.querySelector('[data-ibf-filter="fortbildung"]')?.value || ''
+        const st = app.querySelector('[data-ibf-filter="status"]')?.value || ''
+        view.querySelectorAll('[data-ibf-anmeldung]').forEach(row => {
+            row.hidden = !((!fb || row.dataset.fb === fb) && (!st || row.dataset.status === st))
+        })
+    }
+    app.addEventListener('change', event => {
+        if (event.target?.closest?.('[data-ibf-filter]')) applyAnmeldungenFilter()
+    })
+
+    // Löschen mit Bestätigungs-Dialog: Konsequenztext je nach Modus (historisch = Archiv,
+    // aktuell/zukünftig = totale Löschung inkl. Anmeldungen). Serverseitig wird der Modus
+    // authoritative aus Terminen/Anmeldeschluss vs. heute bestimmt.
+    const isHistoricalRow = (row) => {
+        let termine = []
+        try { termine = JSON.parse(row.dataset.termine || '[]') } catch (_) { termine = [] }
+        const dates = (Array.isArray(termine) ? termine : []).map(t => t?.datum || '').filter(Boolean)
+        if (row.dataset.anmeldeschluss) dates.push(row.dataset.anmeldeschluss)
+        if (!dates.length) return false
+        const today = new Date().toISOString().slice(0, 10) // UTC wie serverseitig
+        return dates.every(d => d < today)
+    }
+    // Zähler (Fortbildungen/Anmeldungen) + Leer-Zustand sofort clientseitig aktualisieren.
+    const updateIbfCounts = () => {
+        const ovRows = viewPanels.overview ? viewPanels.overview.querySelectorAll('[data-ibf-fortbildung]').length : 0
+        const ovCount = document.getElementById('bq-ibf-overview-count')
+        if (ovCount) ovCount.textContent = translate('flzbqplanung', '{count} Fortbildungen', { count: ovRows })
+        const ovEmpty = document.getElementById('bq-ibf-overview-empty')
+        if (ovEmpty) ovEmpty.hidden = ovRows > 0
+        const anRows = viewPanels.anmeldungen ? viewPanels.anmeldungen.querySelectorAll('[data-ibf-anmeldung]').length : 0
+        const anCount = document.getElementById('bq-ibf-anmeldungen-count')
+        if (anCount) anCount.textContent = translate('flzbqplanung', '{count} Anmeldungen', { count: anRows })
+    }
+
+    // Sofort-Aktualisierung des DOM nach erfolgreichem DELETE (kein Reload):
+    // Übersichts-Zeile wird in beiden Modi entfernt; bei mode=deleted fallen die
+    // Anmeldungs-Zeilen der Fortbildung aus der Gesamtübersicht, bei mode=archived
+    // bleiben sie mit Archiv-Markierung. Zähler + Filter-Optionen mitpflegen.
+    const applyDeleteToDom = (wpPostId, mode, row) => {
+        const id = String(wpPostId)
+        const overviewRow = row || (viewPanels.overview ? viewPanels.overview.querySelector('[data-ibf-fortbildung][data-wp-post-id="' + id + '"]') : null)
+        if (overviewRow) overviewRow.remove()
+        const anRows = viewPanels.anmeldungen ? viewPanels.anmeldungen.querySelectorAll('[data-ibf-anmeldung][data-fb="' + id + '"]') : []
+        if (mode === 'archived') {
+            for (const anRow of anRows) {
+                anRow.setAttribute('data-archived', '1')
+                if (anRow.className) anRow.className += ' bq-ibf-anmeldung-archived'; else anRow.className = 'bq-ibf-anmeldung-archived'
+                const fbCell = anRow.children && anRow.children[0]
+                if (fbCell && !/\(Archiv\)/.test(fbCell.textContent)) fbCell.textContent = fbCell.textContent + ' (' + translate('flzbqplanung', 'Archiv') + ')'
+            }
+        } else {
+            for (const anRow of anRows) anRow.remove()
+        }
+        const filter = app.querySelector('[data-ibf-filter="fortbildung"]')
+        if (filter) filter.querySelectorAll('option').forEach(o => { if (o.getAttribute('value') === id) o.remove() })
+        applyAnmeldungenFilter()
+        updateIbfCounts()
+    }
+
+    const deleteFortbildung = (wpPostId, row) => {
+        postJson('/api/ibf/fortbildungen/' + encodeURIComponent(wpPostId), 'DELETE', {}).then(({ ok, data }) => {
+            if (!ok) throw new Error(String(data?.error || 'http'))
+            const mode = data.mode === 'archived' ? 'archived' : 'deleted'
+            const msg = mode === 'archived'
+                ? translate('flzbqplanung', 'Fortbildung wird archiviert (Anmeldungen bleiben als Archiv erhalten).')
+                : translate('flzbqplanung', 'Fortbildung und alle Anmeldungen wurden endgültig gelöscht.')
+            say(msg)
+            if (formStatus) formStatus.textContent = msg
+            applyDeleteToDom(wpPostId, mode, row)
+        }).catch(err => {
+            say(translate('flzbqplanung', 'Fortbildung konnte nicht gelöscht werden ({error}).', { error: err.message }))
+        })
+    }
+
     app.addEventListener('click', event => {
+        const deleteBtn = event.target?.closest?.('[data-ibf-delete]')
+        if (deleteBtn) {
+            const row = deleteBtn.closest('[data-ibf-fortbildung]')
+            if (!row) return
+            const wpPostId = row.dataset.wpPostId || ''
+            const title = row.dataset.title || ''
+            const historical = isHistoricalRow(row)
+            const message = historical
+                ? translate('flzbqplanung', '„{title}“ liegt in der Vergangenheit und wird aus den aktiven Ansichten entfernt. Die Anmeldungen bleiben als Archiv in Nextcloud (und in der Gesamtübersicht) erhalten. In WordPress wird der Post samt Anmeldungen gelöscht.', { title })
+                : translate('flzbqplanung', '„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).', { title })
+            const heading = translate('flzbqplanung', 'Fortbildung löschen')
+            const run = (ok) => { if (ok) deleteFortbildung(wpPostId, row) }
+            if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirmDestructive === 'function') {
+                // Signatur in dieser NC-Version: confirmDestructive(text, title, buttons, callback)
+                OC.dialogs.confirmDestructive(message, heading, OC.dialogs.YES_NO_BUTTONS, run)
+            } else if (typeof OC !== 'undefined' && OC.dialogs && typeof OC.dialogs.confirm === 'function') {
+                OC.dialogs.confirm(message, heading, run)
+            } else if (typeof confirm === 'function') {
+                run(confirm(message))
+            }
+            return
+        }
+        const viewBtn = event.target?.closest?.('[data-ibf-view]')
+        if (viewBtn) {
+            const target = viewBtn.dataset.ibfView
+            if (target === 'form' && viewBtn.hasAttribute('data-ibf-new')) resetForm()
+            showView(target)
+            if (target === 'form') form?.querySelector('[name="title"]')?.focus()
+            return
+        }
+        const teilnehmerBtn = event.target?.closest?.('[data-ibf-teilnehmer]')
+        if (teilnehmerBtn) {
+            const row = teilnehmerBtn.closest('[data-ibf-fortbildung]')
+            if (row) {
+                renderTeilnehmer(row)
+                showView('teilnehmer')
+            }
+            return
+        }
+        const rteCmd = event.target?.closest?.('[data-ibf-rte-cmd]')
+        if (rteCmd && rte) {
+            if (event.preventDefault) event.preventDefault()
+            rte.focus()
+            document.execCommand(rteCmd.dataset.ibfRteCmd, false)
+            syncRte()
+            return
+        }
+        const rteLink = event.target?.closest?.('[data-ibf-rte-link]')
+        if (rteLink && rte) {
+            if (event.preventDefault) event.preventDefault()
+            const url = typeof prompt === 'function' ? String(prompt(translate('flzbqplanung', 'Link-Adresse eingeben (https://…):'), 'https://') || '').trim() : ''
+            if (!/^https?:\/\/.+/i.test(url)) {
+                say(translate('flzbqplanung', 'Ungültige Link-Adresse – nur http:// und https:// sind erlaubt.'))
+                return
+            }
+            rte.focus()
+            document.execCommand('createLink', false, url)
+            syncRte()
+            return
+        }
         const addBtn = event.target?.closest?.('[data-ibf-termin-add]')
         if (addBtn && termineBox) {
             termineBox.appendChild(terminRow())
@@ -93,6 +289,7 @@ const initIbf = () => {
             set('anmeldeschluss', ds.anmeldeschluss)
             const sichtbar = form.querySelector('[name="sichtbar"]')
             if (sichtbar) sichtbar.checked = ds.sichtbar === '1'
+            if (rte && rteHidden) rte.innerHTML = rteHidden.value || ''
             if (termineBox) {
                 termineBox.innerHTML = ''
                 let termine = []
@@ -107,6 +304,7 @@ const initIbf = () => {
                 }
             }
             if (formStatus) formStatus.textContent = ''
+            showView('form')
             form.querySelector('[name="title"]')?.focus()
         }
     })
@@ -116,13 +314,17 @@ const initIbf = () => {
         form.reset()
         form.dataset.endpoint = '/api/ibf/fortbildungen'
         form.dataset.method = 'POST'
+        if (rte) rte.innerHTML = ''
+        if (rteHidden) rteHidden.value = ''
         if (termineBox) { termineBox.innerHTML = ''; termineBox.appendChild(terminRow()) }
     }
     app.querySelector('[data-ibf-form-reset]')?.addEventListener('click', resetForm)
     resetForm()
+    showView('overview')
 
     form?.addEventListener('submit', event => {
         event.preventDefault()
+        syncRte()
         const fd = new FormData(form)
         const termine = []
         const datums = fd.getAll('termin_datum[]')

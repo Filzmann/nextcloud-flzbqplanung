@@ -8,6 +8,7 @@ namespace FlzBqPlanning\Tests {
     use OCA\FlzBqPlanning\Service\IbfInitialSyncService;
     use OCA\FlzBqPlanning\Service\IbfOutboundSyncService;
     use OCA\FlzBqPlanning\Service\IbfSyncService;
+    use OCA\FlzBqPlanning\Sync\IbfHtmlSanitizer;
     use OCA\FlzBqPlanning\Sync\IbfSyncConfig;
 
     /**
@@ -175,6 +176,53 @@ namespace FlzBqPlanning\Tests {
                 assertTrue(str_contains($controller, "sendEvent('fortbildung.updated'"), 'Rückkanal updated');
                 assertTrue(str_contains($controller, 'requirePlanning()'), 'deny by default (planning)');
                 assertTrue(!str_contains($controller, 'NoCSRFRequired'), 'IBF-API bleibt CSRF-geschützt');
+            });
+
+            TestRunner::test('IBF-RTE: IbfHtmlSanitizer lässt nur Allowlist-HTML durch (kein script/onerror/javascript:)', static function (): void {
+                $dirty = '<p onclick="evil()">Hallo <b>fett</b> <i>kursiv</i> <script>alert(1)</script>'
+                    . '<img src=x onerror="evil()">'
+                    . '<a href="https://example.org" target="_blank">ok</a>'
+                    . '<a href="javascript:evil()">bad</a>'
+                    . '<a href="mailto:team@example.org">mail</a>'
+                    . '<ul><li>Punkt</li></ul></p><style>body{display:none}</style>';
+                $clean = IbfHtmlSanitizer::sanitize($dirty);
+                assertTrue(!str_contains($clean, '<script'), 'script-Tag entfernt');
+                assertTrue(!str_contains($clean, 'alert(1)'), 'script-Inhalt entfernt');
+                assertTrue(!str_contains($clean, '<style'), 'style-Tag entfernt');
+                assertTrue(!str_contains($clean, 'display:none'), 'style-Inhalt entfernt');
+                assertTrue(!str_contains($clean, 'onerror'), 'onerror-Attribut entfernt');
+                assertTrue(!str_contains($clean, 'onclick'), 'onclick-Attribut entfernt');
+                assertTrue(!str_contains($clean, '<img'), 'img nicht in Allowlist -> entfernt');
+                assertTrue(!str_contains($clean, 'javascript:'), 'javascript:-URL entfernt');
+                assertTrue(!str_contains($clean, 'target='), 'target-Attribut entfernt');
+                assertTrue(str_contains($clean, '<b>fett</b>'), 'b erlaubt');
+                assertTrue(str_contains($clean, '<i>kursiv</i>'), 'i erlaubt');
+                assertTrue(str_contains($clean, '<a href="https://example.org">ok</a>'), 'https-Link erlaubt (href bleibt)');
+                assertTrue(str_contains($clean, '<a href="mailto:team@example.org">mail</a>'), 'mailto erlaubt');
+                assertTrue(str_contains($clean, '<ul><li>Punkt</li></ul>'), 'Liste erlaubt');
+                assertTrue(str_contains($clean, 'Hallo'), 'Text bleibt erhalten');
+                assertSame('', IbfHtmlSanitizer::sanitize(null), 'null -> leer');
+                assertSame('', IbfHtmlSanitizer::sanitize(''), 'leer -> leer');
+                $plain = IbfHtmlSanitizer::sanitize('Nur < Klartext & „Text“');
+                assertTrue(!str_contains($plain, '<script'), 'keinMarkup bleibt ohne Tags');
+            });
+
+            TestRunner::test('IBF-RTE: createFortbildung sanitizt kurzbeschreibung vor Persistenz und im Rückkanal-Payload', static function (): void {
+                $repo = new IbfSyncRepository(new InMemoryDatabase(), new IbfTestClock());
+                $service = new IbfSyncService($repo, new IbfTestLogger());
+                $result = $service->createFortbildung([
+                    'title' => 'RTE-Test',
+                    'kurzbeschreibung' => '<p>Guten <b>Tag</b></p><script>alert(1)</script><a href="javascript:x">b</a>',
+                    'kapazitaet' => 3,
+                ]);
+                assertTrue($result['ok']);
+                assertSame('<p>Guten <b>Tag</b></p><a>b</a>', $result['payload']['kurzbeschreibung'], 'Payload sanitiziert');
+                $fb = $repo->findFortbildungByWpId(-1);
+                assertSame('<p>Guten <b>Tag</b></p><a>b</a>', $fb['kurzbeschreibung'], 'Persistenz sanitiziert');
+
+                $upd = $service->updateFortbildung(-1, ['title' => 'RTE-Test', 'kurzbeschreibung' => '<em>neu</em><img src=x onerror=alert(1)>']);
+                assertTrue($upd['ok']);
+                assertSame('<em>neu</em>', $upd['payload']['kurzbeschreibung'], 'Update-Payload sanitiziert');
             });
         }
     }

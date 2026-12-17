@@ -26,8 +26,62 @@ final class RunService {
         if ($actorUid === '') {
             throw new DomainException('Ein BQ-Durchlauf benötigt eine handelnde Person.');
         }
-        $values = $this->validatedRunValues($label, $startsOn, $endsOn, $capacity, $rules);
+        // Kanonisch serverseitig: Die Bezeichnung wird immer aus dem Startdatum
+        // generiert (Schema "BQ JJJJ-MM", Kollision -> hochzaehlen). Ein ggf.
+        // übergebenes $label wird beim Anlegen ignoriert; bestehende Runs behalten
+        // ihre Label (updateRun bleibt unveraendert).
+        $values = $this->validatedRunSpan($startsOn, $endsOn, $capacity, $rules);
+        $values['label'] = $this->generateLabel($store, $startsOn);
         return $store->createRun([...$values, 'createdBy' => $actorUid]);
+    }
+
+    /**
+     * Automatische BQ-Bezeichnung nach Schema "BQ JJJJ-MM" aus dem Startdatum.
+     * Kollision mit vorhandenem Label -> "-2", "-3", ... (eindeutig pro Run).
+     */
+    public function generateLabel(RunStore $store, string $startsOn): string {
+        $date = $this->date($startsOn);
+        $base = 'BQ ' . $date->format('Y') . '-' . $date->format('m');
+        $labels = [];
+        foreach ($store->runs() as $run) {
+            $labels[] = (string)($run['label'] ?? '');
+        }
+        if (!in_array($base, $labels, true)) {
+            return $base;
+        }
+        $suffix = 2;
+        while (in_array($base . '-' . $suffix, $labels, true)) {
+            $suffix++;
+        }
+        return $base . '-' . $suffix;
+    }
+
+    /**
+     * Terminvorschlag uebernehmen: legt einen BQ-Durchlauf mit dem
+     * vorgeschlagenen Zeitraum an (Kapazitaet aus den Settings, Curriculum-
+     * Snapshot wie beim manuellen Anlegen ueber den Store). Idempotent: existiert
+     * bereits ein Entwurf mit demselben Startdatum, wird dieser zurueckgegeben
+     * (kein Doppel-Anlegen bei Doppelklick).
+     *
+     * @param array<string,mixed> $proposal
+     * @return array{run:array<string,mixed>,created:bool}
+     */
+    public function acceptProposal(
+        RunStore $store,
+        array $proposal,
+        int $capacity,
+        PlanningRules $rules,
+        string $actorUid,
+    ): array {
+        $startsOn = (string)($proposal['startsOn'] ?? '');
+        $endsOn = (string)($proposal['endsOn'] ?? '');
+        foreach ($store->runs() as $existing) {
+            if ((string)($existing['startsOn'] ?? '') === $startsOn && (string)($existing['status'] ?? '') === 'draft') {
+                return ['run' => $existing, 'created' => false];
+            }
+        }
+        $id = $this->createRun($store, '', $startsOn, $endsOn, $capacity, $rules, $actorUid);
+        return ['run' => $store->run($id), 'created' => true];
     }
 
     /** @return array<string,mixed> */
@@ -319,6 +373,16 @@ final class RunService {
         if ($label === '' || strlen($label) > 128) {
             throw new DomainException('Ein BQ-Durchlauf benötigt eine Bezeichnung mit höchstens 128 Zeichen.');
         }
+        return ['label' => $label, ...$this->validatedRunSpan($startsOn, $endsOn, $capacity, $rules)];
+    }
+
+    /** @return array{startsOn:string,endsOn:string,capacity:int} */
+    private function validatedRunSpan(
+        string $startsOn,
+        string $endsOn,
+        int $capacity,
+        PlanningRules $rules,
+    ): array {
         if ($capacity < 1 || $capacity > self::MAX_CAPACITY) {
             throw new DomainException('Die reguläre BQ-Kapazität muss zwischen 1 und 10 liegen.');
         }
@@ -333,6 +397,6 @@ final class RunService {
         if ($this->workdayCount($start, $end) !== $rules->workdayCount) {
             throw new DomainException('Der BQ-Zeitraum entspricht nicht der konfigurierten Anzahl an Arbeitstagen.');
         }
-        return ['label' => $label, 'startsOn' => $startsOn, 'endsOn' => $endsOn, 'capacity' => $capacity];
+        return ['startsOn' => $startsOn, 'endsOn' => $endsOn, 'capacity' => $capacity];
     }
 }
