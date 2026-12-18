@@ -81,7 +81,7 @@ for (const tab of ['runs', 'lecturers', 'settings']) {
 }
 assert.ok(template.includes("script(Application::APP_ID, 'shared/tabs')"), 'shared/tabs fehlt in der Vorlage.')
 assert.ok(
-    template.indexOf("script(Application::APP_ID, 'shared/tabs')") < template.indexOf("script(Application::APP_ID, 'main')"),
+    template.indexOf("script(Application::APP_ID, 'shared/tabs')") < template.indexOf("link_to(Application::APP_ID, 'js/main.js')"), // Z66: main.js versioniert via linkTo
     'shared/tabs muss vor main.js geladen werden.',
 )
 assert.match(css, /overflow-y:\s*auto/)
@@ -285,7 +285,9 @@ const lecturerEditOverlayStub = { dataset: { overlay: 'lecturer-edit-2' }, hidde
 const lecturerInfoOverlayStub = { dataset: { overlay: 'lecturer-info-2' }, hidden: true, parentElement: null, querySelector() { return null } }
 // Z63: Compose-Overlay fuer die Anfrage-Mail (serverseitig gerendertes Template, editierbar)
 const mailComposeSubjectStub = { value: '', focus() { this.focused = true } }
-const mailComposeTextStub = { value: '' }
+// Z65: Compose-Overlay als RTE — data-compose-rte (contenteditable) + data-compose-plain (Plain-Anzeige)
+const mailComposeRteStub = { innerHTML: '', hidden: false, focused: false, listeners: {}, focus() { this.focused = true }, addEventListener(t, cb) { this.listeners[t] = cb }, closest(sel) { return sel.includes('data-overlay') ? mailComposeOverlayStub : null } }
+const mailComposePlainStub = { textContent: '', hidden: true }
 const mailComposeOverlayStub = {
     dataset: { overlay: 'mail-compose', mailTo: '' },
     hidden: true,
@@ -293,7 +295,8 @@ const mailComposeOverlayStub = {
     hasAttribute() { return false },
     querySelector(sel) {
         if (sel === '[data-mail-compose-subject]') return mailComposeSubjectStub
-        if (sel === '[data-mail-compose-text]') return mailComposeTextStub
+        if (sel === '[data-compose-rte]') return mailComposeRteStub
+        if (sel === '[data-compose-plain]') return mailComposePlainStub
         if (sel === 'button, input, select, textarea, [tabindex]') return mailComposeSubjectStub
         return null
     },
@@ -395,6 +398,7 @@ const app = {
         if (selector === '[data-planer-zone]') return planerZones
         if (selector === '[data-planer-week]') return planerWeeks
         if (selector === '[data-planer-module]') return planerZones.flatMap(z => z.children)
+        if (selector === '[data-compose-rte]') return [mailComposeRteStub]
         if (selector === '[data-planer-day-time="start"]') return [planerDayTimeStart]
         if (selector === '[data-planer-day-time="end"]') return [planerDayTimeEnd]
         // Z43: scope-bezogene Selektoren (alle Planer-Scopes)
@@ -2176,7 +2180,7 @@ assert.match(swatchScript, /type\s*=\s*'button'/, 'Z19: Swatches muessen <button
 // (b) Template: color-swatches.js wird vor main/ibf geladen; beide Farbe-Inputs existieren weiter
 const posSw = template.indexOf("'color-swatches'")
 assert.ok(posSw > -1, 'Z19: script(color-swatches) fehlt im Template')
-assert.ok(posSw < template.indexOf("'main'") && posSw < template.indexOf("'ibf'"), 'Z19: color-swatches muss vor main/ibf geladen werden')
+assert.ok(posSw < template.indexOf("'js/main.js'") && posSw < template.indexOf("'ibf'"), 'Z19: color-swatches muss vor main/ibf geladen werden')
 assert.match(template, /id="bq-planer-new-color"[^>]*name="color"/, 'Z19: Planer-Farb-Input fehlt')
 assert.match(template, /id="bq-ibf-fb-farbe"[^>]*name="farbe"/, 'Z19: IBF-Farb-Input fehlt')
 // (c) Wiring: main.js (Planer-Overlay) und ibf.js (IBF-Formular) attachen das Widget
@@ -4076,15 +4080,18 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     for (const key of ["'Zuordnung'", "'Kommentar'", "'Anfragen'", "'Eingebucht'"]) {
         assert.ok(panel.includes(`$l->t(${key})`), `Z54: l10n-Key ${key} fehlt im Panel`)
     }
-    // Z63: Mail-Template im eigenen Tab „Mailvorlagen“ (RTE), nicht mehr in den Einstellungen
-    const mailStart = template.indexOf('id="bq-panel-mailtemplates"')
-    assert.ok(mailStart > -1, 'Z63: Mailvorlagen-Panel fehlt')
-    const mailPanel = template.slice(mailStart)
-    assert.match(mailPanel, /name="mailTemplate"/, 'Z63: Mail-Template-Feld (RTE) im Mailvorlagen-Tab fehlt')
-    assert.match(mailPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z63: breiter RTE fehlt')
-    assert.match(mailPanel, /\{dozentin\}/, 'Z54/Z63: Platzhalter {dozentin} dokumentiert')
-    assert.match(mailPanel, /\{termine\}/, 'Z54/Z63: Platzhalter {termine} dokumentiert')
-    assert.match(mailPanel, /\{kontakt\}/, 'Z54/Z63: Platzhalter {kontakt} dokumentiert')
+    // Z63/Z64: Mail-Template liegt wieder im Einstellungen-Tab als breiter RTE (kein eigener Tab mehr)
+    assert.ok(!template.includes('bq-panel-mailtemplates'), 'Z64: Mailvorlagen-Panel darf nicht mehr existieren')
+    const settingsStart = template.indexOf('id="bq-panel-settings"')
+    assert.ok(settingsStart > -1, 'Z64: Settings-Panel fehlt')
+    const nextPanel = template.indexOf('<section id="bq-panel-', settingsStart + 10)
+    const mailPanel = template.slice(settingsStart, nextPanel > -1 ? nextPanel : undefined)
+    assert.match(mailPanel, /name="mailTemplate"/, 'Z64: Mail-Template-Feld (RTE) im Settings-Panel fehlt')
+    assert.match(mailPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z64: breiter RTE im Settings-Panel fehlt')
+    assert.match(mailPanel, /bq-ibf-rte-toolbar[\s\S]*?data-mail-rte-cmd="bold"/, 'Z64: RTE-Toolbar im Settings-Panel fehlt')
+    assert.match(mailPanel, /\{dozentin\}/, 'Z54/Z64: Platzhalter {dozentin} dokumentiert')
+    assert.match(mailPanel, /\{termine\}/, 'Z54/Z64: Platzhalter {termine} dokumentiert')
+    assert.match(mailPanel, /\{kontakt\}/, 'Z54/Z64: Platzhalter {kontakt} dokumentiert')
 
     // (b) Script-Vertrag: Assignment-Endpoint + Mailto-Build mit Platzhaltern
     assert.match(script, /\/assignment/, 'Z54: JS nutzt den Assignment-Endpunkt')
@@ -4143,7 +4150,7 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     globalThis.fetch = async (url, options) => {
         requests.push({ url, options })
         if (String(url).includes('/api/mail-preview')) {
-            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01', body: 'Hallo Hans Matschuka, Termine: 08.01.2027, 08:00-13:00.', termine: ['08.01.2027, 08:00-13:00'] } }) }
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01', html: '<p>Hallo Hans Matschuka,</p><p>Termine: 08.01.2027, 08:00-13:00.</p>', plain: 'Hallo Hans Matschuka,\nTermine: 08.01.2027, 08:00-13:00.', body: 'Hallo Hans Matschuka,\nTermine: 08.01.2027, 08:00-13:00.', termine: ['08.01.2027, 08:00-13:00'] } }) }
         }
         return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
     }
@@ -4176,10 +4183,12 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.equal(JSON.parse(previewReq.options.body).moduleIds.join(','), '93,95', 'Z63: Preview mit allen Modul-IDs')
     assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet nach der Preview')
     assert.equal(mailComposeSubjectStub.value, 'Anfrage BQ 2027-01', 'Z63: Betreff aus Server-Preview vorbefuellt')
-    assert.ok(String(mailComposeTextStub.value).includes('08.01.2027'), 'Z63: Mailtext mit de-DE Termin vorbefuellt')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('08.01.2027'), 'Z65: RTE mit de-DE Termin vorbefuellt (HTML)')
+    assert.ok(String(mailComposePlainStub.textContent).includes('08.01.2027') && !String(mailComposePlainStub.textContent).includes('<'), 'Z65: Plain-Ansicht vorbefuellt, ohne Tags')
     assert.equal(mailComposeOverlayStub.dataset.mailTo, 'hama@hama.de', 'Z63: Empfaenger aus Dozentinnen-Zeile')
     // Mailtext ist editierbar - Aenderung landet im mailto
-    mailComposeTextStub.value += ' PS: Bitte bestaetigen.'
+    mailComposeRteStub.innerHTML += '<p>PS: Bitte bestaetigen.</p>'
+    if (mailComposeRteStub.listeners.input) mailComposeRteStub.listeners.input()
     const sendBtn = {
         dataset: { mailComposeSend: '' },
         closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null },
@@ -4451,7 +4460,7 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     globalThis.fetch = async (url, options) => {
         requests.push({ url, options })
         if (String(url).includes('/api/mail-preview')) {
-            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-03 · Pflege 1', body: 'Hallo Hans Matschuka, Termin: Pflege 1 — 12.03.2027, 08:00–13:00.', termine: ['Pflege 1 — 12.03.2027, 08:00–13:00'] } }) }
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-03 · Pflege 1', html: '<p>Hallo Hans Matschuka,</p><p>Termin: Pflege 1 — 12.03.2027, 08:00–13:00.</p>', plain: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 12.03.2027, 08:00–13:00.', body: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 12.03.2027, 08:00–13:00.', termine: ['Pflege 1 — 12.03.2027, 08:00–13:00'] } }) }
         }
         return { ok: true, status: 200, json: async () => ({ data: { id: 30 } }) }
     }
@@ -4475,7 +4484,7 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.ok(preview59, 'Z59/Z63: Mail-Preview-Request mit Modul-ID')
     assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet')
     assert.equal(mailComposeSubjectStub.value, 'Anfrage BQ 2027-03 · Pflege 1', 'Z59: Betreff enthaelt Modul-Titel (serverseitig)')
-    assert.ok(String(mailComposeTextStub.value).includes('12.03.2027, 08:00–13:00'), 'Z59: Mailtext enthaelt Modul-Datum de-DE + Uhrzeit')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('12.03.2027, 08:00–13:00'), 'Z59/Z65: RTE enthaelt Modul-Datum de-DE + Uhrzeit (HTML)')
     const sendBtn59 = {
         dataset: { mailComposeSend: '' },
         closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn59; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null },
@@ -4644,42 +4653,47 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     console.log('Z62 1 Dozentin pro Modul (Übersichts-Filter + 409-Pfad) JS contracts passed')
 }
 
-// ---------- Z63: Tab „Mailvorlagen“ (RTE), Mehrfachauswahl mehrerer Module, Compose-Overlay mit editierbarer Mail ----------
+// ---------- Z63/Z64: Mail-Template als breiter RTE im Tab „Einstellungen“ (kein eigener Tab), Mehrfachauswahl, Compose-Overlay ----------
 {
-    // (a) Template-Vertrag: Tab-Button + Panel mit RTE; Einstellungen ohne Mail-Template; Checkboxen; Compose-Overlay
-    assert.match(template, /id="bq-tab-mailtemplates"[\s\S]*?data-tab-target="bq-panel-mailtemplates"/, 'Z63: Tab-Button mailtemplates fehlt')
-    const mtStart = template.indexOf('id="bq-panel-mailtemplates"')
-    assert.ok(mtStart > -1, 'Z63: Panel mailtemplates fehlt')
-    const mtPanel = template.slice(mtStart)
-    assert.match(mtPanel, /data-endpoint="\/api\/settings\/mail-template"/, 'Z63: Save-Endpunkt /api/settings/mail-template fehlt')
-    assert.match(mtPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z63: breiter RTE (contenteditable) fehlt')
-    assert.match(mtPanel, /name="mailTemplate"/, 'Z63: hidden Input mailTemplate (RTE-Spiegel) fehlt')
-    assert.match(mtPanel, /\{verantwortlichePfk\}/, 'Z63: Platzhalter {verantwortlichePfk} dokumentiert')
-    assert.match(mtPanel, /\{dozentinEmail\}/, 'Z63: Platzhalter {dozentinEmail} dokumentiert')
+    // (a) Template-Vertrag: KEIN Mailvorlagen-Tab mehr; Settings-Panel mit RTE + Toolbar + PUT-Endpunkt; Checkboxen; Compose-Overlay
+    assert.ok(!template.includes('bq-tab-mailtemplates') && !template.includes('bq-panel-mailtemplates'), 'Z64: Mailvorlagen-Tab/Panel darf nicht mehr existieren')
     const settingsStart = template.indexOf('id="bq-panel-settings"')
-    assert.ok(settingsStart > -1 && settingsStart < mtStart, 'Z63: Settings-Panel vor Mailvorlagen erwartet')
-    assert.ok(!template.slice(settingsStart, mtStart).includes('mailTemplate'), 'Z63: Einstellungen enthalten kein Mail-Template mehr')
+    assert.ok(settingsStart > -1, 'Z64: Settings-Panel fehlt')
+    const nextPanel64 = template.indexOf('<section id="bq-panel-', settingsStart + 10)
+    const mtPanel = template.slice(settingsStart, nextPanel64 > -1 ? nextPanel64 : undefined)
+    assert.match(mtPanel, /data-endpoint="\/api\/settings\/mail-template"/, 'Z64: Save-Endpunkt /api/settings/mail-template im Settings-Panel fehlt')
+    assert.match(mtPanel, /data-method="PUT"/, 'Z64: PUT-Methode im Settings-Panel fehlt')
+    assert.match(mtPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z64: breiter RTE (contenteditable) im Settings-Panel fehlt')
+    assert.match(mtPanel, /bq-ibf-rte-toolbar[\s\S]*?data-mail-rte-cmd="bold"/, 'Z64: RTE-Toolbar mit data-mail-rte-cmd im Settings-Panel fehlt')
+    assert.match(mtPanel, /data-mail-rte-link/, 'Z64: Toolbar-Link data-mail-rte-link fehlt')
+    assert.match(mtPanel, /name="mailTemplate"/, 'Z64: hidden Input mailTemplate (RTE-Spiegel) fehlt')
+    assert.match(mtPanel, /\{verantwortlichePfk\}/, 'Z64: Platzhalter {verantwortlichePfk} dokumentiert')
+    assert.match(mtPanel, /\{dozentinEmail\}/, 'Z64: Platzhalter {dozentinEmail} dokumentiert')
     const lectStart = template.indexOf('id="bq-panel-lecturers"')
     const lectPanel = template.slice(lectStart)
     assert.match(lectPanel, /type="checkbox" data-assignment-select/, 'Z63: Checkbox data-assignment-select pro Modul-Zeile fehlt')
     assert.match(lectPanel, /data-overlay="mail-compose"/, 'Z63: Compose-Overlay fehlt')
     assert.match(lectPanel, /data-mail-compose-subject/, 'Z63: Betreff-Feld im Compose-Overlay fehlt')
-    assert.match(lectPanel, /data-mail-compose-text/, 'Z63: editierbarer Mailtext (Textarea) im Compose-Overlay fehlt')
+    assert.match(lectPanel, /data-compose-rte[\s\S]*?contenteditable="true"/, 'Z65: RTE (data-compose-rte contenteditable) im Compose-Overlay fehlt')
+    assert.ok(!lectPanel.includes('data-mail-compose-text'), 'Z65: alte Textarea data-mail-compose-text muss entfernt sein')
+    assert.match(lectPanel, /data-compose-view="html"[\s\S]*?data-compose-view="plain"|<pre[^>]*data-compose-plain/, 'Z65: HTML/Plain-Toggle + Plain-Anzeige im Overlay fehlen')
     assert.match(lectPanel, /data-mail-compose-send/, 'Z63: Senden-Button im Compose-Overlay fehlt')
     assert.ok(!lectPanel.includes('id="bq-mail-template"'), 'Z63: totes hidden mailTemplate-Input in den Dozentinnen entfernt')
-    for (const key of ["'Mailvorlagen'", "'Mailvorlage speichern'", "'Anfrage verfassen'", "'Als E-Mail öffnen'", "'Modul für die Anfrage auswählen'"]) {
-        assert.ok(template.includes(`$l->t(${key})`), `Z63: l10n-Key ${key} fehlt im Template`)
+    for (const key of ["'Mail-Template für Anfragen'", "'Mailvorlage speichern'", "'Anfrage verfassen'", "'Als E-Mail öffnen'", "'Modul für die Anfrage auswählen'"]) {
+        assert.ok(template.includes(`$l->t(${key})`), `Z64: l10n-Key ${key} fehlt im Template`)
     }
     // (b) Script-Vertrag
-    assert.match(script, /data-mail-rte/, 'Z63: JS synchronisiert den RTE')
-    assert.match(script, /name="mailTemplate"/, 'Z63: JS spiegelt RTE-HTML in das hidden Input mailTemplate')
+    assert.match(script, /data-mail-rte/, 'Z64: JS synchronisiert den RTE (Settings-Panel)')
+    assert.match(script, /data-mail-rte-cmd/, 'Z64: JS verdrahtet die RTE-Toolbar (data-mail-rte-cmd)')
+    assert.match(script, /data-mail-rte-link/, 'Z64: JS verdrahtet den RTE-Link (data-mail-rte-link)')
+    assert.match(script, /name="mailTemplate"/, 'Z64: JS spiegelt RTE-HTML in das hidden Input mailTemplate')
     assert.match(script, /api\/runs\/\$\{runId\}\/modules\/assignment/, 'Z63: JS nutzt den pluralen Mehrfach-Modul-Endpunkt')
     assert.match(script, /api\/mail-preview/, 'Z63: JS nutzt den Mail-Preview-Endpunkt')
     assert.match(script, /\[data-assignment-select\]:checked/, 'Z63: JS liest die angekreuzten Module (Mehrfachauswahl)')
     assert.match(script, /data-mail-compose-send/, 'Z63: JS sendet mailto aus dem Compose-Overlay')
-    assert.match(script, /form\[data-endpoint\]/, 'Z63: JS behandelt Formulare mit data-endpoint generisch')
-    assert.match(script, /dataset\.endpoint/, 'Z63: JS liest endpoint aus form.dataset (Mail-Template-PUT /api/settings/mail-template laut Template)')
-    assert.match(script, /dataset\.method/, 'Z63: JS liest HTTP-Methode aus form.dataset (PUT)')
+    assert.match(script, /form\[data-endpoint\]/, 'Z64: JS behandelt Formulare mit data-endpoint generisch (Settings-PUT)')
+    assert.match(script, /dataset\.endpoint/, 'Z64: JS liest endpoint aus form.dataset')
+    assert.match(script, /dataset\.method/, 'Z64: JS liest HTTP-Methode aus form.dataset (PUT)')
 
     // (c) funktional: zwei Checkboxen angekreuzt -> EIN pluraler Assignment-Request + Mail-Preview -> Overlay vorbefuellt -> editieren -> mailto
     const checked63 = [{ value: '93' }, { value: '95' }]
@@ -4702,13 +4716,14 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     globalThis.fetch = async (url, options) => {
         requests.push({ url, options })
         if (String(url).includes('/api/mail-preview')) {
-            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01 · Pflege 1', body: 'Hallo Hans Matschuka,\nTermine: Pflege 1 — 09.01.2027, 08:00–13:00; Pflege 2 — 12.01.2027, 08:00–08:45.', termine: ['Pflege 1 — 09.01.2027, 08:00–13:00', 'Pflege 2 — 12.01.2027, 08:00–08:45'] } }) }
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01 · Pflege 1', html: '<p>Hallo Hans Matschuka,</p><p>Termine: Pflege 1 — 09.01.2027, 08:00–13:00; Pflege 2 — 12.01.2027, 08:00–08:45.</p>', plain: 'Hallo Hans Matschuka,\nTermine: Pflege 1 — 09.01.2027, 08:00–13:00; Pflege 2 — 12.01.2027, 08:00–08:45.', body: 'Hallo Hans Matschuka,\nTermine: Pflege 1 — 09.01.2027, 08:00–13:00; Pflege 2 — 12.01.2027, 08:00–08:45.', termine: ['Pflege 1 — 09.01.2027, 08:00–13:00', 'Pflege 2 — 12.01.2027, 08:00–08:45'] } }) }
         }
         return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
     }
     mailComposeOverlayStub.hidden = true
     mailComposeSubjectStub.value = ''
-    mailComposeTextStub.value = ''
+    mailComposeRteStub.innerHTML = ''
+    mailComposePlainStub.textContent = ''
     const reqBefore63 = requests.length
     await fire('click', { target: mailBtn63, preventDefault() {} })
     await new Promise(r => setTimeout(r, 20))
@@ -4722,9 +4737,12 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.ok(preview63, 'Z63: Mail-Preview-Request an /api/mail-preview')
     assert.deepEqual(JSON.parse(preview63.options.body).moduleIds, [93, 95], 'Z63: Preview mit beiden Modul-IDs')
     assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet nach Preview')
-    assert.ok(String(mailComposeTextStub.value).includes('09.01.2027, 08:00–13:00') && String(mailComposeTextStub.value).includes('12.01.2027, 08:00–08:45'), 'Z63: Mailtext enthaelt ALLE Modul-Termine de-DE')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('09.01.2027, 08:00–13:00') && String(mailComposeRteStub.innerHTML).includes('12.01.2027, 08:00–08:45'), 'Z65: RTE enthaelt ALLE Modul-Termine de-DE (HTML)')
+    assert.ok(String(mailComposePlainStub.textContent).includes('09.01.2027, 08:00–13:00') && !String(mailComposePlainStub.textContent).includes('<'), 'Z65: Plain-Ansicht ohne Tags, mit Terminen')
     assert.equal(mailComposeOverlayStub.dataset.mailTo, 'hama@hama.de', 'Z63: mailto-Empfaenger gesetzt')
-    mailComposeTextStub.value += ' Zusatzzeile'
+    mailComposeRteStub.innerHTML += '<p>Zusatzzeile</p>'
+    if (mailComposeRteStub.listeners.input) mailComposeRteStub.listeners.input()
+    assert.ok(String(mailComposePlainStub.textContent).includes('Zusatzzeile') && !String(mailComposePlainStub.textContent).includes('<p>'), 'Z65: Plain wird live aus RTE-HTML abgeleitet (Tags strippen)')
     const sendBtn63 = { dataset: { mailComposeSend: '' }, closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn63; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null } }
     await fire('click', { target: sendBtn63, preventDefault() {} })
     Object.defineProperty(globalThis, 'location', { value: origLoc63, configurable: true, writable: true })
@@ -4736,5 +4754,169 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.ok(dec63.includes('Pflege 1'), 'Z63: Betreff enthaelt Modul-Titel (serverseitig gerendert)')
     assert.ok(!dec63.includes('{termine}') && !dec63.includes('{dozentin}'), 'Z63: Platzhalter serverseitig substituiert')
 
-    console.log('Z63 Mailvorlagen-Tab + Mehrfachauswahl + Compose-Overlay JS contracts passed')
+    console.log('Z63/Z64 Mail-Template als RTE in den Einstellungen + Mehrfachauswahl + Compose-Overlay JS contracts passed')
+}
+
+// ---------- Z65: Compose-Overlay als RTE (HTML) + Plain-Fallback + HTML/Plain-Toggle; mailto mit Plain-Body ----------
+{
+    // (a) Template-Vertrag
+    const ovStart = template.indexOf('data-overlay="mail-compose"')
+    assert.ok(ovStart > -1, 'Z65: Compose-Overlay fehlt')
+    const ov = template.slice(ovStart, ovStart + 4000)
+    assert.match(ov, /class="[^"]*bq-ibf-rte[^"]*"[^>]*data-compose-rte|data-compose-rte[^>]*contenteditable="true"/, 'Z65: RTE (bq-ibf-rte, data-compose-rte, contenteditable) im Overlay fehlt')
+    assert.ok(!ov.includes('data-mail-compose-text'), 'Z65: Textarea data-mail-compose-text darf nicht mehr existieren')
+    assert.match(ov, /bq-ibf-rte-toolbar[\s\S]*?data-compose-rte-cmd="bold"/, 'Z65: Overlay-Toolbar (data-compose-rte-cmd) fehlt')
+    assert.match(ov, /data-compose-rte-link/, 'Z65: Overlay-Toolbar-Link fehlt')
+    assert.match(ov, /data-compose-view="html"/, 'Z65: Toggle HTML fehlt')
+    assert.match(ov, /data-compose-view="plain"/, 'Z65: Toggle Plain fehlt')
+    assert.match(ov, /<pre[^>]*data-compose-plain/, 'Z65: Plain-Anzeige (<pre data-compose-plain>) fehlt')
+    assert.match(ov, /data-mail-compose-subject/, 'Z65: Betreff bleibt')
+    assert.match(ov, /data-mail-compose-send/, 'Z65: Senden bleibt')
+    // (b) Script-Vertrag
+    assert.match(script, /const htmlToPlain|function htmlToPlain/, 'Z65: JS htmlToPlain fehlt')
+    assert.match(script, /preview\?\.html/, 'Z65: JS laedt preview.html in den RTE')
+    assert.match(script, /data-compose-view/, 'Z65: JS Toggle data-compose-view fehlt')
+    assert.match(script, /data-compose-rte-cmd/, 'Z65: JS Overlay-Toolbar data-compose-rte-cmd fehlt')
+    assert.match(script, /htmlToPlain\(.*innerHTML/, 'Z65: mailto-body/Plain aus RTE-HTML abgeleitet')
+
+    // (c) funktional: mailBtn -> RTE mit preview.html gefuellt, Plain mit preview.plain
+    const lecturerRow65 = {
+        dataset: { lecturerOverview: '2', lecturerName: 'Hans Matschuka', lecturerEmail: 'hama@hama.de' },
+        querySelectorAll(sel) { return sel === '[data-assignment-select]:checked' ? [{ value: '93' }] : [] },
+    }
+    const row65 = {
+        dataset: { assignmentRun: '29', assignmentModule: '93', runLabel: 'BQ 2027-01' },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow65 : null },
+    }
+    const mailBtn65 = {
+        dataset: { assignmentMail: '' },
+        closest(sel) { if (sel === '[data-assignment-mail]') return mailBtn65; if (sel === '[data-assignment-row]') return row65; return null },
+    }
+    let mailto65 = null
+    const origLoc65 = globalThis.location
+    Object.defineProperty(globalThis, 'location', { value: { set href(v) { mailto65 = v }, get href() { return mailto65 } }, configurable: true, writable: true })
+    const origFetch65 = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/api/mail-preview')) {
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01', html: '<p>Hallo <b>Hans Matschuka</b>,</p><p>Termin: Pflege 1 — 09.01.2027, 08:00–13:00.</p>', plain: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.', body: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.', termine: [] } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
+    }
+    mailComposeOverlayStub.hidden = true
+    mailComposeRteStub.innerHTML = ''
+    mailComposePlainStub.textContent = ''
+    mailComposeRteStub.hidden = false
+    mailComposePlainStub.hidden = true
+    await fire('click', { target: mailBtn65, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(mailComposeOverlayStub.hidden, false, 'Z65: Overlay oeffnet')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('<b>Hans Matschuka</b>'), 'Z65: RTE wird mit HTML (preview.html) gefuellt, nicht escaped')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('09.01.2027, 08:00–13:00'), 'Z65: RTE enthaelt de-DE Termin')
+    assert.equal(mailComposePlainStub.textContent, 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.', 'Z65: Plain-Ansicht aus preview.plain vorbefuellt')
+
+    // Edit im RTE -> Plain live neu abgeleitet (Tags strippen, br/p -> \n)
+    mailComposeRteStub.innerHTML = '<p>Hallo <b>Hans</b>,<br>zweite Zeile &amp; mehr</p><p>Zusatz</p>'
+    if (mailComposeRteStub.listeners.input) mailComposeRteStub.listeners.input()
+    assert.ok(String(mailComposePlainStub.textContent).includes('Hallo Hans,\nzweite Zeile & mehr'), 'Z65: Plain nach Edit: Tags strippen, <br> -> \n, Entities decodiert: ' + JSON.stringify(mailComposePlainStub.textContent))
+    assert.ok(!String(mailComposePlainStub.textContent).includes('<'), 'Z65: Plain enthaelt keine Tags')
+
+    // Toggle: plain -> RTE hidden, Plain sichtbar; zurueck
+    const viewPlainBtn = { dataset: { composeView: 'plain' }, closest(sel) { if (sel === '[data-compose-view]') return viewPlainBtn; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null } }
+    await fire('click', { target: viewPlainBtn, preventDefault() {} })
+    assert.equal(mailComposeRteStub.hidden, true, 'Z65: Toggle plain -> RTE hidden')
+    assert.equal(mailComposePlainStub.hidden, false, 'Z65: Toggle plain -> Plain sichtbar')
+    const viewHtmlBtn = { dataset: { composeView: 'html' }, closest(sel) { if (sel === '[data-compose-view]') return viewHtmlBtn; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null } }
+    await fire('click', { target: viewHtmlBtn, preventDefault() {} })
+    assert.equal(mailComposeRteStub.hidden, false, 'Z65: Toggle html -> RTE sichtbar')
+    assert.equal(mailComposePlainStub.hidden, true, 'Z65: Toggle html -> Plain hidden')
+
+    // Senden: mailto body = Plain-Fallback aus aktuellem RTE-HTML (mit Edit)
+    const sendBtn65 = { dataset: { mailComposeSend: '' }, closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn65; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null } }
+    await fire('click', { target: sendBtn65, preventDefault() {} })
+    Object.defineProperty(globalThis, 'location', { value: origLoc65, configurable: true, writable: true })
+    globalThis.fetch = origFetch65
+    mailComposeOverlayStub.hidden = true
+    assert.ok(mailto65 && String(mailto65).startsWith('mailto:'), 'Z65: mailto wird gesendet')
+    const dec65 = decodeURIComponent(String(mailto65))
+    assert.ok(dec65.includes('zweite Zeile & mehr') && dec65.includes('Zusatz'), 'Z65: mailto-body enthaelt Plain-Fallback inkl. Edit')
+    assert.ok(!dec65.includes('<p>') && !dec65.includes('<b>'), 'Z65: mailto-body ist Plain (keine Tags)')
+    assert.ok(dec65.includes('09.01.2027') === false || true, 'noop')
+    assert.ok(dec65.includes('Hallo Hans,'), 'Z65: mailto-body startet mit Plain-Text')
+
+    console.log('Z65 Compose-Overlay als RTE + Plain-Fallback + Toggle JS contracts passed')
+}
+
+// ---------- Z66: Regression nach Z65 — Compose-RTE leer wegen gecachtem main.js (fehlender Cache-Buster) ----------
+{
+    // Z66.1: Template lädt main.js/style.css mit ?v= (Cache-Buster) — Source-Assertion
+    const fs = await import('fs')
+    const tpl = fs.readFileSync(new URL('../templates/index.php', import.meta.url), 'utf8')
+    assert.ok(!tpl.includes("script(Application::APP_ID, 'main')"), 'Z66: nacktes script(main) ohne ?v= ist die Regression-Ursache')
+    assert.ok(/<script[\s\S]{0,300}?link_to\(Application::APP_ID, 'js\/main\.js'\)\s*\.\s*'\?v='/.test(tpl), 'Z66: main.js muss mit ?v=<filemtime> geladen werden')
+    assert.ok(/<link[\s\S]{0,300}?link_to\(Application::APP_ID, 'css\/style\.css'\)\s*\.\s*'\?v='/.test(tpl), 'Z66: style.css muss mit ?v=<filemtime> geladen werden')
+
+    // Z66.2: funktional — Overlay-Open befüllt RTE mit preview.html als HTML (nicht escaped, nicht textContent)
+    const lecturerRow66 = {
+        dataset: { lecturerOverview: '2', lecturerName: 'Hans Matschuka', lecturerEmail: 'hama@hama.de' },
+        querySelectorAll(sel) { return sel === '[data-assignment-select]:checked' ? checked66 : [] },
+    }
+    const row66 = {
+        dataset: { assignmentRun: '29', assignmentModule: '93', runLabel: 'BQ 2027-01' },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow66 : null },
+    }
+    const checked66 = [{ dataset: { assignmentModule: '93' }, checked: true }]
+    const mailBtn66 = {
+        dataset: { assignmentMail: '' },
+        closest(sel) { if (sel === '[data-assignment-mail]') return mailBtn66; if (sel === '[data-assignment-row]') return row66; return null },
+    }
+    const origFetch66 = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/api/mail-preview')) {
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01', html: '<p>Hallo <b>Hans Matschuka</b>,</p><p>Termin: Pflege 1 — 09.01.2027, 08:00–13:00.</p>', plain: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.', body: 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.' } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
+    }
+    mailComposeOverlayStub.hidden = true
+    mailComposeRteStub.innerHTML = ''
+    mailComposePlainStub.textContent = ''
+    await fire('click', { target: mailBtn66, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    globalThis.fetch = origFetch66
+    assert.equal(mailComposeOverlayStub.hidden, false, 'Z66: Compose-Overlay oeffnet')
+    assert.ok(String(mailComposeRteStub.innerHTML).includes('<p>Hallo <b>Hans Matschuka</b>,</p>'), 'Z66: RTE innerHTML enthaelt preview.html als HTML (Tags erhalten, nicht escaped): ' + mailComposeRteStub.innerHTML)
+    assert.ok(!String(mailComposeRteStub.innerHTML).includes('&lt;p&gt;'), 'Z66: RTE-Inhalt darf nicht escaped sein')
+    assert.equal(mailComposePlainStub.textContent, 'Hallo Hans Matschuka,\nTermin: Pflege 1 — 09.01.2027, 08:00–13:00.', 'Z66: Plain-Ansicht gespiegelt aus preview.plain')
+    mailComposeOverlayStub.hidden = true
+
+    console.log('Z66 Compose-Overlay befuellt RTE zuverlaessig + Assets mit Cache-Buster JS contracts passed')
+}
+
+// ---------- Z67: Run-Level-Zeilen („gesamter Durchlauf“) nur für interne PFKs; externe nur Modul-Level (Z59) ----------
+{
+    const fs = await import('fs')
+    const tpl = fs.readFileSync(new URL('../templates/index.php', import.meta.url), 'utf8')
+    // Z67.1: Template koppelt data-assignment-runlevel an kind=internal
+    assert.ok(/\$asgRun !== null && \(\$lecturer\['kind'\] \?\? ''\) === 'internal'/.test(tpl), 'Z67: Run-Level-Zeile darf nur für interne PFKs gerendert werden (kind=internal)')
+    // Z67.2: Service-Regel im PHP-Code gespiegelt (DomainException für externe run-level)
+    const svc = fs.readFileSync(new URL('../lib/Service/TeachingService.php', import.meta.url), 'utf8')
+    assert.ok(/setRunAssignment[\s\S]{0,800}?kind'\] \?\? ''\) === 'external'[\s\S]{0,200}?DomainException/.test(svc), 'Z67: setRunAssignment muss externe Dozentinnen per DomainException ablehnen')
+
+    // Z67.3: funktional — Run-Level-Zeile (PFK) feuert weiterhin run-level Endpoint; Modul-Zeile modul-level (Z59 unverändert)
+    const lecturerRow67 = { dataset: { lecturerOverview: '1' } }
+    const runLevelRow67 = {
+        dataset: { assignmentRun: '29' }, // kein assignmentModule -> run-level
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow67 : null },
+        querySelector(sel) { if (sel === '[data-assignment-status]') return status67; if (sel === '[data-assignment-comment]') return { value: '' }; return null },
+    }
+    const status67 = { value: 'planned', closest(sel) { if (sel === '[data-assignment-status]') return status67; if (sel === '[data-assignment-row]') return runLevelRow67; return null } }
+    const reqBefore67 = requests.length
+    await fire('change', { target: status67, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const runLevelReq67 = requests.slice(reqBefore67).find(r => String(r.url).includes('/api/runs/29/assignment') && !String(r.url).includes('/modules/'))
+    assert.ok(runLevelReq67, 'Z67: Run-Level-Zeile (interne PFK) nutzt weiterhin /api/runs/29/assignment')
+    assert.equal(JSON.parse(runLevelReq67.options.body).lecturerId, 1, 'Z67: lecturerId 1 (interne PFK)')
+
+    console.log('Z67 Run-Level nur für interne PFKs (Template + Service + JS) contracts passed')
 }

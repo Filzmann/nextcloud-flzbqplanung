@@ -29,7 +29,8 @@ final class Z19ColorSwatchesContractTest {
             $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
             $posSw = strpos($tpl, "'color-swatches'");
             assertTrue($posSw !== false, 'Z19: script(color-swatches) fehlt');
-            assertTrue($posSw < strpos($tpl, "'main'") && $posSw < strpos($tpl, "'ibf'"), 'Z19: color-swatches muss vor main/ibf geladen werden');
+            $posMain = strpos($tpl, "'js/main.js'") !== false ? strpos($tpl, "'js/main.js'") : strpos($tpl, "'main'"); // Z66: main.js wird versioniert via linkTo geladen
+            assertTrue($posSw < $posMain && $posSw < strpos($tpl, "'ibf'"), 'Z19: color-swatches muss vor main/ibf geladen werden');
             assertTrue((bool)preg_match('/id="bq-planer-new-color"[^>]*name="color"/', $tpl), 'Z19: Planer-Farb-Input fehlt');
             assertTrue((bool)preg_match('/id="bq-ibf-fb-farbe"[^>]*name="farbe"/', $tpl), 'Z19: IBF-Farb-Input fehlt');
         });

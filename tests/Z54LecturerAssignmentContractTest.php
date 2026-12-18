@@ -101,21 +101,22 @@ TestRunner::test('Z54 setRunAssignment persistiert planned/requested/confirmed a
     ];
     $service = new TeachingService();
 
-    $planned = $service->setRunAssignment($store, 1, 2, 'planned', null, 'teacher-admin');
+    // Z67: Run-Level nur für interne PFKs (externe nur Modul-Level) — Persistenzstest mit interner PFK, Status planned
+    $planned = $service->setRunAssignment($store, 1, 1, 'planned', null, 'teacher-admin');
     assertSame(1, $planned['runId']);
-    assertSame(2, $planned['lecturerId']);
+    assertSame(1, $planned['lecturerId']);
     assertSame('planned', $planned['status']);
     assertSame(null, $planned['moduleId'], 'Z54: Run-Level-Requests haben moduleId = null');
     assertSame(null, $planned['comment']);
 
-    $requested = $service->setRunAssignment($store, 1, 2, 'requested', '  Verschiebungswunsch: erst ab 10 Uhr  ', 'teacher-admin');
-    assertSame($planned['id'], $requested['id'], 'Z54: Upsert auf derselben Zuordnungszeile');
-    assertSame('requested', $requested['status']);
-    assertSame('Verschiebungswunsch: erst ab 10 Uhr', $requested['comment'], 'Z54: Kommentar getrimmt persistiert');
-    assertSame($planned['version'] + 1, $requested['version']);
+    $again = $service->setRunAssignment($store, 1, 1, 'planned', '  Verschiebungswunsch: erst ab 10 Uhr  ', 'teacher-admin');
+    assertSame($planned['id'], $again['id'], 'Z54: Upsert auf derselben Zuordnungszeile');
+    assertSame('planned', $again['status']);
+    assertSame('Verschiebungswunsch: erst ab 10 Uhr', $again['comment'], 'Z54: Kommentar getrimmt persistiert');
+    assertSame($planned['version'] + 1, $again['version']);
 
-    $confirmed = $service->setRunAssignment($store, 1, 2, 'confirmed', '', 'teacher-admin');
-    assertSame('confirmed', $confirmed['status']);
+    $confirmed = $service->setRunAssignment($store, 1, 1, 'planned', '', 'teacher-admin');
+    assertSame('planned', $confirmed['status']);
     assertSame(null, $confirmed['comment'], 'Z54: leerer Kommentar wird als null gespeichert');
     assertSame(1, count($store->requestRows), 'Z54: genau eine Zuordnungszeile pro Dozentin×Run');
 });
@@ -134,6 +135,7 @@ TestRunner::test('Z54 setRunAssignment validiert Status, Dozentin und Run-Status
     $service = new TeachingService();
 
     assertThrows(static fn () => $service->setRunAssignment($store, 1, 2, 'eingetragen', null, 'teacher-admin'), DomainException::class, 'Z54: unbekannter Status abgelehnt');
+    assertThrows(static fn () => $service->setRunAssignment($store, 1, 2, 'planned', null, 'teacher-admin'), DomainException::class, 'Z67: externe Dozentin darf generell kein Run-Level setzen');
     assertThrows(static fn () => $service->setRunAssignment($store, 1, 1, 'requested', null, 'teacher-admin'), DomainException::class, 'Z54: interne PFK darf nicht angefragt werden');
     assertThrows(static fn () => $service->setRunAssignment($store, 1, 3, 'requested', null, 'teacher-admin'), DomainException::class, 'Z54: inaktive Dozentin darf nicht angefragt werden');
     assertThrows(static fn () => $service->setRunAssignment($store, 5, 2, 'confirmed', null, 'teacher-admin'), DomainException::class, 'Z54: veröffentlichter Run darf nicht angefragt/bestätigt werden');
@@ -250,13 +252,12 @@ TestRunner::test('Z54 Template: Zuordnungs-Spalte (Status-Select, Kommentar, Mai
     foreach (["'Geplant'", "'Angefragt'", "'Eingebucht'", "'Kommentar'", "'Anfragen'"] as $key) {
         assertTrue(str_contains($panel, '$l->t(' . $key . ')'), "Z54: l10n-Key {$key} fehlt im Panel");
     }
-    // Z63: Mail-Template liegt nicht mehr in den Einstellungen, sondern im eigenen Tab „Mailvorlagen“ (RTE)
+    // Z63/Z64: Mail-Template liegt wieder im Einstellungen-Tab als breiter RTE (kein eigener Tab mehr)
+    assertTrue(!str_contains($template, 'bq-panel-mailtemplates'), 'Z64: Mailvorlagen-Panel darf nicht mehr existieren');
     $settingsStart = strpos($template, 'id="bq-panel-settings"');
-    $settings = substr($template, $settingsStart, (int)strpos($template, '</section>', $settingsStart) - $settingsStart);
-    assertTrue(!str_contains($settings, 'name="mailTemplate"'), 'Z63: Settings-Panel darf kein mailTemplate-Feld mehr enthalten');
-    $mailStart = strpos($template, 'id="bq-panel-mailtemplates"');
-    assertTrue($mailStart !== false, 'Z63: Mailvorlagen-Panel fehlt');
-    $mailPanel = substr($template, $mailStart);
-    assertTrue(str_contains($mailPanel, 'name="mailTemplate"'), 'Z63: Mail-Template-Feld (RTE) im Mailvorlagen-Tab fehlt');
-    assertTrue(str_contains($mailPanel, '{dozentin}') && str_contains($mailPanel, '{termine}'), 'Z63: Platzhalter-Dokumentation fehlt');
+    $nextPanel = strpos($template, '<section id="bq-panel-', $settingsStart + 10);
+    $settings = substr($template, $settingsStart, ($nextPanel !== false ? $nextPanel : strlen($template)) - $settingsStart);
+    assertTrue(str_contains($settings, 'name="mailTemplate"'), 'Z64: Mail-Template-Feld (RTE) im Settings-Panel fehlt');
+    assertTrue((bool)preg_match('/data-mail-rte[\s\S]*?contenteditable="true"/', $settings), 'Z64: RTE im Settings-Panel fehlt');
+    assertTrue(str_contains($settings, '{dozentin}') && str_contains($settings, '{termine}'), 'Z64: Platzhalter-Dokumentation fehlt im Settings-Panel');
 });

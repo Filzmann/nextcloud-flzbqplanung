@@ -34,6 +34,7 @@
         "Anmeldeschluss": "Registration deadline",
         "Anmeldungen dieser Fortbildung": "Registrations for this training",
         "Annehmen": "Accept",
+        "Ansicht": "View",
         "Anzahl Anmeldungen": "Number of registrations",
         "April": "April",
         "Archiv": "Archive",
@@ -289,6 +290,7 @@
         "Grau": "Gray",
         "Gruppe fehlt": "Group missing",
         "Grün": "Green",
+        "HTML": "HTML",
         "Hallo {dozentin},\\n\\nfür den Durchlauf {bq} ({termine}) bitten wir um Rückmeldung.\\n\\nKontakt: {kontakt}": "Hello {dozentin},\\n\\nfor the run {bq} ({termine}) we kindly ask for your feedback.\\n\\nContact: {kontakt}",
         "Hausintern": "In-house",
         "Hier ordnest du die vier fachlichen BQ-Berechtigungen den passenden Organigrammrollen zu. Die Berechtigungsmatrix zeigt Berechtigungen als Zeilen und Organigrammrollen als Spalten. Gruppen werden nicht als Berechtigungen gespeichert; ihre aktuellen Nextcloud-IDs werden aus dem öffentlichen V1-Vertrag von flz_organization ermittelt.": "Here you assign the four domain BQ permissions to the appropriate organization chart roles. The permission matrix shows permissions as rows and organization chart roles as columns. Groups are not stored as permissions; their current Nextcloud IDs are taken from the public V1 contract of flz_organization.",
@@ -421,6 +423,7 @@
         "PFK suchen": "Search PFK",
         "Pfeiltasten ←/→: Tag wechseln, ↑/↓: Reihenfolge": "Arrow keys ←/→: change day, ↑/↓: order",
         "Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten": "Arrow keys ←/→: switch day, ↑/↓: shift start time by 15 minutes",
+        "Plain": "Plain",
         "Plan basic qualifications, GDPR-compliant, self-hosted on your own Nextcloud server": "Plan basic qualifications, GDPR-compliant, self-hosted on your own Nextcloud server",
         "Plant Durchläufe und pflegt Curriculum-Snapshots.": "Plans runs and maintains curriculum snapshots.",
         "Planung": "Planning",
@@ -554,6 +557,7 @@
         "Übersicht aller Curriculum-Vorlagen. Vorlagen sind versioniert; jeder Durchlauf verwendet einen eigenen Snapshot.": "Overview of all curriculum templates. Templates are versioned; each run uses its own snapshot.",
         "Übersicht aller Fortbildungen": "Overview of all trainings",
         "„{title}“ liegt in der Vergangenheit und wird aus den aktiven Ansichten entfernt. Die Anmeldungen bleiben als Archiv in Nextcloud (und in der Gesamtübersicht) erhalten. In WordPress wird der Post samt Anmeldungen gelöscht.": "“{title}” is in the past and will be removed from the active views. Registrations remain as an archive in Nextcloud (and in the overall list). In WordPress the post including registrations is deleted.",
-        "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "“{title}” and ALL registrations (personal data) will be permanently deleted — in Nextcloud and via signed return channel in WordPress (there post + registrations, GDPR deletion)."
+        "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "“{title}” and ALL registrations (personal data) will be permanently deleted — in Nextcloud and via signed return channel in WordPress (there post + registrations, GDPR deletion).",
+        "Run-Level-Zuordnungen (gesamter Durchlauf) sind nur für interne PFKs möglich. Externe Dozentinnen werden pro Modul zugeordnet.": "Run-level assignments (entire course) are only possible for internal PFKs. External lecturers are assigned per module."
     }
 }

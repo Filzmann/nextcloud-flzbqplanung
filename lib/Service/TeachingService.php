@@ -234,6 +234,11 @@ final class TeachingService {
         }
         $run = $store->run($runId);
         $lecturer = $store->lecturer($lecturerId);
+        // Z67: Run-Level-Zuordnungen („gesamter Durchlauf“) nur für interne PFKs —
+        // externe Dozentinnen werden ausschließlich pro Modul (mit konkretem Termin) zugeordnet (Z59).
+        if (($lecturer['kind'] ?? '') === 'external') {
+            throw new DomainException('Run-Level-Zuordnungen (gesamter Durchlauf) sind nur für interne PFKs möglich. Externe Dozentinnen werden pro Modul zugeordnet.');
+        }
         $isExternalActive = ($lecturer['kind'] ?? '') === 'external' && ($lecturer['active'] ?? false) === true;
         if ($status !== 'planned' && !$isExternalActive) {
             throw new DomainException('Anfragen benötigen eine aktive externe Dozentin aus dem Pool.');

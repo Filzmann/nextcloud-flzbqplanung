@@ -6,14 +6,21 @@ use OCA\FlzBqPlanning\AppInfo\Application;
 
 script(Application::APP_ID, 'shared/overlay');
 script(Application::APP_ID, 'admin-access');
+// Z66: main.js/style.css mit Cache-Buster (?v=filemtime) laden — script()/style() liefern
+// custom_apps-Assets ohne Version, ein gecachtes altes main.js lief sonst gegen das neue
+// Template (z. B. Compose-RTE blieb leer, weil data-mail-compose-text nicht mehr existiert).
+$flzAppPath = \OCP\Server::get(\OCP\App\IAppManager::class)->getAppPath(Application::APP_ID);
+$flzMainJsV = @filemtime($flzAppPath . '/js/main.js') ?: '1';
+$flzStyleV = @filemtime($flzAppPath . '/css/style.css') ?: '1';
+$flzCspNonce = \OCP\Server::get(\OC\Security\CSP\ContentSecurityPolicyNonceManager::class)->getNonce();
 if ($_['hasBqAccess'] ?? false) {
     script(Application::APP_ID, 'shared/tabs');
     script(Application::APP_ID, 'shared/ui');
     script(Application::APP_ID, 'color-swatches');
-    script(Application::APP_ID, 'main');
+    ?><script nonce="<?php p($flzCspNonce); ?>" defer src="<?php p(link_to(Application::APP_ID, 'js/main.js') . '?v=' . $flzMainJsV); ?>"></script><?php
     script(Application::APP_ID, 'ibf');
 }
-style(Application::APP_ID, 'style');
+?><link rel="stylesheet" href="<?php p(link_to(Application::APP_ID, 'css/style.css') . '?v=' . $flzStyleV); ?>"><?php
 
 $runs = is_array($_['runs'] ?? null) ? $_['runs'] : [];
 $settings = is_array($_['settings'] ?? null) ? $_['settings'] : [];
@@ -194,8 +201,6 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?><button type="button" id="bq-tab-lecturers" class="bq-tab" role="tab" aria-controls="bq-panel-lecturers" aria-selected="<?php p($activeTab === 'lecturers' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'lecturers' ? '0' : '-1'); ?>" data-tab-target="bq-panel-lecturers">Dozentinnen</button><?php endif; ?>
         <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-ibf" class="bq-tab" role="tab" aria-controls="bq-panel-ibf" aria-selected="<?php p($activeTab === 'ibf' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'ibf' ? '0' : '-1'); ?>" data-tab-target="bq-panel-ibf"><?php p($l->t('IBF-Fortbildungen')); ?></button><?php endif; ?>
         <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-settings" class="bq-tab" role="tab" aria-controls="bq-panel-settings" aria-selected="<?php p($activeTab === 'settings' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'settings' ? '0' : '-1'); ?>" data-tab-target="bq-panel-settings">Einstellungen</button><?php endif; ?>
-        <?php /* Z63: eigener Tab „Mailvorlagen“ mit breitem RTE für das Anfrage-Mail-Template */ ?>
-        <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-mailtemplates" class="bq-tab" role="tab" aria-controls="bq-panel-mailtemplates" aria-selected="<?php p($activeTab === 'mailtemplates' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'mailtemplates' ? '0' : '-1'); ?>" data-tab-target="bq-panel-mailtemplates"><?php p($l->t('Mailvorlagen')); ?></button><?php endif; ?>
     </nav>
 
     <?php if ($capabilities['planning']): ?>
@@ -384,26 +389,25 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             <label><?php p($l->t('Brückentage')); ?><input name="bridgeDays" inputmode="numeric" value="<?php p(implode(',', $settings['bridgeDays'] ?? [])); ?>" placeholder="2026-05-15,2026-12-24">
                 <small>Kommagetrennte Daten im Format JJJJ-MM-TT.</small>
             </label>
-            <?php /* Z63: Mail-Template wandert in den eigenen Tab „Mailvorlagen“ (breiter RTE) */ ?>
             <button type="submit" class="primary"><?php p($l->t('Regeln speichern')); ?></button>
         </form>
-        </section>
-    </section>
-    <?php endif; ?>
-
-    <?php /* Z63: Tab „Mailvorlagen“ — breiter RTE (contenteditable wie IBF-Kurzbeschreibung), serverseitig sanitized */ ?>
-    <?php if ($capabilities['admin']): ?>
-    <section id="bq-panel-mailtemplates" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-mailtemplates"<?php if ($activeTab !== 'mailtemplates'): ?> hidden<?php endif; ?>>
-        <form class="bq-card bq-form" data-endpoint="/api/settings/mail-template" data-method="PUT" data-mail-template-form>
-            <h2><?php p($l->t('Mailvorlagen')); ?></h2>
+        <?php /* Z63/Z64: Mail-Template für Dozentinnen-Anfragen — breiter RTE mit Toolbar (wie IBF-Kurzbeschreibung), volle Kartenbreite; Speichern: PUT /api/settings/mail-template (sanitized) */ ?>
+        <form class="bq-card bq-form bq-mail-template-card" data-endpoint="/api/settings/mail-template" data-method="PUT" data-mail-template-form>
+            <h2><?php p($l->t('Mail-Template für Anfragen')); ?></h2>
             <div class="bq-ibf-field-full">
-                <label for="bq-mail-template-rte"><?php p($l->t('Mail-Template für Anfragen')); ?></label>
+                <span class="bq-ibf-rte-toolbar" role="toolbar" aria-label="<?php p($l->t('Textformatierung')); ?>">
+                    <button type="button" data-mail-rte-cmd="bold" aria-label="<?php p($l->t('Fett')); ?>" title="<?php p($l->t('Fett')); ?>"><b>B</b></button>
+                    <button type="button" data-mail-rte-cmd="italic" aria-label="<?php p($l->t('Kursiv')); ?>" title="<?php p($l->t('Kursiv')); ?>"><i>K</i></button>
+                    <button type="button" data-mail-rte-cmd="insertUnorderedList" aria-label="<?php p($l->t('Aufzählung')); ?>" title="<?php p($l->t('Aufzählung')); ?>">•&nbsp;<?php p($l->t('Aufzählung')); ?></button>
+                    <button type="button" data-mail-rte-link aria-label="<?php p($l->t('Link einfügen')); ?>" title="<?php p($l->t('Link einfügen')); ?>">&#128279;</button>
+                </span>
                 <div id="bq-mail-template-rte" class="bq-ibf-rte bq-mail-rte" data-mail-rte contenteditable="true" role="textbox" aria-multiline="true" aria-label="<?php p($l->t('Mail-Template für Anfragen')); ?>"><?php echo (string)($settings['mailTemplate'] ?? ''); ?></div>
                 <input type="hidden" name="mailTemplate" value="<?php p((string)($settings['mailTemplate'] ?? '')); ?>">
                 <small><?php p($l->t('Platzhalter: {dozentin}, {dozentinEmail}, {bq}, {termine}, {kontakt}, {verantwortlichePfk}.')); ?></small>
             </div>
             <button type="submit" class="primary"><?php p($l->t('Mailvorlage speichern')); ?></button>
         </form>
+        </section>
     </section>
     <?php endif; ?>
 
@@ -946,8 +950,8 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                         <td class="bq-lecturer-cell"><?php p($lecturerLabel($lecturer)); ?><button type="button" class="bq-lecturer-info" data-lecturer-info="<?php p((string)$lecturer['id']); ?>" data-open-overlay="lecturer-info-<?php p((string)$lecturer['id']); ?>" aria-haspopup="dialog" aria-label="<?php p($l->t('Info')); ?>: <?php p($lecturerLabel($lecturer)); ?>" title="<?php p($l->t('Info')); ?>">ⓘ</button></td>
                         <td><?php if (($lecturer['kind'] ?? '') === 'internal'): ?><?php p($l->t('Interne PFK')); ?><?php elseif (($ov['hausintern'] ?? false)): ?><?php p($l->t('Extern (hausintern)')); ?><?php else: ?><?php p($l->t('Extern')); ?><?php endif; ?></td>
                         <td><?php p((string)($lecturer['nextcloudUid'] ?? '') !== '' ? (string)$lecturer['nextcloudUid'] : '–'); ?></td>
-                        <?php /* Z59: Zuordnung pro konkretem Modul inkl. Termin (geplant/angefragt/eingebucht + Kommentar + Anfrage-Mail); Legacy-Run-Level-Zeilen (runLevel) bleiben als „gesamter Durchlauf“ sichtbar */ ?>
-                        <td data-assignments><?php if ($capabilities['teaching']): ?><?php foreach ($runs as $run): ?><?php $runAssignments = (array)($ov['assignments'] ?? []); ?><?php $leadId = (int)($run['leadLecturerId'] ?? 0); ?><?php $rowsToRender = []; ?><?php foreach (($run['modules'] ?? []) as $module): ?><?php if (($module['date'] ?? '') === '') { continue; } ?><?php $asg = null; foreach ($runAssignments as $a) { if (($a['moduleId'] ?? null) !== null && (int)$a['moduleId'] === (int)$module['id']) { $asg = $a; break; } } ?><?php /* Z62: pro Modul nur 1 Dozentin — Zeile nur rendern, wenn DIESE Dozentin zugeordnet ist (lecturerId, lead+Run-PFK oder bestehende Zuordnung); sonst continue */ ?><?php $assignedToThis = $asg !== null || (int)($module['lecturerId'] ?? 0) === (int)$lecturer['id'] || ((string)($module['lecturerMode'] ?? '') === 'lead' && (int)($run['leadLecturerId'] ?? 0) === (int)$lecturer['id']); ?><?php if (!$assignedToThis) { continue; } ?><?php $rowsToRender[] = ['module' => $module, 'asg' => $asg, 'runLevel' => false]; ?><?php endforeach; ?><?php $asgRun = null; foreach ($runAssignments as $a) { if ((int)($a['runId'] ?? 0) === (int)$run['id'] && ($a['moduleId'] ?? null) === null && ($a['runLevel'] ?? false)) { $asgRun = $a; break; } } ?><?php if ($asgRun !== null) { $rowsToRender[] = ['module' => null, 'asg' => $asgRun, 'runLevel' => true]; } ?><?php foreach ($rowsToRender as $rowInfo): ?><?php $module = $rowInfo['module']; $asg = $rowInfo['asg']; $runLevel = $rowInfo['runLevel']; ?><?php $rowLabel = $runLevel ? ((string)$run['label'] . ' (' . $l->t('gesamter Durchlauf') . ')') : ((string)$run['label'] . ' · ' . (string)$module['title'] . ' — ' . $fmtDateDe((string)$module['date']) . ', ' . substr((string)$module['startsAt'], 0, 5) . '–' . substr((string)$module['endsAt'], 0, 5)); ?><div class="bq-assignment" data-assignment-row data-assignment-run="<?php p((string)$run['id']); ?>"<?php if (!$runLevel): ?> data-assignment-module="<?php p((string)$module['id']); ?>" data-module-title="<?php p((string)$module['title']); ?>" data-module-date="<?php p((string)$module['date']); ?>" data-module-start="<?php p(substr((string)$module['startsAt'], 0, 5)); ?>" data-module-end="<?php p(substr((string)$module['endsAt'], 0, 5)); ?>"<?php else: ?> data-assignment-runlevel="1"<?php endif; ?> data-run-label="<?php p((string)$run['label']); ?>" data-run-start="<?php p((string)$run['startsOn']); ?>" data-run-end="<?php p((string)$run['endsOn']); ?>" data-lead-label="<?php p($leadId > 0 && isset($lecturersById[$leadId]) ? $lecturerLabel($lecturersById[$leadId]) : ''); ?>">
+                        <?php /* Z59: Zuordnung pro konkretem Modul inkl. Termin (geplant/angefragt/eingebucht + Kommentar + Anfrage-Mail); Z67: Run-Level-Zeilen (runLevel, „gesamter Durchlauf“) nur für interne PFKs — externe Dozentinnen sehen nur Modul-Zeilen */ ?>
+                        <td data-assignments><?php if ($capabilities['teaching']): ?><?php foreach ($runs as $run): ?><?php $runAssignments = (array)($ov['assignments'] ?? []); ?><?php $leadId = (int)($run['leadLecturerId'] ?? 0); ?><?php $rowsToRender = []; ?><?php foreach (($run['modules'] ?? []) as $module): ?><?php if (($module['date'] ?? '') === '') { continue; } ?><?php $asg = null; foreach ($runAssignments as $a) { if (($a['moduleId'] ?? null) !== null && (int)$a['moduleId'] === (int)$module['id']) { $asg = $a; break; } } ?><?php /* Z62: pro Modul nur 1 Dozentin — Zeile nur rendern, wenn DIESE Dozentin zugeordnet ist (lecturerId, lead+Run-PFK oder bestehende Zuordnung); sonst continue */ ?><?php $assignedToThis = $asg !== null || (int)($module['lecturerId'] ?? 0) === (int)$lecturer['id'] || ((string)($module['lecturerMode'] ?? '') === 'lead' && (int)($run['leadLecturerId'] ?? 0) === (int)$lecturer['id']); ?><?php if (!$assignedToThis) { continue; } ?><?php $rowsToRender[] = ['module' => $module, 'asg' => $asg, 'runLevel' => false]; ?><?php endforeach; ?><?php $asgRun = null; foreach ($runAssignments as $a) { if ((int)($a['runId'] ?? 0) === (int)$run['id'] && ($a['moduleId'] ?? null) === null && ($a['runLevel'] ?? false)) { $asgRun = $a; break; } } ?><?php /* Z67: Run-Level-Zeile nur für interne PFKs rendern (externe Dozentinnen: nur Modul-Level, Z59) */ ?><?php if ($asgRun !== null && ($lecturer['kind'] ?? '') === 'internal') { $rowsToRender[] = ['module' => null, 'asg' => $asgRun, 'runLevel' => true]; } ?><?php foreach ($rowsToRender as $rowInfo): ?><?php $module = $rowInfo['module']; $asg = $rowInfo['asg']; $runLevel = $rowInfo['runLevel']; ?><?php $rowLabel = $runLevel ? ((string)$run['label'] . ' (' . $l->t('gesamter Durchlauf') . ')') : ((string)$run['label'] . ' · ' . (string)$module['title'] . ' — ' . $fmtDateDe((string)$module['date']) . ', ' . substr((string)$module['startsAt'], 0, 5) . '–' . substr((string)$module['endsAt'], 0, 5)); ?><div class="bq-assignment" data-assignment-row data-assignment-run="<?php p((string)$run['id']); ?>"<?php if (!$runLevel): ?> data-assignment-module="<?php p((string)$module['id']); ?>" data-module-title="<?php p((string)$module['title']); ?>" data-module-date="<?php p((string)$module['date']); ?>" data-module-start="<?php p(substr((string)$module['startsAt'], 0, 5)); ?>" data-module-end="<?php p(substr((string)$module['endsAt'], 0, 5)); ?>"<?php else: ?> data-assignment-runlevel="1"<?php endif; ?> data-run-label="<?php p((string)$run['label']); ?>" data-run-start="<?php p((string)$run['startsOn']); ?>" data-run-end="<?php p((string)$run['endsOn']); ?>" data-lead-label="<?php p($leadId > 0 && isset($lecturersById[$leadId]) ? $lecturerLabel($lecturersById[$leadId]) : ''); ?>">
                             <?php /* Z63: Mehrfachauswahl — Checkbox pro Modul-Zeile, eine Anfrage fasst mehrere Module zusammen */ ?>
                             <?php if (!$runLevel): ?><input type="checkbox" data-assignment-select value="<?php p((string)$module['id']); ?>" aria-label="<?php p($l->t('Modul für die Anfrage auswählen')); ?>: <?php p($rowLabel); ?>"><?php endif; ?>
                             <span class="bq-assignment-label"><?php p($rowLabel); ?></span>
@@ -1027,8 +1031,23 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
                 <h2><?php p($l->t('Anfrage verfassen')); ?></h2>
                 <label><?php p($l->t('Betreff')); ?><input type="text" data-mail-compose-subject maxlength="255"></label>
-                <label class="bq-ibf-field-full"><?php p($l->t('Nachricht')); ?><textarea data-mail-compose-text rows="12" style="width:100%"></textarea></label>
+                <?php /* Z65: Nachricht als RTE (wie IBF/Einstellungen) — HTML wird vorbefuellt, Plain-Fallback wird daraus abgeleitet; mailto nutzt Plain */ ?>
+                <div class="bq-ibf-field-full">
+                    <label><?php p($l->t('Nachricht')); ?></label>
+                    <span class="bq-ibf-rte-toolbar" role="toolbar" aria-label="<?php p($l->t('Textformatierung')); ?>">
+                        <button type="button" data-compose-rte-cmd="bold" aria-label="<?php p($l->t('Fett')); ?>" title="<?php p($l->t('Fett')); ?>"><b>B</b></button>
+                        <button type="button" data-compose-rte-cmd="italic" aria-label="<?php p($l->t('Kursiv')); ?>" title="<?php p($l->t('Kursiv')); ?>"><i>K</i></button>
+                        <button type="button" data-compose-rte-cmd="insertUnorderedList" aria-label="<?php p($l->t('Aufzählung')); ?>" title="<?php p($l->t('Aufzählung')); ?>">•&nbsp;<?php p($l->t('Aufzählung')); ?></button>
+                        <button type="button" data-compose-rte-link aria-label="<?php p($l->t('Link einfügen')); ?>" title="<?php p($l->t('Link einfügen')); ?>">&#128279;</button>
+                    </span>
+                    <div class="bq-ibf-rte bq-compose-rte" data-compose-rte contenteditable="true" role="textbox" aria-multiline="true" aria-label="<?php p($l->t('Nachricht')); ?>"></div>
+                    <pre class="bq-compose-plain" data-compose-plain hidden></pre>
+                </div>
                 <div class="bq-inline-actions">
+                    <span class="bq-compose-view-toggle" role="group" aria-label="<?php p($l->t('Ansicht')); ?>">
+                        <button type="button" class="primary" data-compose-view="html"><?php p($l->t('HTML')); ?></button>
+                        <button type="button" data-compose-view="plain"><?php p($l->t('Plain')); ?></button>
+                    </span>
                     <button type="button" class="primary" data-mail-compose-send><?php p($l->t('Als E-Mail öffnen')); ?></button>
                 </div>
             </div>

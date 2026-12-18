@@ -77,8 +77,7 @@ final class PageController extends Controller {
         }
         if ($capabilities['admin']) {
             $allowed[] = 'settings';
-            // Z63: eigener Tab „Mailvorlagen“ (RTE für das Anfrage-Mail-Template)
-            $allowed[] = 'mailtemplates';
+            // Z64: Mail-Template lebt als RTE im Tab „Einstellungen“ — kein eigener Tab mehr
         }
         $requested = (string)$this->request->getParam('tab', '');
         if (in_array($requested, $allowed, true)) {

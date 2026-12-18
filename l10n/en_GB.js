@@ -556,4 +556,8 @@ OC.L10N.register("flzbqplanung", {
     "Modul für die Anfrage auswählen": "Select module for the request",
     "Nachricht": "Message",
     "Es wurden keine Module für die Anfrage ausgewählt.": "No modules were selected for the request.",
+    "Ansicht": "View",
+    "HTML": "HTML",
+    "Plain": "Plain",
+    "Run-Level-Zuordnungen (gesamter Durchlauf) sind nur für interne PFKs möglich. Externe Dozentinnen werden pro Modul zugeordnet.": "Run-level assignments (entire course) are only possible for internal PFKs. External lecturers are assigned per module.",
 }, "nplurals=2; plural=(n != 1);");

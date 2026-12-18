@@ -8,6 +8,24 @@ globalThis.flzBqFormatDateDe = globalThis.flzBqFormatDateDe || ((iso) => {
     return `${m[3]}.${m[2]}.${m[1]}` + (m[4] ? ` ${m[4]}:${m[5]}` : '')
 })
 const formatDateDe = globalThis.flzBqFormatDateDe
+// Z65: HTML -> Plaintext (Fallback): <br>/<p>/... -> Zeilenumbruch, Tags strippen, Entities decodieren
+const htmlToPlain = html => {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+    return String(html)
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|li|ul|ol|h[1-6]|tr|blockquote)\s*>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi, (m, ent) => {
+            if (ent[0] === '#') {
+                const code = ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10)
+                return Number.isFinite(code) ? String.fromCodePoint(code) : m
+            }
+            return Object.prototype.hasOwnProperty.call(named, ent.toLowerCase()) ? named[ent.toLowerCase()] : m
+        })
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+}
 document.addEventListener('DOMContentLoaded', () => {
     const app = document.getElementById('flzbqplanung-app')
     const feedback = document.getElementById('bq-feedback')
@@ -1097,6 +1115,67 @@ document.addEventListener('DOMContentLoaded', () => {
             })
             syncRte()
         }
+        // Z65: Compose-RTE im Overlay „Anfrage verfassen“ — Plain-Anzeige live aus dem HTML ableiten
+        for (const rte of Array.from(app.querySelectorAll('[data-compose-rte]') || [])) {
+            const overlay = rte.closest?.('[data-overlay="mail-compose"]')
+            const plain = overlay && typeof overlay.querySelector === 'function' ? overlay.querySelector('[data-compose-plain]') : null
+            rte.addEventListener('input', () => { if (plain) plain.textContent = htmlToPlain(rte.innerHTML) })
+        }
+        // Z65: Toolbar des Compose-RTE (Overlay) — wie IBF/Einstellungen
+        app.addEventListener('click', event => {
+            const cmdBtn = event.target?.closest?.('[data-compose-rte-cmd]')
+            const linkBtn = event.target?.closest?.('[data-compose-rte-link]')
+            const btn = cmdBtn || linkBtn
+            if (!btn) return
+            const overlay = btn.closest?.('[data-overlay="mail-compose"]')
+            const rte = overlay && typeof overlay.querySelector === 'function' ? overlay.querySelector('[data-compose-rte]') : null
+            if (!rte) return
+            event.preventDefault()
+            rte.focus?.()
+            if (cmdBtn) {
+                if (typeof document.execCommand === 'function') document.execCommand(cmdBtn.dataset.composeRteCmd, false)
+            } else {
+                const url = typeof prompt === 'function' ? String(prompt(translate('flzbqplanung', 'Link-Adresse eingeben (https://…):'), 'https://') || '').trim() : ''
+                if (!/^https?:\/\/.+/i.test(url)) return
+                if (typeof document.execCommand === 'function') document.execCommand('createLink', false, url)
+            }
+            const plain = overlay.querySelector('[data-compose-plain]')
+            if (plain) plain.textContent = htmlToPlain(rte.innerHTML)
+        })
+        // Z65: HTML/Plain-Toggle im Compose-Overlay
+        app.addEventListener('click', event => {
+            const viewBtn = event.target?.closest?.('[data-compose-view]')
+            if (!viewBtn) return
+            const overlay = viewBtn.closest?.('[data-overlay="mail-compose"]')
+            if (!overlay || typeof overlay.querySelector !== 'function') return
+            const rte = overlay.querySelector('[data-compose-rte]')
+            const plain = overlay.querySelector('[data-compose-plain]')
+            const showHtml = viewBtn.dataset.composeView !== 'plain'
+            if (rte) rte.hidden = !showHtml
+            if (plain) plain.hidden = showHtml
+        })
+        // Z64: Toolbar des Mail-RTE im Tab „Einstellungen“ (wie IBF-Kurzbeschreibung) —
+        // delegiert, damit sie unabhaengig vom aktiven Tab greift.
+        app.addEventListener('click', event => {
+            const cmdBtn = event.target?.closest?.('[data-mail-rte-cmd]')
+            const linkBtn = event.target?.closest?.('[data-mail-rte-link]')
+            const btn = cmdBtn || linkBtn
+            if (!btn) return
+            const form = btn.closest?.('form')
+            const rte = form && typeof form.querySelector === 'function' ? form.querySelector('[data-mail-rte]') : null
+            if (!rte) return
+            event.preventDefault()
+            rte.focus()
+            if (cmdBtn) {
+                if (typeof document.execCommand === 'function') document.execCommand(cmdBtn.dataset.mailRteCmd, false)
+            } else {
+                const url = typeof prompt === 'function' ? String(prompt(translate('flzbqplanung', 'Link-Adresse eingeben (https://…):'), 'https://') || '').trim() : ''
+                if (!/^https?:\/\/.+/i.test(url)) return
+                if (typeof document.execCommand === 'function') document.execCommand('createLink', false, url)
+            }
+            const hidden = form.querySelector('input[name="mailTemplate"]')
+            if (hidden) hidden.value = rte.innerHTML
+        })
         // Z63: Anfrage-Mail — Compose-Overlay mit änderbarer Copy-Vorlage (serverseitig gerendertes Template,
         // mehrere Modul-Termine de-DE); Mehrfachauswahl über Checkboxen (data-assignment-select) fasst eine Anfrage zusammen.
         app.addEventListener('click', async event => {
@@ -1142,9 +1221,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const overlay = app.querySelector('[data-overlay="mail-compose"]')
             if (!overlay) return
             const subjectEl = overlay.querySelector('[data-mail-compose-subject]')
-            const textEl = overlay.querySelector('[data-mail-compose-text]')
+            const rteEl = overlay.querySelector('[data-compose-rte]')
+            const plainEl = overlay.querySelector('[data-compose-plain]')
             if (subjectEl) subjectEl.value = String(preview?.subject || `Anfrage ${rowEl.dataset?.runLabel || ''}`)
-            if (textEl) textEl.value = String(preview?.body || '')
+            // Z65: RTE wird mit der HTML-Version vorbefuellt (nicht escaped); Plain-Ansicht mit preview.plain
+            if (rteEl) rteEl.innerHTML = String(preview?.html ?? preview?.body ?? '')
+            if (plainEl) plainEl.textContent = String(preview?.plain ?? (rteEl ? htmlToPlain(rteEl.innerHTML) : ''))
             overlay.dataset.mailTo = email
             openOverlayEl(overlay)
         })
@@ -1157,7 +1239,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!overlay || typeof overlay.querySelector !== 'function') return
             const email = String(overlay.dataset?.mailTo || '')
             const subject = String(overlay.querySelector('[data-mail-compose-subject]')?.value || '')
-            const body = String(overlay.querySelector('[data-mail-compose-text]')?.value || '')
+            // Z65: mailto kann kein HTML — body ist der Plain-Fallback, live aus dem RTE-HTML abgeleitet
+            const rte = overlay.querySelector('[data-compose-rte]')
+            const html = rte ? String(rte.innerHTML || '') : String(overlay.querySelector('[data-mail-compose-text]')?.value || '')
+            const body = htmlToPlain(html)
             globalThis.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
         })
         // Z43: Submit pro Form binden (Vorlagen-Dialog + Run-Dialoge); Payload je Scope.

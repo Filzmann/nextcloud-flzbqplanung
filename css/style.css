@@ -376,9 +376,10 @@
     margin-bottom: 0.25em;
 }
 
-/* ID-Selektor: NC-Core (server.css) setzt div[contenteditable="true"] { width: 130px } —
-   Spezifität (0,1,1) schlägt reine Klasse (0,1,0), daher #bq-ibf-fortbildung-form … */
-#bq-ibf-fortbildung-form .bq-ibf-rte {
+/* Z64: NC-Core (server.css) setzt div[contenteditable="true"] { width: 130px } —
+   Spezifität (0,1,1) schlägt reine Klasse (0,1,0). Deshalb Regel für ALLE RTEs mit
+   hoeherer Spezifitaet (0,2,1) (Z63-RTE im eigenen Tab war dadurch nur 130px breit). */
+div.bq-ibf-rte[contenteditable="true"] {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -387,6 +388,11 @@
     border: 1px solid var(--color-border-dark, #ccc);
     border-radius: var(--border-radius, 4px);
     background: var(--color-main-background, #fff);
+}
+
+/* Z64: Mail-Template-Karte im Einstellungen-Tab nimmt die volle Kartenbreite ein */
+.bq-mail-template-card {
+    grid-column: 1 / -1;
 }
 
 .bq-ibf-rte:focus-visible,

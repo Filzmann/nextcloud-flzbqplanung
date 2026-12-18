@@ -17,8 +17,12 @@ final class MailTemplateService {
     public const DEFAULT_TEMPLATE = 'Hallo {dozentin},' . "\n\n" . 'für den Durchlauf {bq} ({termine}) bitten wir um Rückmeldung.' . "\n\n" . 'Kontakt: {kontakt}';
 
     /**
+     * Z65: liefert subject + html (gerendertes Template, Platzhalter escaped) + plain
+     * (aus dem HTML abgeleitet: br/p -> Zeilenumbruch, Tags strippen, Entities decodieren)
+     * + body als BC-Alias von plain + termine (de-DE, zeilenweise in {termine}).
+     *
      * @param list<int> $moduleIds
-     * @return array{subject:string,body:string,termine:list<string>}
+     * @return array{subject:string,html:string,plain:string,body:string,termine:list<string>}
      */
     public function buildPreview(TeachingStore $store, int $lecturerId, array $moduleIds, ?string $template): array {
         $lecturer = $store->lecturer($lecturerId);
@@ -47,25 +51,40 @@ final class MailTemplateService {
         $dozentin = (string)($lecturer['displayName'] ?? '') !== '' ? (string)$lecturer['displayName'] : (string)($lecturer['nextcloudUid'] ?? '');
         $email = (string)($lecturer['email'] ?? '');
         $template = $template === null || trim($template) === '' ? self::DEFAULT_TEMPLATE : $template;
-        $body = $this->render($template, [
+        $vars = [
             'dozentin' => $dozentin,
             'dozentinEmail' => $email,
             'bq' => $bqLabel,
             'termine' => implode("\n", $termine),
             'kontakt' => $leadLabel,
             'verantwortlichePfk' => $leadLabel,
-        ]);
+        ];
+        // Z65: html-Variante mit escaped Werten (valides HTML fuer den RTE), plain wird daraus abgeleitet
+        $html = $this->render($template, $vars, true);
+        $plain = $this->htmlToPlain($html);
         $subject = 'Anfrage ' . $bqLabel;
-        return ['subject' => $subject, 'body' => $body, 'termine' => $termine];
+        return ['subject' => $subject, 'html' => $html, 'plain' => $plain, 'body' => $plain, 'termine' => $termine];
     }
 
     /** @param array<string,string> $vars */
-    public function render(string $template, array $vars): string {
+    public function render(string $template, array $vars, bool $escape = false): string {
         $out = $template;
         foreach ($vars as $key => $value) {
-            $out = str_replace('{' . $key . '}', $value, $out);
+            $replacement = $escape ? htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8') : (string)$value;
+            $out = str_replace('{' . $key . '}', $replacement, $out);
         }
         return $out;
+    }
+
+    /** Z65: HTML -> Plaintext (Fallback): <br>/<p>/<li>/... -> Zeilenumbruch, Tags strippen, Entities decodieren. */
+    public function htmlToPlain(string $html): string {
+        $text = preg_replace('/<br\s*\/?>/i', "\n", $html) ?? $html;
+        $text = preg_replace('/<\/(p|div|li|ul|ol|h[1-6]|tr|blockquote)\s*>/i', "\n", $text) ?? $text;
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/[ \t]+\n/', "\n", $text) ?? $text;
+        $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+        return trim($text);
     }
 
     /** @param array<string,mixed> $module */

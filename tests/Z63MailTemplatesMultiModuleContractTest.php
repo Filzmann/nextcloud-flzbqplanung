@@ -67,19 +67,18 @@ final class Z63MemoryTeachingStore implements \OCA\FlzBqPlanning\Contract\Teachi
  * Endpoint, Z62-Regel pro Modul enforced); (3) Mail-Render mit mehreren Modul-Terminen (de-DE).
  */
 
-TestRunner::test('Z63.1 Neuer Tab „Mailvorlagen“: PageController erlaubt mailtemplates, Template hat Tab+Panel mit breitem RTE, Settings ohne Mail-Template', static function (): void {
+TestRunner::test('Z63/Z64 Rückbau: KEIN Mailvorlagen-Tab mehr — RTE liegt wieder im Settings-Panel (breiter RTE)', static function (): void {
     $page = (string)file_get_contents(__DIR__ . '/../lib/Controller/PageController.php');
-    assertTrue(str_contains($page, "'mailtemplates'"), 'Z63: PageController.activeTab muss „mailtemplates“ erlauben');
+    assertTrue(!str_contains($page, "'mailtemplates'"), 'Z64: PageController.activeTab darf „mailtemplates“ nicht mehr erlauben');
     $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
-    assertTrue(str_contains($template, 'bq-tab-mailtemplates'), 'Z63: Tab-Button bq-tab-mailtemplates fehlt');
-    assertTrue(str_contains($template, 'bq-panel-mailtemplates'), 'Z63: Panel bq-panel-mailtemplates fehlt');
-    assertTrue((bool)preg_match('/bq-panel-mailtemplates[\s\S]*?data-mail-rte[\s\S]*?contenteditable="true"/', $template), 'Z63: breiter RTE (data-mail-rte contenteditable) im Mailvorlagen-Tab fehlt');
-    assertTrue((bool)preg_match('/data-mail-rte[\s\S]*?name="mailTemplate"/', $template) || (bool)preg_match('/name="mailTemplate"[\s\S]*?data-mail-rte/', $template), 'Z63: verstecktes Input name="mailTemplate" am RTE fehlt');
-    // Settings-Panel ohne Mail-Template mehr (Slice bis zum Mailvorlagen-Panel)
+    assertTrue(!str_contains($template, 'bq-tab-mailtemplates'), 'Z64: Tab-Button bq-tab-mailtemplates darf nicht mehr existieren');
+    assertTrue(!str_contains($template, 'bq-panel-mailtemplates'), 'Z64: Panel bq-panel-mailtemplates darf nicht mehr existieren');
+    // Settings-Panel (Slice bis zum naechsten Panel) enthält den RTE + hidden Input
     $settingsStart = strpos($template, 'id="bq-panel-settings"');
-    $settingsEnd = strpos($template, 'id="bq-panel-mailtemplates"');
-    $settings = substr($template, $settingsStart, ($settingsEnd > $settingsStart ? $settingsEnd : strlen($template)) - $settingsStart);
-    assertTrue(!str_contains($settings, 'name="mailTemplate"'), 'Z63: Settings-Panel darf kein mailTemplate-Feld mehr enthalten');
+    $nextPanel = strpos($template, '<section id="bq-panel-', $settingsStart + 10);
+    $settings = substr($template, $settingsStart, ($nextPanel !== false ? $nextPanel : strlen($template)) - $settingsStart);
+    assertTrue((bool)preg_match('/data-mail-rte[\s\S]*?contenteditable="true"/', $settings), 'Z64: breiter RTE (data-mail-rte contenteditable) im Settings-Panel fehlt');
+    assertTrue(str_contains($settings, 'name="mailTemplate"'), 'Z64: verstecktes Input name="mailTemplate" fehlt im Settings-Panel');
 });
 
 TestRunner::test('Z63.1 Serverseitig: dedizierter Mail-Template-Endpoint (PUT), sanitize via IbfHtmlSanitizer, AppConfig mail_template', static function (): void {
@@ -142,7 +141,7 @@ TestRunner::test('Z63.3 Template: Compose-Overlay mit editierbarem Mailtext + Ch
     $panel = substr($template, $panelStart);
     // Compose-Overlay (einmalig) mit editierbarem Textfeld + mailto-Button
     assertTrue(str_contains($panel, 'data-overlay="mail-compose"'), 'Z63: Compose-Overlay (data-overlay="mail-compose") fehlt');
-    assertTrue((bool)preg_match('/data-overlay="mail-compose"[\s\S]*?data-mail-compose-text/', $panel), 'Z63: editierbares Mailtext-Feld (data-mail-compose-text) im Overlay fehlt');
+    assertTrue((bool)preg_match('/data-overlay="mail-compose"[\s\S]*?data-compose-rte[\s\S]*?contenteditable="true"/', $panel), 'Z65: RTE (data-compose-rte contenteditable) im Overlay fehlt');
     assertTrue((bool)preg_match('/data-overlay="mail-compose"[\s\S]*?data-mail-compose-send/', $panel), 'Z63: mailto-Senden-Button (data-mail-compose-send) fehlt');
     // Checkbox pro Modul-Zeile für Mehrfachauswahl
     assertTrue((bool)preg_match('/data-assignment-select/', $panel), 'Z63: Checkbox data-assignment-select pro Modul-Zeile fehlt');
