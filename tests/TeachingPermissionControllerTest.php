@@ -83,11 +83,21 @@ namespace FlzBqPlanning\Tests {
         public function run(int $runId): array { return []; }
         public function module(int $moduleId): array { return []; }
         public function setLead(int $runId, int $lecturerId, int $expectedVersion, string $actorUid): array { $this->writes++; return []; }
+    public function setLeadOnModules(int $runId, int $lecturerId): int { return 0; }
         public function activeRequestForModule(int $moduleId): ?array { return null; }
         public function createRequest(array $request, int $expectedRunVersion, int $expectedModuleVersion, string $actorUid): int { $this->writes++; return 1; }
         public function request(int $requestId): array { return []; }
         public function requests(): array { return [['id' => 1, 'lecturerId' => 2]]; }
         public function transitionRequest(int $requestId, string $from, string $to, int $expectedVersion, string $actorUid, string $assignmentAction): array { $this->writes++; return []; }
+        public function updateLecturer(int $lecturerId, array $fields, int $expectedVersion, string $actorUid): array { $this->writes++; return ['id' => $lecturerId, 'version' => $expectedVersion + 1] + $fields; }
+        public function setRunAssignment(int $runId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+            $this->writes++;
+            return ['id' => 1, 'runId' => $runId, 'moduleId' => null, 'lecturerId' => $lecturerId, 'status' => $status, 'comment' => $comment, 'version' => 1];
+        }
+        public function setModuleAssignment(int $moduleId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+            $this->writes++;
+            return ['id' => 1, 'moduleId' => $moduleId, 'moduleDate' => null, 'runId' => 1, 'lecturerId' => $lecturerId, 'status' => $status, 'comment' => $comment, 'version' => 1];
+        }
     }
 
     TestRunner::test('PFK pool permission exposes and mutates internal profiles only', static function (): void {
@@ -107,7 +117,9 @@ namespace FlzBqPlanning\Tests {
         );
         $store = new TeachingPermissionStore();
         $controller = new TeachingController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             $store,
             new TeachingService(),
             $authorization,
@@ -150,7 +162,9 @@ TestRunner::test('teaching permission cannot mutate internal PFK pool profiles',
         'pfk' => 'flz-PFK',
     ]);
     $controller = new TeachingController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         $store = new TeachingPermissionStore(),
         new TeachingService(),
         new AuthorizationService(

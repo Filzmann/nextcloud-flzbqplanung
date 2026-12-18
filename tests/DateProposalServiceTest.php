@@ -19,7 +19,8 @@ TestRunner::test('monthly proposal uses seven workdays from Friday and explains 
     $result = (new DateProposalService())->suggestMonthly(2026, 9, new PlanningRules(), $calendar);
 
     assertSame('2026-09-11', $result->startsOn);
-    assertSame('2026-09-21', $result->endsOn);
+    // Z45.1: Samstag 12.09. zählt als Kurstag -> 7 Tage enden am Fr 18.09.
+    assertSame('2026-09-18', $result->endsOn);
     assertSame(7, count($result->courseDays));
     assertSame('2026-09-04', $result->rejectedCandidates[0]['startsOn']);
     assertSame('2026-09-07', $result->rejectedCandidates[0]['conflicts'][0]['date']);
@@ -31,7 +32,9 @@ TestRunner::test('duration and start weekday are configurable within workday lim
     assertSame(['2026-10-05', '2026-10-06', '2026-10-07'], $result->courseDays);
 
     assertThrows(static fn () => new PlanningRules(workdayCount: 0), DomainException::class);
-    assertThrows(static fn () => new PlanningRules(startWeekday: 6), DomainException::class);
+    // Simon-Entscheidung: Samstag (6) ist als BQ-Start konfigurierbar, Sonntag (7) nicht.
+    assertSame(6, (new PlanningRules(startWeekday: 6))->startWeekday);
+    assertThrows(static fn () => new PlanningRules(startWeekday: 7), DomainException::class);
     assertThrows(static fn () => new PlanningRules(reflectionMonthOffsets: []), DomainException::class);
     assertThrows(static fn () => new PlanningRules(reflectionMonthOffsets: [1, 1]), DomainException::class);
     assertThrows(static fn () => new PlanningRules(reflectionMonthOffsets: [25]), DomainException::class);

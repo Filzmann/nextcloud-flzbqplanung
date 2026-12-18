@@ -40,7 +40,9 @@ TestRunner::test('permission settings API denies non-admin writes and stores val
     $groups = new RoleControllerGroups(false, ['flz-StvPDL', 'flz-PDL', 'flz-PFK']);
     $authorization = new AuthorizationService(new FrameworkSession(new FrameworkUser('user-a')), $groups, $config);
     $controller = new RoleSettingsController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new RoleSettingsService($config, organizationRolePolicy($groups, [
             'deputy_pdl' => 'flz-StvPDL',
             'pdl' => 'flz-PDL',
@@ -56,7 +58,9 @@ TestRunner::test('permission settings API denies non-admin writes and stores val
 
     $adminGroups = new RoleControllerGroups(true, ['flz-StvPDL', 'flz-PDL', 'flz-PFK']);
     $admin = new RoleSettingsController(
-        new class implements IRequest {},
+        new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
         new RoleSettingsService($config, organizationRolePolicy($adminGroups, [
             'deputy_pdl' => 'flz-StvPDL',
             'pdl' => 'flz-PDL',

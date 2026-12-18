@@ -6,6 +6,7 @@ namespace OCA\FlzBqPlanning\Repository;
 
 use DomainException;
 use OCA\FlzBqPlanning\Contract\TeachingStore;
+use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -23,6 +24,8 @@ final class TeachingRepository implements TeachingStore {
             'nextcloud_uid' => $qb->createNamedParameter($lecturer['nextcloudUid']),
             'display_name' => $qb->createNamedParameter($lecturer['displayName']),
             'email' => $qb->createNamedParameter($lecturer['email']),
+            // Z56: Telefonnummer (optional, externe Dozent*innen)
+            'phone' => $qb->createNamedParameter($lecturer['phone'] ?? null, ($lecturer['phone'] ?? null) === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR),
             'active' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
             'version' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
             'created_by' => $qb->createNamedParameter($lecturer['createdBy']),
@@ -77,9 +80,33 @@ final class TeachingRepository implements TeachingStore {
         return $this->lecturer($lecturerId);
     }
 
+    /** Z56: Dozentin bearbeiten (displayName/email/phone) mit Versionsprüfung. */
+    public function updateLecturer(int $lecturerId, array $fields, int $expectedVersion, string $actorUid): array {
+        $qb = $this->db->getQueryBuilder();
+        $displayName = array_key_exists('displayName', $fields) ? $fields['displayName'] : null;
+        $email = array_key_exists('email', $fields) ? $fields['email'] : null;
+        $phone = array_key_exists('phone', $fields) ? $fields['phone'] : null;
+        $param = static fn (?string $value) => $qb->createNamedParameter($value, $value === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR);
+        $affected = $qb->update('flz_bq_lecturers')
+            ->set('display_name', $param($displayName))
+            ->set('email', $param($email))
+            ->set('phone', $param($phone))
+            ->set('version', $qb->createFunction('version + 1'))
+            ->set('updated_by', $qb->createNamedParameter($actorUid))
+            ->set('updated_at', $qb->createNamedParameter($this->now()))
+            ->where($qb->expr()->eq('id', $qb->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT)))
+            ->andWhere($qb->expr()->eq('version', $qb->createNamedParameter($expectedVersion, IQueryBuilder::PARAM_INT)))
+            ->executeStatement();
+        if ($affected !== 1) {
+            throw new DomainException('Das Dozentinnenprofil wurde zwischenzeitlich geändert.');
+        }
+        return $this->lecturer($lecturerId);
+    }
+
     public function run(int $runId): array {
         return $this->one('flz_bq_runs', $runId, static fn (array $row): array => [
             'id' => (int)$row['id'],
+            'label' => (string)($row['label'] ?? ''),
             'status' => (string)$row['status'],
             'version' => (int)$row['version'],
             'leadLecturerId' => $row['lead_lecturer_id'] === null ? null : (int)$row['lead_lecturer_id'],
@@ -87,10 +114,15 @@ final class TeachingRepository implements TeachingStore {
     }
 
     public function module(int $moduleId): array {
-        return $this->one('flz_bq_modules', $moduleId, static fn (array $row): array => [
+        return $this->one('flz_bq_modules', $moduleId, fn (array $row): array => [
             'id' => (int)$row['id'],
             'runId' => (int)$row['run_id'],
+            'title' => (string)$row['title'],
+            'date' => $this->dateValue($row['module_date'] ?? null),
+            'startsAt' => ($row['starts_at'] ?? null) === null ? '' : (string)$row['starts_at'],
+            'endsAt' => ($row['ends_at'] ?? null) === null ? '' : (string)$row['ends_at'],
             'version' => (int)$row['version'],
+            'lecturerMode' => (string)($row['lecturer_mode'] ?? 'none'),
             'lecturerId' => $row['lecturer_id'] === null ? null : (int)$row['lecturer_id'],
         ], 'Das Curriculum-Modul wurde nicht gefunden.');
     }
@@ -108,6 +140,16 @@ final class TeachingRepository implements TeachingStore {
             ->executeStatement();
         if ($affected !== 1) throw new DomainException('Der BQ-Durchlauf wurde zwischenzeitlich geändert.');
         return $this->run($runId);
+    }
+
+    /** Z46: Haupt-PFK in alle Run-Module mit lecturer_mode='lead' aufloesen. */
+    public function setLeadOnModules(int $runId, int $lecturerId): int {
+        $qb = $this->db->getQueryBuilder();
+        return (int)$qb->update('flz_bq_modules')
+            ->set('lecturer_id', $qb->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT))
+            ->where($qb->expr()->eq('run_id', $qb->createNamedParameter($runId, IQueryBuilder::PARAM_INT)))
+            ->andWhere($qb->expr()->eq('lecturer_mode', $qb->createNamedParameter('lead')))
+            ->executeStatement();
     }
 
     public function activeRequestForModule(int $moduleId): ?array {
@@ -230,6 +272,135 @@ final class TeachingRepository implements TeachingStore {
         }
     }
 
+    /**
+     * Z54: Run-Level-Zuordnung Dozentin×Durchlauf upsert (module_id NULL, run_id gesetzt).
+     * @return array<string,mixed>
+     */
+    public function setRunAssignment(int $runId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+        $this->run($runId);
+        $this->db->beginTransaction();
+        try {
+            $find = $this->db->getQueryBuilder();
+            $result = $find->select('*')->from('flz_bq_lecturer_requests')
+                ->where($find->expr()->eq('run_id', $find->createNamedParameter($runId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($find->expr()->eq('lecturer_id', $find->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($find->expr()->isNull('module_id'))
+                ->setMaxResults(1)->executeQuery();
+            try {
+                $existing = $result->fetchAssociative();
+            } finally {
+                $result->closeCursor();
+            }
+            $now = $this->now();
+            if ($existing !== false) {
+                $qb = $this->db->getQueryBuilder();
+                $qb->update('flz_bq_lecturer_requests')
+                    ->set('status', $qb->createNamedParameter($status))
+                    ->set('comment', $qb->createNamedParameter($comment, $comment === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
+                    ->set('version', $qb->createFunction('version + 1'))
+                    ->set('updated_by', $qb->createNamedParameter($actorUid))
+                    ->set('updated_at', $qb->createNamedParameter($now))
+                    ->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$existing['id'], IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+                $id = (int)$existing['id'];
+            } else {
+                $qb = $this->db->getQueryBuilder();
+                $qb->insert('flz_bq_lecturer_requests')->values([
+                    'module_id' => $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL),
+                    'run_id' => $qb->createNamedParameter($runId, IQueryBuilder::PARAM_INT),
+                    'lecturer_id' => $qb->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT),
+                    'status' => $qb->createNamedParameter($status),
+                    'comment' => $qb->createNamedParameter($comment, $comment === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR),
+                    'version' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+                    'created_by' => $qb->createNamedParameter($actorUid),
+                    'created_at' => $qb->createNamedParameter($now),
+                    'updated_by' => $qb->createNamedParameter($actorUid),
+                    'updated_at' => $qb->createNamedParameter($now),
+                ])->executeStatement();
+                $id = (int)$qb->getLastInsertId();
+            }
+            $this->db->commit();
+            return $this->request($id);
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    /**
+     * Z59: Modul-Level-Zuordnung Dozentin×Modul mit konkretem Termin upsert —
+     * moduleId gesetzt; runId und moduleDate werden aus dem Modul abgeleitet.
+     * @return array<string,mixed>
+     */
+    public function setModuleAssignment(int $moduleId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+        $module = $this->module($moduleId);
+        $runId = (int)$module['runId'];
+        $moduleDate = ($module['date'] ?? '') === '' ? null : (string)$module['date'];
+        $this->db->beginTransaction();
+        try {
+            // Z62: pro Modul max. 1 Dozentin — bestehende Modul-Level-Zeile einer anderen Dozentin -> 409
+            $other = $this->db->getQueryBuilder();
+            $otherResult = $other->select('id', 'lecturer_id')->from('flz_bq_lecturer_requests')
+                ->where($other->expr()->eq('module_id', $other->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($other->expr()->neq('lecturer_id', $other->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT)))
+                ->setMaxResults(1)->executeQuery();
+            try {
+                $otherRow = $otherResult->fetchAssociative();
+            } finally {
+                $otherResult->closeCursor();
+            }
+            if ($otherRow !== false) {
+                throw new ConflictException('Dieses Modul ist bereits einer anderen Dozentin zugeordnet.');
+            }
+            $find = $this->db->getQueryBuilder();
+            $result = $find->select('*')->from('flz_bq_lecturer_requests')
+                ->where($find->expr()->eq('module_id', $find->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($find->expr()->eq('lecturer_id', $find->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT)))
+                ->setMaxResults(1)->executeQuery();
+            try {
+                $existing = $result->fetchAssociative();
+            } finally {
+                $result->closeCursor();
+            }
+            $now = $this->now();
+            if ($existing !== false) {
+                $qb = $this->db->getQueryBuilder();
+                $qb->update('flz_bq_lecturer_requests')
+                    ->set('run_id', $qb->createNamedParameter($runId, IQueryBuilder::PARAM_INT))
+                    ->set('module_date', $qb->createNamedParameter($moduleDate, $moduleDate === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
+                    ->set('status', $qb->createNamedParameter($status))
+                    ->set('comment', $qb->createNamedParameter($comment, $comment === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
+                    ->set('version', $qb->createFunction('version + 1'))
+                    ->set('updated_by', $qb->createNamedParameter($actorUid))
+                    ->set('updated_at', $qb->createNamedParameter($now))
+                    ->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$existing['id'], IQueryBuilder::PARAM_INT)))
+                    ->executeStatement();
+                $id = (int)$existing['id'];
+            } else {
+                $qb = $this->db->getQueryBuilder();
+                $qb->insert('flz_bq_lecturer_requests')->values([
+                    'module_id' => $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT),
+                    'run_id' => $qb->createNamedParameter($runId, IQueryBuilder::PARAM_INT),
+                    'module_date' => $qb->createNamedParameter($moduleDate, $moduleDate === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR),
+                    'lecturer_id' => $qb->createNamedParameter($lecturerId, IQueryBuilder::PARAM_INT),
+                    'status' => $qb->createNamedParameter($status),
+                    'comment' => $qb->createNamedParameter($comment, $comment === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR),
+                    'version' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+                    'created_by' => $qb->createNamedParameter($actorUid),
+                    'created_at' => $qb->createNamedParameter($now),
+                    'updated_by' => $qb->createNamedParameter($actorUid),
+                    'updated_at' => $qb->createNamedParameter($now),
+                ])->executeStatement();
+                $id = (int)$qb->getLastInsertId();
+            }
+            $this->db->commit();
+            return $this->request($id);
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
     private function one(string $table, int $id, callable $mapper, string $missingMessage): array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')->from($table)
@@ -250,19 +421,33 @@ final class TeachingRepository implements TeachingStore {
             'nextcloudUid' => $row['nextcloud_uid'] === null ? null : (string)$row['nextcloud_uid'],
             'displayName' => $row['display_name'] === null ? null : (string)$row['display_name'],
             'email' => $row['email'] === null ? null : (string)$row['email'],
+            // Z56: Telefonnummer
+            'phone' => ($row['phone'] ?? null) === null ? null : (string)$row['phone'],
             'active' => (bool)$row['active'], 'version' => (int)$row['version'],
         ];
     }
 
     private function mapRequest(array $row): array {
         return [
-            'id' => (int)$row['id'], 'moduleId' => (int)$row['module_id'],
+            'id' => (int)$row['id'],
+            'moduleId' => ($row['module_id'] ?? null) === null ? null : (int)$row['module_id'],
+            // Z59: konkretes Datum des angefragten Moduls
+            'moduleDate' => ($row['module_date'] ?? null) === null ? null : $this->dateValue($row['module_date']),
+            'runId' => ($row['run_id'] ?? null) === null ? null : (int)$row['run_id'],
             'lecturerId' => (int)$row['lecturer_id'], 'status' => (string)$row['status'],
+            'comment' => ($row['comment'] ?? null) === null ? null : (string)$row['comment'],
             'version' => (int)$row['version'],
         ];
     }
 
     private function now(): string {
         return gmdate('Y-m-d H:i:s', $this->clock->getTime());
+    }
+
+    private function dateValue(mixed $value): string {
+        if ($value === null) {
+            return '';
+        }
+        return $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : substr((string)$value, 0, 10);
     }
 }

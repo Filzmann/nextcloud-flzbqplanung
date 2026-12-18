@@ -1,4 +1,5 @@
 (function() {
+    const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((acc, [k, v]) => acc.split('{' + k + '}').join(String(v)), text)
     window.OCA = window.OCA || {};
     window.OCA.FlzBqPlanning = window.OCA.FlzBqPlanning || {};
     window.OCA.FlzBqPlanning.Shared = window.OCA.FlzBqPlanning.Shared || {};
@@ -148,7 +149,7 @@
                 grant.grantedBy,
                 this.formatDate(grant.startsAt),
                 this.formatDate(grant.endsAt),
-                `${this.formatDate(grant.revokedAt || grant.endsAt)} · ${active ? 'aktiv' : (grant.revokedAt ? 'widerrufen' : 'abgelaufen')}`,
+                `${this.formatDate(grant.revokedAt || grant.endsAt)} · ${active ? translate('flzbqplanung', 'aktiv') : (grant.revokedAt ? translate('flzbqplanung', 'widerrufen') : translate('flzbqplanung', 'abgelaufen'))}`,
             ];
             values.forEach(value => {
                 const cell = document.createElement('td');
@@ -180,14 +181,14 @@
                     const row = document.createElement('tr');
                     const cell = document.createElement('td');
                     cell.colSpan = 6;
-                    cell.textContent = 'Noch keine Freigaben protokolliert.';
+                    cell.textContent = translate('flzbqplanung', 'Noch keine Freigaben protokolliert.');
                     row.append(cell);
                     this.history.append(row);
                     return;
                 }
                 state.history.forEach(grant => this.history.append(this.renderGrant(grant)));
             } catch (error) {
-                this.setStatus(error?.message || 'Die Vollzugriffshistorie konnte nicht geladen werden.', true);
+                this.setStatus(error?.message || translate('flzbqplanung', 'Die Vollzugriffshistorie konnte nicht geladen werden.'), true);
             }
         }
 
@@ -200,10 +201,10 @@
             try {
                 await this.api.activate(String(fields.get('targetUid') || '').trim(), Number(fields.get('durationMinutes')));
                 this.form.elements.enabled.checked = false;
-                this.setStatus('Der zeitlich begrenzte Vollzugriff wurde aktiviert.');
+                this.setStatus(translate('flzbqplanung', 'Der zeitlich begrenzte Vollzugriff wurde aktiviert.'));
                 await this.load();
             } catch (error) {
-                this.setStatus(error?.message || 'Der Vollzugriff konnte nicht aktiviert werden.', true);
+                this.setStatus(error?.message || translate('flzbqplanung', 'Der Vollzugriff konnte nicht aktiviert werden.'), true);
             }
         }
 
@@ -215,11 +216,11 @@
             button.disabled = true;
             try {
                 await this.api.revoke(button.dataset.revokeUid);
-                this.setStatus('Der Vollzugriff wurde widerrufen.');
+                this.setStatus(translate('flzbqplanung', 'Der Vollzugriff wurde widerrufen.'));
                 await this.load();
             } catch (error) {
                 button.disabled = false;
-                this.setStatus(error?.message || 'Der Vollzugriff konnte nicht widerrufen werden.', true);
+                this.setStatus(error?.message || translate('flzbqplanung', 'Der Vollzugriff konnte nicht widerrufen werden.'), true);
             }
         }
     }

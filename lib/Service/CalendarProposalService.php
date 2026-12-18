@@ -69,13 +69,28 @@ final class CalendarProposalService {
             return ['proposal' => null, 'calendar' => $calendar];
         }
 
+        $fallback = null;
         try {
             $proposal = $this->proposals->suggestMonthly($year, $month, $rules, $coverage->calendar);
         } catch (DomainException $error) {
-            if (!$allowMissingProposal) {
-                throw $error;
+            // Z36.3: dokumentierter Fallback — Ferienkriterium (school_holiday) entfernen und
+            // erneut suchen; der Fallback wird im Ergebnis sichtbar gemeldet.
+            try {
+                $proposal = $this->proposals->suggestMonthly(
+                    $year,
+                    $month,
+                    $rules,
+                    $coverage->calendar->withoutType('school_holiday'),
+                );
+                $fallback = 'school_holidays_ignored';
+                $calendar['fallback'] = $fallback;
+                $calendar['message'] .= ' Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.';
+            } catch (DomainException) {
+                if (!$allowMissingProposal) {
+                    throw $error;
+                }
+                return ['proposal' => null, 'calendar' => $calendar, 'error' => $error->getMessage()];
             }
-            return ['proposal' => null, 'calendar' => $calendar, 'error' => $error->getMessage()];
         }
         return [
             'proposal' => [
@@ -85,6 +100,7 @@ final class CalendarProposalService {
                 'rejectedCandidates' => $proposal->rejectedCandidates,
             ],
             'calendar' => $calendar,
+            'fallback' => $fallback,
         ];
     }
 

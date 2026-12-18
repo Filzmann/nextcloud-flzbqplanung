@@ -38,6 +38,8 @@ namespace OCP\DB\QueryBuilder {
             public const PARAM_STR = 2;
             public const PARAM_NULL = 3;
             public const PARAM_DATETIME_IMMUTABLE = 4;
+            public const PARAM_STR_ARRAY = 101;
+            public const PARAM_INT_ARRAY = 102;
         }
     }
 }
@@ -114,9 +116,11 @@ namespace FlzBqPlanning\Tests {
         $groups = new OverlayGateGroups();
         $temporaryAdminAccess = new TemporaryAdminAccessService($session, $groups, $repository, $clock, $logger, new GroupTemporaryAdminAccessManagerPolicy($groups, 'Datenschutzbeauftragte'));
         $authorization = new AuthorizationService($session, $groups, new OverlayGateConfig(), $temporaryAdminAccess);
-        $templates = new CurriculumTemplateRepository($database, $clock);
+        $templates = new CurriculumTemplateRepository($database, $clock, new OverlayGateConfig());
         return new PageController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             new RunRepository($database, $clock, $templates),
             $templates,
             new PlanningSettingsService(new OverlayGateConfig()),
@@ -124,6 +128,11 @@ namespace FlzBqPlanning\Tests {
             new RunService(),
             $authorization,
             $temporaryAdminAccess,
+            new \OCA\FlzBqPlanning\Service\IbfSyncService(
+                new \OCA\FlzBqPlanning\Repository\IbfSyncRepository($database, $clock),
+                $logger,
+            ),
+            new \OCA\FlzBqPlanning\Service\LecturerOverviewService(),
         );
     }
 

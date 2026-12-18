@@ -16,8 +16,8 @@ final class PlanningRules {
         if ($workdayCount < 1 || $workdayCount > 30) {
             throw new DomainException('Die BQ-Dauer muss zwischen 1 und 30 Arbeitstagen liegen.');
         }
-        if ($startWeekday < 1 || $startWeekday > 5) {
-            throw new DomainException('Der BQ-Start muss auf einen Arbeitstag von Montag bis Freitag fallen.');
+        if ($startWeekday < 1 || $startWeekday > 6) {
+            throw new DomainException('Der BQ-Start muss zwischen Montag (1) und Samstag (6) liegen; Sonntag ist kein BQ-Start.');
         }
         if ($reflectionMonthOffsets === []
             || count(array_unique($reflectionMonthOffsets)) !== count($reflectionMonthOffsets)) {

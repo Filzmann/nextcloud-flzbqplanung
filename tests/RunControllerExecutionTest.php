@@ -46,16 +46,18 @@ function runControllerFixture(?AuthorizationService $authorization = null): arra
     $database = new InMemoryDatabase();
     $config = new RunControllerConfig();
     $logger = new ProposalControllerLogger();
-    (new CurriculumTemplateRepository($database, new RepositoryClock()))->save('Basisqualifizierung', [
+    (new CurriculumTemplateRepository($database, new RepositoryClock(), new RunControllerConfig()))->save('Basisqualifizierung', [
         ['moduleKey' => 'grundlagen', 'title' => 'Grundlagen', 'minutes' => 120],
     ], 0, 'planner-a');
     return [
         new RunController(
-            new class implements IRequest {},
+            new class implements IRequest {
+                public function getParam(string $key, mixed $default = null): mixed { return $default; }
+            },
             new RunRepository(
                 $database,
                 new RepositoryClock(),
-                new CurriculumTemplateRepository($database, new RepositoryClock()),
+                new CurriculumTemplateRepository($database, new RepositoryClock(), new RunControllerConfig()),
             ),
             new RunService(),
             new PlanningSettingsService($config),
@@ -72,15 +74,15 @@ TestRunner::test('run controller executes the complete protected draft lifecycle
 
     $settings = $controller->settings();
     assertSame(200, $settings->status);
-    assertSame(7, $settings->data['data']['workdayCount']);
+    assertSame(10, $settings->data['data']['workdayCount']); // Z22: Default workday_count ist 10
     $updatedSettings = $controller->updateSettings(7, 5, 10, [1, 3, 4], ['2026-05-15']);
     assertSame(['2026-05-15'], $updatedSettings->data['data']['bridgeDays']);
 
-    $created = $controller->create('BQ Herbst', '2026-09-04', '2026-09-14', 10);
+    $created = $controller->create('BQ Herbst', '2026-09-04', '2026-09-11', 10);
     assertSame(200, $created->status);
     $runId = $created->data['data']['id'];
 
-    $updated = $controller->update($runId, 'BQ Herbst 2026', '2026-09-04', '2026-09-14', 9, 1);
+    $updated = $controller->update($runId, 'BQ Herbst 2026', '2026-09-04', '2026-09-11', 9, 1);
     assertSame(2, $updated->data['data']['version']);
 
     $snapshot = $controller->list()->data['data'][0]['modules'][0];
@@ -123,13 +125,13 @@ TestRunner::test('run controller denies mutations before execution and classifie
     );
     [$denied, $deniedDatabase] = runControllerFixture($deniedAuthorization);
     $beforeDenied = $deniedDatabase->rows;
-    $forbidden = $denied->create('Nicht erlaubt', '2026-09-04', '2026-09-14', 10);
+    $forbidden = $denied->create('Nicht erlaubt', '2026-09-04', '2026-09-11', 10);
     assertSame(403, $forbidden->status);
     assertSame($beforeDenied, $deniedDatabase->rows);
 
     [$controller, $database, $logger] = runControllerFixture();
     $beforeInvalid = $database->rows;
-    $invalid = $controller->create('Ungültig', '2026-09-04', '2026-09-14', 11);
+    $invalid = $controller->create('Ungültig', '2026-09-04', '2026-09-11', 11);
     assertSame(422, $invalid->status);
     assertSame($beforeInvalid, $database->rows);
 

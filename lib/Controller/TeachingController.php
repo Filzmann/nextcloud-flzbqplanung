@@ -7,10 +7,13 @@ namespace OCA\FlzBqPlanning\Controller;
 use DomainException;
 use OCA\FlzBqPlanning\AppInfo\Application;
 use OCA\FlzBqPlanning\Exception\AccessDeniedException;
+use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Contract\TeachingStore;
 use OCA\FlzBqPlanning\Service\TeachingService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\InternalPfkDirectory;
+use OCA\FlzBqPlanning\Service\MailTemplateService;
+use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -29,7 +32,8 @@ final class TeachingController extends Controller {
         private AuthorizationService $authorization,
         private InternalPfkDirectory $internalPfkDirectory,
         private LoggerInterface $logger,
-        private ?IL10N $l10n = null
+        private ?IL10N $l10n = null,
+        private ?PlanningSettingsService $settings = null
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -59,16 +63,31 @@ final class TeachingController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function createLecturer(string $kind, string $nextcloudUid, string $displayName, string $email): JSONResponse {
+    public function createLecturer(string $kind, string $nextcloudUid, string $displayName, string $email, string $phone = ''): JSONResponse {
         $capability = trim($kind) === 'internal' ? AuthorizationService::PFK_POOL : AuthorizationService::TEACHING;
-        return $this->respond($capability, function () use ($kind, $nextcloudUid, $displayName, $email): array {
+        return $this->respond($capability, function () use ($kind, $nextcloudUid, $displayName, $email, $phone): array {
             $nextcloudUid = trim($nextcloudUid);
             if (trim($kind) === 'internal') {
                 $this->internalPfkDirectory->assertSelectable($nextcloudUid);
             }
             return ['id' => $this->service->createLecturer(
-                $this->store, $kind, $nextcloudUid, $displayName, $email, $this->actorUid(),
+                $this->store, $kind, $nextcloudUid, $displayName, $email, $this->actorUid(), $phone,
             )];
+        });
+    }
+
+    /** Z56: Dozentin bearbeiten (Name/E-Mail/Telefon) — Capability je nach Typ wie updateLecturerStatus. */
+    #[NoAdminRequired]
+    public function updateLecturer(int $id, string $displayName, string $email, string $phone, int $version): JSONResponse {
+        return $this->respond(AuthorizationService::TEACHING, function () use ($id, $displayName, $email, $phone, $version): array {
+            $lecturer = $this->store->lecturer($id);
+            $requiredCapability = ($lecturer['kind'] ?? null) === 'internal'
+                ? AuthorizationService::PFK_POOL
+                : AuthorizationService::TEACHING;
+            $this->authorization->requireCapability($requiredCapability);
+            return $this->service->updateLecturer(
+                $this->store, $id, $displayName, $email, $phone, $version, $this->actorUid(),
+            );
         });
     }
 
@@ -119,6 +138,41 @@ final class TeachingController extends Controller {
         ));
     }
 
+    /** Z54: Zuordnung Dozentin×Durchlauf setzen (geplant/angefragt/eingebucht + Kommentar). */
+    #[NoAdminRequired]
+    public function setAssignment(int $id, int $lecturerId, string $status, string $comment = ''): JSONResponse {
+        return $this->respond(AuthorizationService::TEACHING, fn (): array => $this->service->setRunAssignment(
+            $this->store, $id, $lecturerId, $status, $comment, $this->actorUid(),
+        ));
+    }
+
+    /** Z59: Zuordnung Dozentin×Modul mit konkretem Termin setzen (geplant/angefragt/eingebucht + Kommentar). */
+    #[NoAdminRequired]
+    public function setModuleAssignment(int $id, int $moduleId, int $lecturerId, string $status, string $comment = ''): JSONResponse {
+        return $this->respond(AuthorizationService::TEACHING, fn (): array => $this->service->setModuleAssignment(
+            $this->store, $moduleId, $lecturerId, $status, $comment, $this->actorUid(),
+        ));
+    }
+
+    /** Z63: Eine Anfrage über mehrere Module (plural) — Z62-Regel pro Modul wird im Service enforced. */
+    #[NoAdminRequired]
+    public function setModuleAssignments(int $id, array $moduleIds, int $lecturerId, string $status, string $comment = ''): JSONResponse {
+        return $this->respond(AuthorizationService::TEACHING, fn (): array => $this->service->setModuleAssignments(
+            $this->store, $moduleIds, $lecturerId, $status, $comment, $this->actorUid(),
+        ));
+    }
+
+    /** Z63: Mail-Preview (Template + Platzhalter serverseitig substituiert, Termine de-DE) für das Compose-Overlay. */
+    #[NoAdminRequired]
+    public function mailPreview(int $lecturerId, array $moduleIds, string $template = ''): JSONResponse {
+        // Z63: leeres Template -> gespeichertes AppConfig-Template (Tab „Mailvorlagen") verwenden
+        $stored = $this->settings?->getMailTemplate() ?? '';
+        $effective = $template !== '' ? $template : ($stored !== '' ? $stored : null);
+        return $this->respond(AuthorizationService::TEACHING, fn (): array => (new MailTemplateService())->buildPreview(
+            $this->store, $lecturerId, $moduleIds, $effective,
+        ));
+    }
+
     private function actorUid(): string {
         return $this->authorization->actorUid();
     }
@@ -126,6 +180,9 @@ final class TeachingController extends Controller {
     private function respond(string $capability, callable $callback): JSONResponse {
         try {
             return new JSONResponse(['data' => $this->authorization->execute($capability, $callback)]);
+        } catch (ConflictException $error) {
+            // Z62: fachlicher Konflikt (z. B. Modul bereits anderer Dozentin zugeordnet) -> 409
+            return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_CONFLICT);
         } catch (AccessDeniedException $error) {
             return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);
         } catch (DomainException $error) {

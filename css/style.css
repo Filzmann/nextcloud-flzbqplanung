@@ -205,6 +205,23 @@
     margin-top: 28px;
 }
 
+/* Z39: integrierte Jahresübersicht — Durchlauf-Liste + Jahrestabelle in einer Sektion */
+.bq-year-overview {
+    margin-top: 0;
+}
+
+.bq-year-table-title {
+    margin: 20px 0 8px;
+    font-size: 1em;
+}
+
+/* Planungsbereich unter der zentralen Durchlauf-Uebersicht */
+.bq-planning {
+    margin-top: 28px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+}
+
 .bq-run {
     margin-bottom: 16px;
 }
@@ -255,6 +272,12 @@
     text-align: start;
 }
 
+/* Z58: Dozentinnen-Übersicht — alle Zellen oben ausrichten (mehrzeilige Zuordnungs-Zellen) */
+.bq-lecturers-table th,
+.bq-lecturers-table td {
+    vertical-align: top;
+}
+
 .bq-module-form {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     align-items: end;
@@ -272,3 +295,846 @@
     }
 }
 .flz-room-title-row,.recr-title-row,.bq-title-row,.data-protection-title-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+
+/* IBF-Stammdatenformular: klar gegliederte semantische Gruppen (fieldset/legend),
+   volle Breite je Gruppe. Bestehende IDs/Labels/data-Attribute unverändert. */
+#bq-ibf-fortbildung-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+#bq-ibf-fortbildung-form .bq-ibf-group {
+    margin: 0;
+    padding: 0.6em 1em 1em;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: var(--border-radius, 4px);
+}
+
+#bq-ibf-fortbildung-form .bq-ibf-group legend {
+    font-weight: bold;
+    padding: 0 0.4em;
+}
+
+#bq-ibf-fortbildung-form .bq-ibf-field-full {
+    grid-column: 1 / -1;
+}
+
+#bq-ibf-fortbildung-form .bq-ibf-group p {
+    margin: 0 0 0.6em;
+}
+
+#bq-ibf-fortbildung-form .bq-ibf-group p:last-child {
+    margin-bottom: 0;
+}
+
+/* Rahmendaten: kompakte Zeile schmaler Felder, gleiche Höhe */
+.bq-ibf-rahmendaten {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0 1em;
+    align-items: end;
+}
+
+.bq-ibf-rahmendaten p {
+    margin: 0;
+}
+
+.bq-ibf-sichtbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+/* Terminblöcke: volle Breite, jeder Block EINE Zeile (Datum | Beginn | Ende | Entfernen) */
+.bq-ibf-termin-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5em;
+    align-items: flex-end;
+    margin-bottom: 0.5em;
+}
+
+.bq-ibf-termin-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    margin: 0;
+}
+
+.bq-ibf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.bq-ibf-rte-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em;
+    margin-bottom: 0.25em;
+}
+
+/* Z64: NC-Core (server.css) setzt div[contenteditable="true"] { width: 130px } —
+   Spezifität (0,1,1) schlägt reine Klasse (0,1,0). Deshalb Regel für ALLE RTEs mit
+   hoeherer Spezifitaet (0,2,1) (Z63-RTE im eigenen Tab war dadurch nur 130px breit). */
+div.bq-ibf-rte[contenteditable="true"] {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 5em;
+    padding: 0.4em 0.6em;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: var(--border-radius, 4px);
+    background: var(--color-main-background, #fff);
+}
+
+/* Z64: Mail-Template-Karte im Einstellungen-Tab nimmt die volle Kartenbreite ein */
+.bq-mail-template-card {
+    grid-column: 1 / -1;
+}
+
+.bq-ibf-rte:focus-visible,
+.bq-ibf-rte-toolbar button:focus-visible,
+.bq-ibf-termin-row button:focus-visible,
+.bq-ibf-termin-row input:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+
+@media (max-width: 700px) {
+    .bq-ibf-rahmendaten {
+        grid-template-columns: 1fr;
+    }
+
+    .bq-ibf-termin-row {
+        flex-wrap: wrap;
+    }
+}
+
+/* IBF-Tab: Ansichts-Umschaltung (Übersicht/Formular/Teilnehmerverwaltung/Anmeldungen) */
+.bq-ibf-topnav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+}
+
+#bq-panel-ibf section[data-ibf-view-panel][hidden] {
+    display: none;
+}
+
+#bq-panel-ibf tr[hidden] {
+    display: none;
+}
+
+/* IBF-Übersicht: platzsparende Icon-Buttons (Bedeutung per aria-label/title, nicht nur Farbe) */
+.bq-ibf-actions-cell {
+    white-space: nowrap;
+}
+
+.bq-ibf-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-right: 4px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius, 4px);
+    background: transparent;
+    cursor: pointer;
+}
+
+.bq-ibf-icon-btn:hover {
+    border-color: var(--color-border-dark, #ccc);
+    background: var(--color-background-hover, #f5f5f5);
+}
+
+.bq-ibf-icon-btn:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+
+.bq-ibf-icon-btn-danger:hover {
+    background: var(--color-error-background, #f9e5e5);
+}
+
+/* Archiv-Markierung in der Anmeldungs-Gesamtübersicht (nach Soft-Delete) */
+.bq-ibf-anmeldung-archived {
+    opacity: 0.65;
+}
+.bq-ibf-anmeldung-archived td:first-child {
+    font-style: italic;
+}
+
+/* Vorlagen-Planer: Wochenansicht + Modul-Pool (Drag & Drop + Tastatur) */
+.bq-planer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: stretch;
+}
+/* Linke Spalte: "Neues Modul"-Button ganz oben, darunter der Modul-Pool */
+.bq-planer-side {
+    flex: 0 0 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    transition: flex-basis 0.15s ease;
+}
+.bq-planer-side-collapsed,
+.bq-planer-side:has(.bq-planer-pool:not([open])) {
+    flex-basis: 44px;
+}
+.bq-planer-new-btn {
+    width: 100%;
+}
+/* Eingeklappter Zustand: Neu-Button schrumpft auf Icon-Breite (Plus-Zeichen),
+   damit die 44px-Collapse-Leiste nicht durch den Button-Text aufgezogen wird.
+   Der Button-Text bleibt im Accessibility-Tree erhalten (font-size blendet nur visuell aus). */
+.bq-planer-side-collapsed .bq-planer-new-btn,
+.bq-planer-side:has(.bq-planer-pool:not([open])) .bq-planer-new-btn {
+    min-width: 0;
+    padding: 6px 0;
+    font-size: 0;
+    line-height: 1;
+}
+.bq-planer-side-collapsed .bq-planer-new-btn::after,
+.bq-planer-side:has(.bq-planer-pool:not([open])) .bq-planer-new-btn::after {
+    content: '+';
+    font-size: 20px;
+    font-weight: bold;
+}
+.bq-planer-pool,
+.bq-planer-day {
+    min-width: 180px;
+    flex: 1 1 180px;
+    border: 1px dashed var(--color-border-dark, #ccc);
+    border-radius: 6px;
+    padding: 8px;
+    min-height: 80px;
+}
+.bq-planer-pool {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-style: solid;
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Eingeklappter Pool kollabiert auf eine schmale vertikale Leiste am linken Planerrand
+   (direkt neben der Zeitachse, volle Hoehe des Planers), Klick klappt wieder auf. */
+.bq-planer-pool:not([open]) {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 8px 4px;
+    overflow: hidden;
+}
+.bq-planer-pool:not([open]) > summary {
+    height: 100%;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+}
+.bq-planer-pool:not([open]) > summary::before {
+    content: none;
+    margin: 0;
+}
+.bq-planer-pool:not([open]) .bq-planer-pool-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+}
+.bq-planer-pool > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 2px 0;
+    border-radius: 4px;
+}
+.bq-planer-pool > summary::-webkit-details-marker {
+    display: inline-block;
+}
+.bq-planer-pool > summary::before {
+    content: '\25B8'; /* auf/zu-Dreieck */
+    display: inline-block;
+    margin-right: 4px;
+    transition: transform 0.15s ease;
+}
+.bq-planer-pool[open] > summary::before {
+    transform: rotate(90deg);
+}
+.bq-planer-pool > summary:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+.bq-planer-pool-title {
+    font-weight: bold;
+    font-size: 0.9em;
+}
+.bq-planer-day h3 {
+    margin: 0 0 6px;
+    font-size: 0.9em;
+}
+/* Titelfeld oben im Vorlagen-Tab: normaler Dokumentfluss, kein Overlap */
+/* Z17: kompakte Kopfzeile im Vorlagen-Tab — Dropdown + Meta + Titelfeld in einer Zeile */
+#bq-panel-templates > section {
+    margin-bottom: 10px;
+}
+#bq-panel-templates h2 {
+    margin: 0 0 4px;
+}
+.bq-templates-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 2px 0 6px;
+}
+.bq-templates-bar form {
+    display: flex;
+    flex-wrap: nowrap; /* Z35: eine Zeile — Titel-Input + Speichern-Button inline rechts */
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+.bq-template-meta {
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+.bq-template-title-form {
+    margin-bottom: 0;
+}
+/* Z35: Titel-Input waechst, Speichern-Button steht inline rechts in derselben Zeile */
+.bq-template-title-form label {
+    flex: 0 0 auto;
+}
+.bq-template-title-form input[name="title"] {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+.bq-template-title-form button[type="submit"] {
+    flex: 0 0 auto;
+}
+.bq-planer-card {
+    margin-top: 4px;
+    padding-top: 8px;
+}
+.bq-template-title-row label {
+    font-weight: bold;
+}
+.bq-template-version {
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+}
+/* Wochentabelle scrollt horizontal nur innerhalb des inneren Wrappers */
+.bq-planer-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 6px;
+    flex: 3 1 480px;
+    min-width: 0;
+}
+.bq-planer-scroll:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+/* Tageskopf mit Uhrzeiten (Pattern an flzcalendar week-table/calendar-cell angelehnt) */
+.bq-planer-day-times {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 6px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    background: var(--color-background-dark, #f7f7f7);
+    font-size: 0.8em;
+}
+.bq-planer-day-times label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+}
+.bq-planer-day-times input[type="time"] {
+    width: 6.2em;
+    padding: 1px 3px;
+    font-size: 1em;
+}
+
+/* Wochentabelle wie in flzcalendar (week-table/calendar-cell-Pattern):
+   Zeitachse links, Tage als Spalten, Sonntag dünn/abgesetzt. */
+.bq-planer-week {
+    display: grid;
+    grid-template-columns: 52px repeat(6, minmax(120px, 1fr)) minmax(44px, 0.4fr);
+    gap: 4px;
+    min-width: 760px; /* ensures horizontal scroll inside .bq-planer-scroll on narrow cards */
+    align-items: start;
+}
+/* Header-Zeile spannt ueber ALLE Spalten (grid-column 1 / -1 via display:contents + Auto-Placement Zeile 1);
+   die Zeitlegende (bq-planer-time-axis) liegt darunter in Zeile 2, Spalte 1 — keine L-Kante mehr. */
+.bq-planer-week-head {
+    display: contents;
+}
+.bq-planer-head-axis {
+    padding: 6px 6px 4px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: 6px 6px 0 0;
+    border-bottom: 1px solid var(--color-border, #ddd);
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Mehrere Wochen-Zeilen bei Kursdauer > 7 Tage: untereinander, mit Abstand. */
+.bq-planer-week + .bq-planer-week {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border, #ddd);
+}
+/* Spalten jenseits der Kursdauer (day_index > workdayCount): abgesetzt, nicht belegbar. */
+.bq-planer-day-beyond {
+    opacity: 0.45;
+}
+.bq-planer-day-index {
+    font-size: 0.75em;
+    font-weight: normal;
+    color: var(--color-text-maxcontrast, #666);
+    margin-left: 4px;
+}
+.bq-planer-time-axis {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    align-self: stretch; /* Z16: volle Hoehe der Tabellenzeile (nicht-lineare Skala) */
+    background: var(--color-main-background, #fff);
+}
+.bq-planer-hour-label {
+    position: absolute;
+    left: 0;
+    right: 4px;
+    transform: translateY(-50%);
+    font-size: 0.72em;
+    line-height: 1;
+    color: var(--color-text-maxcontrast, #767676);
+    border-top: 1px solid var(--color-border, #ddd);
+    padding-top: 1px;
+}
+.bq-planer-day {
+    min-width: 0;
+    flex: none;
+    border: 1px dashed var(--color-border-dark, #ccc);
+    border-radius: 6px;
+    padding: 0;
+    min-height: 80px;
+    overflow: hidden;
+}
+.bq-planer-day-head {
+    padding: 6px 6px 4px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    border-radius: 6px 6px 0 0;
+    border-bottom: 1px solid var(--color-border, #ddd);
+    background: var(--color-background-dark, #f7f7f7);
+}
+/* Body-Spalte (.bq-planer-day) schliesst nahtlos unter dem Header an */
+.bq-planer-week .bq-planer-day {
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+}
+.bq-planer-day-span.bq-planer-day-head,
+.bq-planer-day-sunday.bq-planer-day-head,
+.bq-planer-day-beyond.bq-planer-day-head {
+    border-bottom-color: var(--color-border, #ddd);
+}
+.bq-planer-day-head h3 {
+    margin: 0 0 4px;
+    font-size: 0.85em;
+}
+.bq-planer-day-canvas {
+    position: relative;
+    /* Z16: kompakte, nicht-lineare Anordnung (flzcalendar-artig) — Bloecke stapeln sich
+       als eigene Zeilen (feste kompakte Hoehe, minimaler Abstand), statt linear pro Minute.
+       Das Stundenraster bleibt als dezentes Hintergrundmuster erhalten. */
+    display: block; /* Z22: Anker (position: relative) fuer die absolut positionierten Modul-Bloecke */
+    position: relative;
+    padding: 2px;
+    min-height: 160px;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--color-border, #e5e5e5) 59px, var(--color-border, #e5e5e5) 60px);
+}
+.bq-planer-day-canvas[data-planer-disabled="1"] {
+    background-color: var(--color-background-dark, #f0f0f0);
+}
+/* Z26: Ghost-Marker an der eingerasteten Position waehrend des vertikalen Drags
+   (halbtransparent, dezenter gestrichelter Rahmen; pointer-events:none, damit er kein Drop-Ziel ist) */
+.bq-planer-ghost {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    border: 2px dashed var(--color-primary-element, #0082c9);
+    background: rgba(0, 130, 201, 0.12);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 6; /* Z33: Ghost liegt UEBER dem gezogenen Block (drag-source z-index 2, normaler Block 1) */
+    padding: 2px 4px;
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--color-primary-element, #0082c9);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.bq-planer-module.bq-planer-block {
+    position: absolute; /* Z22: vertikale Position (top, per JS) bildet die Startzeit ab; Anker fuer die Chevron-Streifen */
+    z-index: 1; /* Z33: Stacking-Basis — Ghost (6) und Drag-Source (2) liegen darueber */
+    left: 2px;
+    right: 2px;
+    min-height: 52px; /* Z27: Platz fuer zwei Zeilen (Titel + Zeit voll lesbar) */
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    font-size: 0.78em;
+    padding-top: 13px;    /* Platz fuer die Zeit-Chevron-Streifen an oberer/unterer Kante */
+    padding-right: 3px;
+    padding-bottom: 13px;
+    padding-left: 3px;
+    gap: 3px;
+    border-radius: 4px;
+    cursor: grab;
+}
+/* Z33: waehrend des Drags gezogener Block halbtransparent — der Ghost-Marker (z-index 6)
+   bleibt darueber voll sichtbar, der Block scheint durch */
+.bq-planer-module.bq-planer-drag-source {
+    opacity: 0.6;
+    z-index: 2;
+}
+/* Z16: dreieckige Chevron-Zeit-Buttons als schmale volle-breite Streifen an den Block-Kanten */
+.bq-planer-module.bq-planer-block button.bq-planer-time-btn {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 12px;
+    min-height: 0; /* NC-Core setzt min-height: var(--default-clickable-area) auf alle <button> — Streifen bleibt schmal */
+    margin: 0;     /* kein Core-Button-Margin: Streifen liegt exakt an der Block-Kante */
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-maxcontrast, #767676);
+}
+.bq-planer-block .bq-planer-time-btn-up { top: 0; }
+.bq-planer-block .bq-planer-time-btn-down { bottom: 0; }
+.bq-planer-block .bq-planer-time-btn:hover { background: var(--color-background-hover, rgba(0, 0, 0, 0.06)); color: var(--color-main-text, #222); }
+.bq-planer-block .bq-planer-time-btn:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: -2px;
+}
+.bq-planer-chevron {
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 12px solid transparent;  /* sehr breites Dreieck */
+    border-right: 12px solid transparent;
+}
+.bq-planer-chevron-up { border-bottom: 7px solid currentColor; }
+.bq-planer-chevron-down { border-top: 7px solid currentColor; }
+/* Z27: ZWEI Textzeilen im Block — Zeile 1 TITEL (einzeilig, Ellipsis erlaubt, nie Breite 0),
+   Zeile 2 ZEIT „HH:MM–HH:MM · N Min.“ (nowrap, vollstaendig lesbar, nie abgeschnitten). */
+/* Z45.2: Titel-Zeile teilt sich Titel- und Dozentinnen-Label (eine Zeile, Ellipsis) */
+.bq-planer-module-titlerow { display: flex; align-items: baseline; min-width: 0; overflow: hidden; }
+.bq-planer-module-titlerow .bq-planer-module-title { flex: 1 1 auto; min-width: 0; }
+.bq-planer-block .bq-planer-module-line {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    line-height: 1.25;
+}
+.bq-planer-block .bq-planer-module-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+/* Z45.2: kleines Dozentinnen-Label im Modul-Block/Pool-Chip (dezenter Hinweis) */
+.bq-planer-module-lecturer { font-size: 0.72em; opacity: 0.75; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; margin-left: 2px; }
+.bq-planer-module-lecturer[hidden] { display: none; }
+.bq-planer-block .bq-planer-module-time {
+    display: block;
+    white-space: nowrap;   /* Z27: Zeit wird nie per Ellipsis abgeschnitten */
+    overflow: visible;
+    text-overflow: clip;
+    font-weight: 600;
+}
+/* Z18: kompaktere Neben-Elemente im Block, damit der Textzeile mehr Platz bleibt */
+.bq-planer-block .bq-planer-chip {
+    width: 10px;
+    height: 10px;
+}
+.bq-planer-block .bq-ibf-icon-btn {
+    width: 22px;
+    height: 22px;
+    min-height: 0; /* NC-Core setzt min-height auf <button> — Icon-Button im Block bleibt schmal */
+    margin-right: 0;
+}
+.bq-planer-module-time {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-maxcontrast, #767676);
+    white-space: nowrap;
+}
+.bq-planer-module {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    margin-bottom: 6px;
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 6px;
+    background: var(--color-background-hover, #fafafa);
+    cursor: grab;
+}
+.bq-planer-module:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+.bq-planer-chip {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border-dark, #999);
+    background: transparent;
+    flex: 0 0 auto;
+}
+.bq-planer-module-title {
+    flex: 1 1 auto;
+    min-width: 80px;
+}
+.bq-planer-module select,
+.bq-planer-module button {
+    flex: 0 0 auto;
+}
+#bq-planer-dialog {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 10000;
+}
+#bq-planer-dialog[hidden] {
+    display: none;
+}
+#bq-planer-dialog .bq-card {
+    max-width: 480px;
+    width: calc(100% - 32px);
+    background: var(--color-main-background, #fff);
+}
+
+/* IBF: Kategorie-Chip mit Farbe in der Übersicht (Bedeutung nicht nur Farbe) */
+.bq-ibf-kat-chip {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-dark, #ccc);
+    font-size: 0.85em;
+    color: var(--color-main-text, #222);
+    background: var(--color-background-hover, #f5f5f5);
+}
+
+/* Vorlagen-Planer: BQ-Spanne markieren, Sonntag dünn/abgesetzt (kein Drop-Ziel) */
+.bq-planer-day-span {
+    border-style: solid;
+    border-color: var(--color-primary, #2271b1);
+    background: var(--color-primary-light, #e7f0fa);
+}
+.bq-planer-day-sunday {
+    opacity: 0.55;
+    border-style: dotted;
+    background: var(--color-background-dark, #f0f0f0);
+}
+.bq-planer-day-sunday .bq-planer-day-canvas {
+    min-height: 120px;
+}
+/* Z51: Samstags-Spalten in beiden Planern (Vorlagen + Run-Editor) dezent farblich
+   abgesetzt — helle Amber-Tönung; Sonntag bleibt dünn/grau (Regel oben). */
+.bq-planer-day-head.bq-planer-day-saturday {
+    background: #f8ecd2;
+}
+.bq-planer-day.bq-planer-day-saturday {
+    background: #fdf6e7;
+    border-color: #e8d9b0;
+}
+.bq-planer-day-saturday .bq-planer-day-canvas {
+    background-color: rgba(233, 167, 0, 0.07);
+}
+.bq-planer-day-canvas.bq-planer-drop-hover {
+    outline: 2px dashed var(--color-primary, #2271b1);
+    outline-offset: -2px;
+}
+
+/* Z19: Preset-Farb-Swatches (NC-Office-Stil) an Farb-Inputs */
+.bq-color-swatches {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+.bq-color-swatch {
+    width: 20px;
+    height: 20px;
+    min-height: 0; /* NC-Core min-height auf <button> neutralisieren */
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-border-dark, #999);
+    border-radius: 50%;
+    cursor: pointer;
+}
+.bq-color-swatch:hover {
+    border-color: var(--color-main-text, #222);
+}
+.bq-color-swatch-selected {
+    outline: 2px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+.bq-color-swatch:focus-visible {
+    outline: 3px solid var(--color-primary, #2271b1);
+    outline-offset: 2px;
+}
+
+/* Z20: Modul zurueck in den Pool ziehen (Pool als Drop-Zone) */
+[data-planer-zone].bq-planer-dragover {
+    outline: 2px dashed var(--color-primary, #2271b1);
+    outline-offset: -2px;
+    background: var(--color-primary-element-light, rgba(34, 113, 177, 0.08));
+}
+/* Im Pool (kein Block) duerfen die Chevron-Zeitstreifen nicht sichtbar sein */
+.bq-planer-module:not(.bq-planer-block) .bq-planer-time-btn {
+    display: none;
+}
+.bq-planer-pool-count {
+    display: inline-block;
+    min-width: 1.4em;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--color-background-dark, #ededed);
+    color: var(--color-text-maxcontrast, #767676);
+    font-size: 0.85em;
+    text-align: center;
+}
+
+/* Z21: Klick-Select eines Modul-Blocks (sichtbarer Ring, exklusiv) */
+.bq-planer-module-selected {
+    outline: 2px solid var(--color-primary, #2271b1);
+    outline-offset: 1px;
+}
+.bq-planer-module-selected::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-primary, #2271b1);
+    flex: 0 0 auto;
+}
+
+/* Z36.2: Run-Curriculum-Editor (Durchlauf bearbeiten) */
+.bq-run-planer { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
+.bq-run-pool { flex: 0 0 180px; min-height: 80px; border: 1px dashed var(--color-border-dark, #ccc); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.bq-run-pool .bq-planer-module { position: static; height: auto; min-height: 32px; }
+.bq-run-scroll { overflow-x: auto; max-width: 100%; }
+.bq-run-planer-grid { display: grid; gap: 6px; width: max-content; min-width: 100%; }
+.bq-run-day { min-height: 120px; border: 1px solid var(--color-border, #ddd); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 4px; }
+.bq-run-day .bq-planer-block { position: static; height: auto; min-height: 44px; }
+
+/* Z37: Overlays (Modal-Dialoge) */
+.bq-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 1000; overflow-y: auto; }
+.bq-overlay[hidden] { display: none; }
+.bq-overlay-dialog { background: var(--color-main-background, #fff); border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.3); padding: 16px 20px; max-width: 1100px; width: 100%; position: relative; }
+.bq-overlay-close { position: absolute; top: 8px; right: 10px; border: none; background: none; font-size: 20px; cursor: pointer; padding: 4px 8px; }
+.bq-overlay-close:focus-visible { outline: 2px solid var(--color-primary, #0082c9); }
+/* Z47: kompakte Kopfzeile des Run-Editors — Schliessen-Button + Haupt-PFK-Form nebeneinander */
+.bq-run-overlay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-right: 36px; margin-bottom: 4px; }
+.bq-run-overlay-head .bq-overlay-close { position: static; order: 2; margin-left: auto; }
+.bq-run-lead-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.bq-run-lead-head label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.bq-run-lead-current { color: var(--color-text-maxcontrast, #767676); font-size: 0.9em; }
+.bq-run-lead-static { margin: 0; color: var(--color-text-maxcontrast, #767676); }
+.bq-planning-actions { display: flex; gap: 8px; }
+
+/* Z45.3: Status in der Jahrestabelle nur als dezenter Nebenhinweis */
+.bq-year-minor-note { opacity: 0.75; font-size: 0.9em; }
+
+/* Z54: Zuordnung Dozentin×BQ in der Dozentinnen-Übersicht (Status-Select + Kommentar + Mailto) */
+.bq-assignment {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+}
+.bq-assignment-label {
+    font-weight: 600;
+    margin-right: 2px;
+}
+.bq-assignment select,
+.bq-assignment input[type="text"] {
+    max-width: 180px;
+}
+.bq-assignment-mail {
+    min-width: 28px;
+    padding: 2px 6px;
+}
+
+/* Z56/Z57: Info-Button (ⓘ) neben dem Namen in der Dozentinnen-Übersicht — oeffnet Info-Overlay */
+.bq-lecturer-cell {
+    position: relative;
+}
+.bq-lecturer-info {
+    min-width: 24px;
+    padding: 0 4px;
+    margin-left: 4px;
+    border-radius: 50%;
+    cursor: help;
+}
+/* Z57: Info/Details laufen als echtes Overlay (bq-overlay), kein Tooltip-Span mehr */
+.bq-lecturer-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 0 0 12px;
+}
+.bq-lecturer-details dt {
+    font-weight: 600;
+}
+.bq-lecturer-details dd {
+    margin: 0;
+}
+.bq-lecturer-kind-toggle {
+    display: flex;
+    gap: 16px;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+}
+.bq-lecturer-kind-toggle legend {
+    float: left;
+    margin-right: 12px;
+}
+.bq-lecturer-info:focus-visible {
+    outline: 2px solid var(--color-primary-element, #0073e6);
+    outline-offset: 1px;
+}

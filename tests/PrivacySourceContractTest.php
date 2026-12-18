@@ -57,4 +57,17 @@ namespace FlzBqPlanning\Tests {
         assertSame(['internal','self'], $connection->builders[2]->bindings);
         assertSame(['internal','self'], $connection->builders[3]->bindings);
     });
+
+    TestRunner::test('BQ privacy source binds IBF registration lookup by e-mail only, bounded, without identity columns', static function (): void {
+        $connection = new PrivacySourceConnection();
+        $rows = (new NextcloudBqPrivacySource($connection))->forRegistration('erika@example.invalid', 10);
+        assertSame(1, count($connection->builders));
+        $builder = $connection->builders[0];
+        assertSame(['erika@example.invalid'], $builder->bindings, 'IBF privacy query must bind the normalized e-mail exactly once');
+        assertTrue($builder->limit === 10, 'IBF privacy query must be bounded by the page limit');
+        foreach (['name','email','display_name','nextcloud_uid'] as $forbidden) {
+            assertTrue(!in_array($forbidden, $builder->selected, true) && !in_array('a.'.$forbidden, $builder->selected, true), "IBF privacy query selects identity field {$forbidden}");
+        }
+        assertSame([], (new NextcloudBqPrivacySource(new PrivacySourceConnection()))->forRegistration('erika@example.invalid', 0), 'limit < 1 yields no query');
+    });
 }

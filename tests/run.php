@@ -34,7 +34,7 @@ if ($coverageTool !== '' && $coverageOutput !== '' && getenv('FLZBQ_COVERAGE_CHI
 
 foreach (['*Test.php', '*/*Test.php'] as $pattern) {
     foreach (glob(__DIR__ . '/' . $pattern) ?: [] as $testFile) {
-        require $testFile;
+        require_once $testFile;
     }
 }
 

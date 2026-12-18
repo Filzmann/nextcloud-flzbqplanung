@@ -42,10 +42,10 @@ namespace FlzBqPlanning\Tests {
         }
     }
 
-    TestRunner::test('planning defaults are seven weekdays from Friday with capacity ten', static function (): void {
+    TestRunner::test('planning defaults are ten weekdays from Friday with capacity ten (Z22: workday_count-Default 10)', static function (): void {
         $settings = new PlanningSettingsService(new MemoryAppConfig());
         $current = $settings->current();
-        assertSame(7, $current['workdayCount']);
+        assertSame(10, $current['workdayCount']);
         assertSame(5, $current['startWeekday']);
         assertSame(10, $current['defaultCapacity']);
         assertSame([1, 3, 4], $current['reflectionMonthOffsets']);
@@ -66,7 +66,8 @@ namespace FlzBqPlanning\Tests {
         assertSame(4, $updated['startWeekday']);
         assertSame(9, $updated['defaultCapacity']);
         assertSame(['2026-01-02', '2026-05-15'], $updated['bridgeDays']);
-        assertSame(5, $config->writes);
+        // Z54: mail_template ist der 6. Schreibzugriff
+        assertSame(6, $config->writes);
 
         $writes = $config->writes;
         assertThrows(
