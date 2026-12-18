@@ -7,6 +7,8 @@ namespace OCA\FlzBqPlanning\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -17,6 +19,11 @@ use OCP\Migration\SimpleMigrationStep;
  * 1 = Vorlage zugewiesen ODER "Leere Vorlage" gewaehlt (Snapshot mit 0 Modulen).
  * Additiv + idempotent; bestehende Daten bleiben unveraendert (Bestand ohne
  * template_id ist legacy und bekommt template_assigned = 0 -> Picker erscheint).
+ *
+ * Z68 (CI Store-Review Dry-Run): Der Backfill darf NICHT in changeSchema laufen —
+ * auf frischer Installation wird das Schema erst nach allen changeSchema-Aufrufen
+ * angewendet, die Tabelle existiert zu diesem Zeitpunkt in der DB noch nicht
+ * ("no such table" -> WARN im nextcloud.log). Deshalb postSchemaChange + Exists-Check.
  */
 final class Version000015Date202612280001 extends SimpleMigrationStep {
     public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
@@ -29,8 +36,6 @@ final class Version000015Date202612280001 extends SimpleMigrationStep {
                 $table->addColumn('template_assigned', Types::SMALLINT, ['notnull' => true, 'default' => 0, 'length' => 1]);
             }
         }
-        // Backfill: Bestand mit template_id gilt als zugewiesen (kein Picker noetig)
-        $this->backfill($output);
 
         // Z43: Run-Modul-Snapshot erhaelt eigene Farbe (VARCHAR(7) NULL) — identische
         // Darstellung wie im Vorlagen-Planer (Farb-Chip); additiv, Bestand bleibt ''.
@@ -44,13 +49,31 @@ final class Version000015Date202612280001 extends SimpleMigrationStep {
         return $schema;
     }
 
+    public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
+        $this->backfill($output);
+    }
+
     /** Bestand mit template_id -> template_assigned = 1 (idempotent). */
     private function backfill(IOutput $output): void {
+        $conn = \OCP\Server::get(IDBConnection::class);
+        // Z68: Schema-Exists-Check gegen information_schema — auf frischer Installation
+        // (oder wenn die Tabelle aus einem Grund fehlt) wird OHNE WARN uebersprungen.
+        $prefix = (string)\OCP\Server::get(IConfig::class)->getSystemValue('dbtableprefix', 'oc_');
+        $exists = (int)$conn->executeQuery(
+            'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            [$prefix . 'flz_bq_runs'],
+        )->fetchOne();
+        if ($exists === 0) {
+            return;
+        }
         try {
-            $conn = \OCP\Server::get(\OCP\IDBConnection::class);
-            $conn->executeStatement('UPDATE oc_flz_bq_runs SET template_assigned = 1 WHERE template_id IS NOT NULL AND template_assigned = 0');
+            $conn->executeStatement('UPDATE ' . $prefix . 'flz_bq_runs SET template_assigned = 1 WHERE template_id IS NOT NULL AND template_assigned = 0');
             $output->info('Z43 backfill: template_assigned=1 fuer Runs mit template_id');
         } catch (\Throwable $e) {
+            // "no such table" (Race/fehlende Tabelle) ist kein Fehler — leise ueberspringen.
+            if (str_contains($e->getMessage(), 'no such table')) {
+                return;
+            }
             $output->warning('Z43 backfill skipped: ' . $e->getMessage());
         }
     }

@@ -15,6 +15,8 @@ namespace OCP\DB\QueryBuilder {
             public const PARAM_STR = 2;
             public const PARAM_NULL = 3;
             public const PARAM_DATETIME_IMMUTABLE = 4;
+            public const PARAM_STR_ARRAY = 101;
+            public const PARAM_INT_ARRAY = 102;
         }
     }
 }

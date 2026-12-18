@@ -410,6 +410,9 @@ const app = {
         if (selector === '[data-planer-dialog-close]') return [planerDialogCloseBtn]
         if (selector === '[data-planer-form] [data-planer-module-delete]') return [planerModuleDeleteBtn]
         if (selector === '[data-planer-form] [name="color"]') return [planerForm.fields.color]
+        // IBF-Tab (ibf.js)
+        if (selector === '[data-ibf-view-panel]') return Object.values(ibfViewPanels)
+        if (selector === '[data-ibf-view]') return [...ibfViewBtns, ibfViewNewBtn]
         return []
     },
     querySelector(selector) {
@@ -454,6 +457,14 @@ const app = {
             }
             return null
         }
+        // IBF-Tab (ibf.js)
+        if (selector === '[data-ibf-pull]') return ibfPullBtn
+        if (selector === '[data-ibf-fortbildung-form]') return ibfForm
+        if (selector === '[data-ibf-termine]') return ibfTermineBox
+        if (selector === '[data-ibf-teilnehmer-rows]') return ibfTeilnehmerRows
+        if (selector === '[data-ibf-form-reset]') return ibfFormResetBtn
+        if (selector === '[data-ibf-filter="fortbildung"]') return ibfFilterFb
+        if (selector === '[data-ibf-filter="status"]') return ibfFilterStatus
         if (selector.startsWith('#')) return panels.find(panel => panel.id === selector.slice(1)) ?? null
         return selector === '.bq-tab-panel:not([hidden]) .bq-table-wrap' ? tableWrap : null
     },
@@ -494,34 +505,66 @@ globalThis.document = {
         if (id === 'bq-pfk-candidates') return pfkOptions
         if (id === 'bq-pfk-search-status') return pfkStatus
         if (id === 'bq-runs-months') return bqRunsMonths
+        // IBF-Tab (ibf.js)
+        if (id === 'bq-ibf-pull-status') return ibfPullStatus
+        if (id === 'bq-ibf-form-status') return ibfFormStatus
+        if (id === 'bq-ibf-teilnehmer-title') return ibfTeilnehmerTitle
+        if (id === 'bq-ibf-overview-count') return ibfOverviewCount
+        if (id === 'bq-ibf-overview-empty') return ibfOverviewEmpty
+        if (id === 'bq-ibf-anmeldungen-count') return ibfAnmeldungenCount
         return null
     },
+    execCommand() { return true },
     createElement(tagName) {
-        return {
+        const el = {
             tagName,
             children: [],
             textContent: '',
+            innerHTML: '',
             style: {},
             dataset: {},
             listeners: new Map(),
             attributes: new Map(),
             append(...children) { this.children.push(...children) },
+            appendChild(c) { this.children.push(c); this.lastElementChild = c; return c },
             addEventListener(type, callback) { this.listeners.set(type, callback) },
             removeEventListener(type, callback) {
                 if (this.listeners.get(type) === callback) this.listeners.delete(type)
             },
             setAttribute(name, value) { this.attributes.set(name, value) },
+            getAttribute(name) { return this.attributes.get(name) ?? null },
             remove() { this.removed = true },
-            querySelector() { return null },
+            // IBF: terminRow()/renderTeilnehmer() fragen Felder/Zellen ab
+            querySelector(sel) {
+                if (tagName === 'tr') return null
+                return ibfField()
+            },
+            querySelectorAll() { return [] },
             insertBefore(child, ref) { this.children.push(child) },
             focus() { this.focused = true },
         }
+        // IBF renderTeilnehmer setzt tr.innerHTML mit 3 <td> und greift auf children[0..2] zu
+        if (tagName === 'tr' && globalThis.flzIbfTrCells) el.children = [{ textContent: '' }, { textContent: '' }, { textContent: '' }]
+        return el
     },
 }
 globalThis.OC = {
     requestToken: 'csrf-token',
     generateUrl: value => `/nextcloud${value}`,
+    dialogs: {
+        YES_NO_BUTTONS: 'YES_NO_BUTTONS',
+        confirmDestructive(message, title, buttons, callback) {
+            ibfDialogCalls.push({ message, title, kind: 'confirmDestructive' })
+            callback(true)
+        },
+        confirm(message, title, callback) {
+            ibfDialogCalls.push({ message, title, kind: 'confirm' })
+            callback(true)
+        },
+    },
 }
+globalThis.confirm = () => true
+globalThis.prompt = () => 'https://example.invalid/link'
 const assignedUrls = []
 globalThis.location = { href: 'https://nextcloud-dev.ddev.site/index.php/apps/flzbqplanung/', reload: () => { reloads++ }, assign: (u) => { assignedUrls.push(String(u)) } }
 globalThis.FormData = class {
@@ -540,9 +583,134 @@ globalThis.FormData = class {
         return Array.isArray(value) ? value : [value]
     }
 }
+// ---------- IBF-Tab (js/ibf.js): DOM-Stubs, muessen VOR dem ibf.js-Import existieren ----------
+class IbfEl {
+    constructor(dataset = {}) {
+        this.dataset = dataset
+        this.children = []
+        this.style = {}
+        this.attributes = {}
+        this.listeners = {}
+        this.hidden = false
+        this.className = ''
+        this.textContent = ''
+        this.value = ''
+        this.disabled = false
+        this.checked = false
+        this._innerHTML = ''
+    }
+    set innerHTML(v) { this._innerHTML = String(v); if (v === '') this.children = [] }
+    get innerHTML() { return this._innerHTML }
+    appendChild(c) { this.children.push(c); this.lastElementChild = c; return c }
+    append(...cs) { this.children.push(...cs) }
+    remove() { this.removed = true }
+    setAttribute(n, v) { this.attributes[n] = String(v) }
+    getAttribute(n) { return this.attributes[n] ?? null }
+    hasAttribute(n) { return n in this.attributes }
+    addEventListener(t, cb) { (this.listeners[t] = this.listeners[t] || []).push(cb) }
+    fire(t, ev = {}) { ev.target ??= this; ev.preventDefault ??= () => {}; return Promise.all((this.listeners[t] || []).map(cb => cb(ev))) }
+    focus() { this.focused = true }
+    reset() { this.resetCalled = true }
+    querySelector() { return null }
+    querySelectorAll() { return [] }
+    closest() { return null }
+}
+const ibfPullStatus = { textContent: '' }
+const ibfFormStatus = { textContent: '' }
+const ibfTeilnehmerTitle = { textContent: '' }
+const ibfOverviewCount = { textContent: '' }
+const ibfOverviewEmpty = { hidden: true }
+const ibfAnmeldungenCount = { textContent: '' }
+const ibfTeilnehmerRows = new IbfEl()
+const ibfTermineBox = new IbfEl()
+ibfTermineBox.querySelectorAll = sel => sel === '[data-ibf-termin-row]' ? ibfTermineBox.children : []
+const ibfField = () => {
+    const f = { value: '', focused: false, listeners: {}, dataset: {}, focus() { this.focused = true } }
+    f.addEventListener = (t, cb) => { (f.listeners[t] = f.listeners[t] || []).push(cb) }
+    f.fire = (t, ev = {}) => Promise.all((f.listeners[t] || []).map(cb => cb(ev)))
+    return f
+}
+const ibfForm = new IbfEl()
+ibfForm.fields = {
+    title: ibfField(),
+    kurzbeschreibung: ibfField(),
+    ort: ibfField(),
+    zielgruppe: ibfField(),
+    kapazitaet: ibfField(),
+    anmeldeschluss: ibfField(),
+    sichtbar: ibfField(),
+    kategorie: ibfField(),
+    farbe: ibfField(),
+    'termin_datum[]': [],
+    'termin_beginn[]': [],
+    'termin_ende[]': [],
+}
+ibfForm.querySelector = sel => {
+    const m = /^\[name="(.+)"\]$/.exec(sel)
+    if (m) return ibfForm.fields[m[1]] || null
+    if (sel === 'input[name="kurzbeschreibung"]') return ibfForm.fields.kurzbeschreibung
+    if (sel === '[data-ibf-rte]') return ibfRte
+    return null
+}
+const ibfRte = new IbfEl()
+const ibfFarbeInput = new IbfEl()
+const ibfPullBtn = new IbfEl({ ibfPull: '', endpoint: '/api/ibf/sync/pull' })
+const ibfFormResetBtn = new IbfEl({ ibfFormReset: '' })
+const ibfFilterFb = new IbfEl({ ibfFilter: 'fortbildung' })
+const ibfFilterStatus = new IbfEl({ ibfFilter: 'status' })
+const ibfViewBtns = ['overview', 'anmeldungen', 'teilnehmer', 'form'].map(v => new IbfEl({ ibfView: v }))
+const ibfViewNewBtn = new IbfEl({ ibfView: 'form', ibfNew: '' })
+ibfViewNewBtn.hasAttribute = n => n === 'data-ibf-new'
+const ibfFbRow = new IbfEl({
+    ibfFortbildung: '',
+    wpPostId: '101',
+    title: 'Fortbildung A',
+    termine: '[{"datum":"2027-02-01"}]',
+    anmeldeschluss: '2027-01-31',
+    anmeldungen: '[{"wpAnmeldungId":501,"name":"Max","email":"max@example.invalid","status":"angemeldet"}]',
+    kapazitaet: '10', ort: 'Ort 1', zielgruppe: 'PFK', kategorie: 'Pflege', farbe: '#FF0000', sichtbar: '1', kurzbeschreibung: '<p>x</p>',
+})
+const ibfAnRow = new IbfEl({ ibfAnmeldung: '', fb: '101', status: 'angemeldet' })
+ibfAnRow.children = [{ textContent: 'Fortbildung A' }, { textContent: '' }, { textContent: '' }]
+const ibfOverviewPanel = new IbfEl({ ibfViewPanel: 'overview' })
+ibfOverviewPanel.querySelectorAll = sel => sel === '[data-ibf-fortbildung]' ? [ibfFbRow] : []
+ibfOverviewPanel.querySelector = () => null
+const ibfAnmeldungenPanel = new IbfEl({ ibfViewPanel: 'anmeldungen', statusLabels: '{"angemeldet":"Angemeldet","bestaetigt":"Bestätigt"}' })
+ibfAnmeldungenPanel.querySelectorAll = sel => sel === '[data-ibf-anmeldung]' ? [ibfAnRow] : []
+const ibfTeilnehmerPanel = new IbfEl({ ibfViewPanel: 'teilnehmer' })
+const ibfFormPanel = new IbfEl({ ibfViewPanel: 'form' })
+const ibfViewPanels = { overview: ibfOverviewPanel, anmeldungen: ibfAnmeldungenPanel, teilnehmer: ibfTeilnehmerPanel, form: ibfFormPanel }
+const ibfStatusSelect = new IbfEl({ ibfStatus: '', endpoint: '/api/ibf/anmeldungen/501/status' })
+ibfStatusSelect.value = 'bestaetigt'
+const ibfDeleteBtn = new IbfEl({ ibfDelete: '' })
+const ibfEditBtn = new IbfEl({ ibfEdit: '' })
+const ibfTeilnehmerBtn = new IbfEl({ ibfTeilnehmer: '' })
+const ibfTerminAddBtn = new IbfEl({ ibfTerminAdd: '' })
+const ibfTerminRow = new IbfEl({ ibfTerminRow: '' })
+const ibfTerminRemoveBtn = new IbfEl({ ibfTerminRemove: '' })
+const ibfRteCmdBtn = new IbfEl({ ibfRteCmd: 'bold' })
+const ibfRteLinkBtn = new IbfEl({ ibfRteLink: '' })
+// closest-Verhalten der IBF-Buttons
+ibfPullBtn.closest = () => null
+ibfStatusSelect.closest = sel => sel === '[data-ibf-status]' ? ibfStatusSelect : (sel === '[data-ibf-anmeldung]' ? ibfAnRow : null)
+ibfFilterFb.closest = sel => sel === '[data-ibf-filter]' ? ibfFilterFb : null
+ibfFilterStatus.closest = sel => sel === '[data-ibf-filter]' ? ibfFilterStatus : null
+ibfFbRow.closest = sel => sel === '[data-ibf-fortbildung]' ? ibfFbRow : null
+ibfDeleteBtn.closest = sel => sel === '[data-ibf-delete]' ? ibfDeleteBtn : (sel === '[data-ibf-fortbildung]' ? ibfFbRow : null)
+ibfEditBtn.closest = sel => sel === '[data-ibf-edit]' ? ibfEditBtn : (sel === '[data-ibf-fortbildung]' ? ibfFbRow : null)
+ibfTeilnehmerBtn.closest = sel => sel === '[data-ibf-teilnehmer]' ? ibfTeilnehmerBtn : (sel === '[data-ibf-fortbildung]' ? ibfFbRow : null)
+ibfViewBtns.forEach(b => { b.closest = sel => sel === '[data-ibf-view]' ? b : null })
+ibfViewNewBtn.closest = sel => sel === '[data-ibf-view]' ? ibfViewNewBtn : null
+ibfTerminAddBtn.closest = sel => sel === '[data-ibf-termin-add]' ? ibfTerminAddBtn : null
+ibfTerminRemoveBtn.closest = sel => sel === '[data-ibf-termin-remove]' ? ibfTerminRemoveBtn : (sel === '[data-ibf-termin-row]' ? (ibfTermineBox.lastElementChild || ibfTerminRow) : null)
+ibfRteCmdBtn.closest = sel => sel === '[data-ibf-rte-cmd]' ? ibfRteCmdBtn : null
+ibfRteLinkBtn.closest = sel => sel === '[data-ibf-rte-link]' ? ibfRteLinkBtn : null
+ibfFormResetBtn.closest = () => null
+const ibfDialogCalls = []
+
 globalThis.fetch = async (url, options) => {
     requests.push({ url, options })
-    return { ok: true, json: async () => ({ data: { id: 1 } }) }
+    return { ok: true, status: 200, json: async () => ({ data: { id: 1 }, fortbildungen: 2, anmeldungen: 3, mode: 'deleted' }) }
 }
 globalThis.window = globalThis
 await import('../js/shared/tabs.js')
@@ -552,6 +720,14 @@ assert.equal(typeof globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs, 'function', 'sh
 assert.equal(typeof globalThis.OCA.FlzBqPlanning.Shared.ui.Notice, 'function', 'shared.ui.Notice fehlt im Browser-Bundle.')
 await import('../js/main.js')
 assert.equal(app.dataset.planningCore, 'ready')
+// CI-Coverage: ibf.js laedt den IBF-Tab (initIbf läuft sofort, readyState != 'loading')
+globalThis.flzIbfTrCells = true
+await import('../js/ibf.js')
+globalThis.flzIbfTrCells = false
+assert.equal(ibfViewPanels.overview.hidden, false, 'CI-JS: IBF initIbf zeigt overview-Panel')
+assert.equal(ibfViewPanels.anmeldungen.hidden, true, 'CI-JS: IBF initIbf versteckt anmeldungen-Panel')
+assert.equal(ibfForm.dataset.endpoint, '/api/ibf/fortbildungen', 'CI-JS: IBF initIbf resetForm setzt POST-Endpoint')
+assert.equal(ibfTermineBox.children.length, 1, 'CI-JS: IBF initIbf legt eine Termin-Zeile an')
 const firstProxy = app.children[0]
 assert.equal(firstProxy.hidden, false)
 assert.equal(firstProxy.children[0].style.width, '640px')
@@ -1453,22 +1629,32 @@ assert.ok(template.indexOf("data-lecturer-overview") > template.indexOf('id="bq-
 
 // Verhalten: Monat mit vorhandenem BQ-Durchlauf -> Accept-Button disabled + Tooltip
 // (Smoke-Importe haben globalThis.FormData/document ueberschrieben — main.js-Mocks wiederherstellen)
-globalThis.document.createElement = tagName => ({
-    tagName,
-    children: [],
-    textContent: '',
-    style: {},
-    dataset: {},
-    listeners: new Map(),
-    attributes: new Map(),
-    append(...children) { this.children.push(...children) },
-    addEventListener(type, callback) { this.listeners.set(type, callback) },
-    removeEventListener(type, callback) {
-        if (this.listeners.get(type) === callback) this.listeners.delete(type)
-    },
-    setAttribute(name, value) { this.attributes.set(name, value) },
-    remove() { this.removed = true },
-})
+globalThis.document.createElement = tagName => {
+    const el = {
+        tagName,
+        children: [],
+        textContent: '',
+        innerHTML: '',
+        style: {},
+        dataset: {},
+        listeners: new Map(),
+        attributes: new Map(),
+        append(...children) { this.children.push(...children) },
+        appendChild(c) { this.children.push(c); this.lastElementChild = c; return c },
+        addEventListener(type, callback) { this.listeners.set(type, callback) },
+        removeEventListener(type, callback) {
+            if (this.listeners.get(type) === callback) this.listeners.delete(type)
+        },
+        setAttribute(name, value) { this.attributes.set(name, value) },
+        getAttribute(name) { return this.attributes.get(name) ?? null },
+        remove() { this.removed = true },
+        querySelector() { return typeof ibfField === 'function' ? ibfField() : null },
+        querySelectorAll() { return [] },
+        focus() { this.focused = true },
+    }
+    if (tagName === 'tr' && globalThis.flzIbfTrCells) el.children = [{ textContent: '' }, { textContent: '' }, { textContent: '' }]
+    return el
+}
 globalThis.FormData = class {
     constructor(form) { this.form = form }
     entries() { return Object.entries(this.form.fields).map(([k, v]) => [k, v && typeof v === 'object' && 'value' in v ? v.value : v]) }
@@ -4919,4 +5105,136 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.equal(JSON.parse(runLevelReq67.options.body).lecturerId, 1, 'Z67: lecturerId 1 (interne PFK)')
 
     console.log('Z67 Run-Level nur für interne PFKs (Template + Service + JS) contracts passed')
+}
+
+// ---------- CI-Coverage: ibf.js Verhalten (Pull, Status, Views, Teilnehmer, Filter, Delete, Termine, Form, RTE) ----------
+{
+    globalThis.document.execCommand = () => true // RTE-Commands (wurde von spaeteren Bloecken ueberschrieben)
+    // OC.dialogs wurde von spaeteren Testbloecken ueberschrieben -> fuer IBF neu setzen
+    globalThis.OC.dialogs = {
+        YES_NO_BUTTONS: 'YES_NO_BUTTONS',
+        confirmDestructive(message, title, buttons, callback) {
+            ibfDialogCalls.push({ message, title, kind: 'confirmDestructive' })
+            callback(true)
+        },
+        confirm(message, title, callback) {
+            ibfDialogCalls.push({ message, title, kind: 'confirm' })
+            callback(true)
+        },
+    }
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, status: 200, json: async () => ({ data: { id: 1 }, fortbildungen: 2, anmeldungen: 3, mode: 'deleted', sync: { ok: true } }) }
+    }
+    const reqBefore = requests.length
+    // 1) Vollabgleich-Pull: Klick -> POST /api/ibf/sync/pull, Status-Text, Button re-enabled
+    await ibfPullBtn.fire('click')
+    await new Promise(r => setTimeout(r, 20))
+    const pullReq = requests.slice(reqBefore).find(r => String(r.url).includes('/api/ibf/sync/pull'))
+    assert.ok(pullReq, 'CI-JS IBF: Pull-Klick sendet POST /api/ibf/sync/pull')
+    assert.equal(pullReq.options.method, 'POST')
+    assert.match(ibfPullStatus.textContent, /Vollabgleich abgeschlossen/)
+    assert.equal(ibfPullBtn.disabled, false, 'CI-JS IBF: Pull-Button nach finally wieder enabled')
+
+    // 2) Status-Select -> signierter POST an data-endpoint
+    const reqBeforeStatus = requests.length
+    await fire('change', { target: ibfStatusSelect, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const statusReq = requests.slice(reqBeforeStatus).find(r => String(r.url).includes('/api/ibf/anmeldungen/501/status'))
+    assert.ok(statusReq, 'CI-JS IBF: Status-Änderung sendet POST an Anmeldung-Endpoint')
+    assert.equal(JSON.parse(statusReq.options.body).status, 'bestaetigt')
+
+    // 3) Ansichts-Umschaltung: view-Button -> nur Ziel-Panel sichtbar, aria-pressed gesetzt
+    await fire('click', { target: ibfViewBtns[1], preventDefault() {} }) // anmeldungen
+    assert.equal(ibfViewPanels.anmeldungen.hidden, false)
+    assert.equal(ibfViewPanels.overview.hidden, true)
+    assert.equal(ibfViewBtns[1].attributes['aria-pressed'], 'true')
+    assert.equal(ibfViewBtns[0].attributes['aria-pressed'], 'false')
+    // "form" mit data-ibf-new -> resetForm (POST-Endpoint)
+    await fire('click', { target: ibfViewNewBtn, preventDefault() {} })
+    assert.equal(ibfViewPanels.form.hidden, false)
+    assert.equal(ibfForm.dataset.method, 'POST', 'CI-JS IBF: data-ibf-new resetet Formular auf POST')
+    assert.ok(ibfForm.resetCalled, 'CI-JS IBF: resetForm wurde ausgeführt')
+
+    // 4) Teilnehmer-Render: Klick -> Zeilen aus data-anmeldungen, Titel gesetzt, View teilnehmer
+    globalThis.flzIbfTrCells = true
+    await fire('click', { target: ibfTeilnehmerBtn, preventDefault() {} })
+    globalThis.flzIbfTrCells = false
+    assert.equal(ibfTeilnehmerTitle.textContent, 'Fortbildung A')
+    assert.equal(ibfTeilnehmerRows.children.length, 1, 'CI-JS IBF: eine Anmeldungs-Zeile gerendert')
+    assert.equal(ibfTeilnehmerRows.children[0].children[0].textContent, 'Max')
+    assert.equal(ibfViewPanels.teilnehmer.hidden, false)
+    assert.match(ibfTeilnehmerRows.children[0].innerHTML, /data-ibf-status/)
+
+    // 5) Filter: Status-Filter versteckt nicht passende Anmeldungs-Zeilen
+    ibfAnRow.hidden = false
+    ibfFilterStatus.value = 'bestaetigt'
+    await fire('change', { target: ibfFilterStatus, preventDefault() {} })
+    assert.equal(ibfAnRow.hidden, true, 'CI-JS IBF: Status-Filter versteckt Zeile mit anderem Status')
+    ibfFilterStatus.value = 'angemeldet'
+    await fire('change', { target: ibfFilterStatus, preventDefault() {} })
+    assert.equal(ibfAnRow.hidden, false, 'CI-JS IBF: passender Status-Filter zeigt Zeile wieder')
+
+    // 6) Löschen: confirmDestructive wird geöffnet, DELETE an /api/ibf/fortbildungen/101, Zeile entfernt
+    const callsBefore = ibfDialogCalls.length
+    const reqBeforeDel = requests.length
+    await fire('click', { target: ibfDeleteBtn, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(ibfDialogCalls.length, callsBefore + 1, 'CI-JS IBF: Löschen öffnet confirmDestructive')
+    assert.equal(ibfDialogCalls[ibfDialogCalls.length - 1].kind, 'confirmDestructive')
+    const delReq = requests.slice(reqBeforeDel).find(r => String(r.url).includes('/api/ibf/fortbildungen/101'))
+    assert.ok(delReq, 'CI-JS IBF: nach Bestätigung DELETE /api/ibf/fortbildungen/101')
+    assert.equal(delReq.options.method, 'DELETE')
+    assert.equal(ibfFbRow.removed, true, 'CI-JS IBF: Zeile wird nach DELETE sofort aus dem DOM entfernt')
+
+    // 7) Termin-Zeilen: add fügt Zeile hinzu, remove entfernt (bei >1 Zeilen)
+    const termBefore = ibfTermineBox.children.length
+    await fire('click', { target: ibfTerminAddBtn, preventDefault() {} })
+    assert.equal(ibfTermineBox.children.length, termBefore + 1, 'CI-JS IBF: Termin hinzufügen legt Zeile an')
+    await fire('click', { target: ibfTerminRemoveBtn, preventDefault() {} })
+    assert.equal(ibfTermineBox.lastElementChild.removed, true, 'CI-JS IBF: Termin-Button entfernt Zeile (bei >1 Zeilen)')
+
+    // 8) Editieren: Formular wird mit Datensatz befüllt, View form
+    await fire('click', { target: ibfEditBtn, preventDefault() {} })
+    assert.equal(ibfForm.dataset.method, 'PUT')
+    assert.equal(ibfForm.dataset.endpoint, '/api/ibf/fortbildungen/101')
+    assert.equal(ibfForm.fields.title.value, 'Fortbildung A')
+    assert.equal(ibfViewPanels.form.hidden, false)
+    assert.ok(ibfTermineBox.children.length >= 1, 'CI-JS IBF: Termine des Datensatzes ins Formular geladen')
+
+    // 9) RTE: input spiegelt innerHTML ins versteckte Feld; execCommand-Button synct
+    ibfRte.innerHTML = '<p>Hallo</p>'
+    await ibfRte.fire('input')
+    assert.equal(ibfForm.fields.kurzbeschreibung.value, '<p>Hallo</p>', 'CI-JS IBF: RTE input -> hidden kurzbeschreibung')
+    await fire('click', { target: ibfRteCmdBtn, preventDefault() {} })
+    assert.equal(ibfForm.fields.kurzbeschreibung.value, '<p>Hallo</p>', 'CI-JS IBF: RTE-Command-Button synchronisiert')
+    await fire('click', { target: ibfRteLinkBtn, preventDefault() {} })
+    assert.equal(ibfForm.fields.kurzbeschreibung.value, '<p>Hallo</p>', 'CI-JS IBF: RTE-Link-Button synchronisiert nach createLink')
+
+    // 10) Formular-Submit: ohne Titel kein Request; mit Titel POST + Payload
+    const reqBeforeSubmit = requests.length
+    ibfForm.fields.title.value = '   '
+    await ibfForm.fire('submit')
+    assert.equal(requests.length, reqBeforeSubmit, 'CI-JS IBF: leerer Titel -> kein Request')
+    assert.match(ibfFormStatus.textContent, /Titel/)
+    ibfForm.fields.title.value = 'Neue Fortbildung'
+    ibfForm.fields['termin_datum[]'] = ['2027-03-01']
+    ibfForm.fields['termin_beginn[]'] = ['08:00']
+    ibfForm.fields['termin_ende[]'] = ['12:00']
+    await ibfForm.fire('submit')
+    await new Promise(r => setTimeout(r, 20))
+    const submitReq = requests.slice(reqBeforeSubmit).find(r => String(r.url).includes('/api/ibf/fortbildungen'))
+    assert.ok(submitReq, 'CI-JS IBF: Submit sendet Request an Fortbildungen-Endpoint')
+    const payload = JSON.parse(submitReq.options.body)
+    assert.equal(payload.title, 'Neue Fortbildung')
+    assert.deepEqual(payload.termine, [{ datum: '2027-03-01', beginn: '08:00', ende: '12:00' }])
+    assert.match(ibfFormStatus.textContent, /gespeichert/)
+
+    // 11) Reset-Button: Formular zurücksetzen
+    ibfForm.resetCalled = false
+    await ibfFormResetBtn.fire('click')
+    assert.ok(ibfForm.resetCalled, 'CI-JS IBF: Reset-Button ruft form.reset()')
+    assert.equal(ibfForm.dataset.endpoint, '/api/ibf/fortbildungen')
+
+    console.log('CI-JS IBF runtime contracts (pull/status/views/teilnehmer/filter/delete/termine/edit/rte/submit/reset) passed')
 }

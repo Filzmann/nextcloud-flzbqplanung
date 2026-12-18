@@ -11,6 +11,15 @@ final class IncrementExpression {
     }
 }
 
+final class InMemoryFunctionBuilder {
+    public function count(string $column, ?string $alias = null): array {
+        return ['func' => 'count', 'column' => $column, 'alias' => $alias ?? 'cnt'];
+    }
+    public function max(string $column, ?string $alias = null): array {
+        return ['func' => 'max', 'column' => $column, 'alias' => $alias ?? 'max'];
+    }
+}
+
 final class InMemoryExpressionBuilder {
     public function eq(string $left, mixed $right): array {
         return ['eq', $left, $right];
@@ -34,6 +43,30 @@ final class InMemoryExpressionBuilder {
 
     public function orX(mixed ...$conditions): array {
         return ['or', $conditions];
+    }
+    public function neq(string $left, mixed $right): array {
+        return ['neq', $left, $right];
+    }
+    public function gt(string $left, mixed $right): array {
+        return ['gt', $left, $right];
+    }
+    public function lt(string $left, mixed $right): array {
+        return ['lt', $left, $right];
+    }
+    public function gte(string $left, mixed $right): array {
+        return ['gte', $left, $right];
+    }
+    public function lte(string $left, mixed $right): array {
+        return ['lte', $left, $right];
+    }
+    public function like(string $left, mixed $right): array {
+        return ['like', $left, $right];
+    }
+    public function in(string $left, array $right): array {
+        return ['in', $left, $right];
+    }
+    public function notIn(string $left, array $right): array {
+        return ['notIn', $left, $right];
     }
 }
 
@@ -73,6 +106,15 @@ final class InMemoryDatabase implements IDBConnection {
 
     public function lastInsertId(string $table): int {
         return $this->lastInsertId;
+    }
+
+    /** CI-Cov: Roh-SQL-Zugriff (z. B. information_schema-Checks in Migrationen) — leeres Ergebnis. */
+    public function executeQuery(string $sql = '', array $params = []): InMemoryResult {
+        return new InMemoryResult([]);
+    }
+
+    public function executeStatement(string $sql = '', array $params = []): int {
+        return 0;
     }
 
     public function getQueryBuilder(): InMemoryQueryBuilder {
@@ -128,8 +170,10 @@ final class InMemoryQueryBuilder {
     private array $conditions = [];
     /** @var list<array{0:string,1:string}> */
     private array $order = [];
+    private array $columns = [];
     private ?int $limit = null;
     private int $lastInsertId = 0;
+    private ?string $baseAlias = null;
 
     public function __construct(private InMemoryDatabase $db) {
     }
@@ -163,18 +207,33 @@ final class InMemoryQueryBuilder {
         return $this;
     }
 
-    public function select(string ...$columns): self {
+    public function select(mixed ...$columns): self {
         $this->operation = 'select';
+        $this->columns = $columns;
         return $this;
+    }
+
+    public function func(): InMemoryFunctionBuilder {
+        return new InMemoryFunctionBuilder();
+    }
+
+    public function selectDistinct(string ...$columns): self {
+        return $this->select(...$columns);
     }
 
     public function from(string $table, ?string $alias = null): self {
         $this->table = $table;
+        $this->baseAlias = $alias;
         return $this;
     }
 
     /** Z30: LEFT JOIN — im In-Memory-Double ein No-Op (Fallback-Felder greifen). */
     public function leftJoin(string $fromAlias, string $table, string $alias, mixed $condition): self {
+        return $this;
+    }
+
+    /** CI-Cov: INNER JOIN — im In-Memory-Double ebenfalls No-Op. */
+    public function innerJoin(string $fromAlias, string $table, string $alias, mixed $condition): self {
         return $this;
     }
 
@@ -255,7 +314,8 @@ final class InMemoryQueryBuilder {
         if ($this->order !== []) {
             usort($rows, function (array $left, array $right): int {
                 foreach ($this->order as [$column, $direction]) {
-                    $comparison = ($left[$column] ?? null) <=> ($right[$column] ?? null);
+                    $plain = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
+                    $comparison = ($left[$plain] ?? null) <=> ($right[$plain] ?? null);
                     if ($comparison !== 0) {
                         return strtoupper($direction) === 'DESC' ? -$comparison : $comparison;
                     }
@@ -263,8 +323,37 @@ final class InMemoryQueryBuilder {
                 return 0;
             });
         }
+        // No-Op-Join: ausgewählte Spalten gejointer Aliase als null in die Zeile
+        // spiegeln, damit Mapper-Fallbacks ($row['g_x'] ?? ...) greifen.
+        foreach ($rows as $index => $row) {
+            foreach ($this->columns as $column) {
+                if (!is_string($column) || !str_contains($column, '.')) {
+                    continue;
+                }
+                $prefix = substr($column, 0, (int)strpos($column, '.'));
+                if ($this->baseAlias !== null && $prefix !== $this->baseAlias) {
+                    $rest = substr($column, (int)strpos($column, '.') + 1);
+                    $key = stripos($rest, ' AS ') !== false
+                        ? trim(substr($rest, (int)stripos($rest, ' AS ') + 4))
+                        : $rest;
+                    $rows[$index][$key] ??= null;
+                }
+            }
+        }
         if ($this->limit !== null) {
             $rows = array_slice($rows, 0, $this->limit);
+        }
+        // func()-Aggregate (count/max) ueber die gefilterten Zeilen
+        foreach ($this->columns as $column) {
+            if (is_array($column) && ($column['func'] ?? null) === 'count') {
+                return new InMemoryResult([[$column['alias'] => count($rows)]]);
+            }
+            if (is_array($column) && ($column['func'] ?? null) === 'max') {
+                $col = str_contains($column['column'], '.') ? substr($column['column'], (int)strrpos($column['column'], '.') + 1) : $column['column'];
+                $values = array_map(static fn (array $r) => $r[$col] ?? null, $rows);
+                $values = array_filter($values, static fn ($v) => $v !== null);
+                return new InMemoryResult([[$column['alias'] => $values === [] ? null : max($values)]]);
+            }
         }
         return new InMemoryResult($rows);
     }
@@ -276,42 +365,68 @@ final class InMemoryQueryBuilder {
     /** @param array<string,mixed> $row */
     private function matches(array $row): bool {
         foreach ($this->conditions as $condition) {
-            if (!$this->matchesCondition($row, $condition)) {
+            if (!$this->matchesCondition($row, $condition, $this->baseAlias)) {
                 return false;
             }
         }
         return true;
     }
 
+    /**
+     * Spaltenaufloesung alias-bewusst: Spalten eines gejointen Alias (Prefix !=
+     * Basis-Alias) liefern im No-Op-Join null; Basisspalten werden auf den
+     * nackten Spaltennamen abgebildet.
+     * @param array<string,mixed> $row
+     */
+    private function colValue(array $row, string $column, ?string $baseAlias): mixed {
+        if (str_contains($column, '.')) {
+            $prefix = substr($column, 0, (int)strpos($column, '.'));
+            if ($baseAlias !== null && $prefix !== $baseAlias) {
+                return null;
+            }
+            $column = substr($column, (int)strrpos($column, '.') + 1);
+        }
+        return $row[$column] ?? null;
+    }
+
     /** @param array<string,mixed> $row */
-    private function matchesCondition(array $row, mixed $condition): bool {
+    private function matchesCondition(array $row, mixed $condition, ?string $baseAlias = null): bool {
         if (($condition[0] ?? null) === 'eq') {
-            $column = (string)$condition[1];
-            $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
-            return ($row[$column] ?? null) === $condition[2]
-                || (string)($row[$column] ?? '') === (string)$condition[2];
+            $value = $this->colValue($row, (string)$condition[1], $baseAlias);
+            return $value === $condition[2]
+                || (string)($value ?? '') === (string)$condition[2];
         }
         if (($condition[0] ?? null) === 'op' && ($condition['op'] ?? null) === 'and') {
             foreach ($condition['conditions'] as $nested) {
-                if (!$this->matchesCondition($row, $nested)) {
+                if (!$this->matchesCondition($row, $nested, $baseAlias)) {
                     return false;
                 }
             }
             return true;
         }
         if (($condition[0] ?? null) === 'isNull') {
-            $column = (string)$condition[1];
-            $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
-            return ($row[$column] ?? null) === null;
+            return $this->colValue($row, (string)$condition[1], $baseAlias) === null;
         }
         if (($condition[0] ?? null) === 'isNotNull') {
-            $column = (string)$condition[1];
-            $column = str_contains($column, '.') ? substr($column, (int)strrpos($column, '.') + 1) : $column;
-            return ($row[$column] ?? null) !== null;
+            return $this->colValue($row, (string)$condition[1], $baseAlias) !== null;
+        }
+        if (in_array($condition[0] ?? null, ['neq', 'gt', 'lt', 'gte', 'lte', 'like', 'in', 'notIn'], true)) {
+            $value = $this->colValue($row, (string)$condition[1], $baseAlias);
+            return match ($condition[0]) {
+                'neq' => $value != $condition[2],
+                'gt' => $value !== null && $value > $condition[2],
+                'lt' => $value !== null && $value < $condition[2],
+                'gte' => $value !== null && $value >= $condition[2],
+                'lte' => $value !== null && $value <= $condition[2],
+                'like' => $value !== null && str_contains((string)$value, trim((string)$condition[2], '%')),
+                'in' => in_array($value, $condition[2], true) || in_array((string)$value, array_map('strval', $condition[2]), true),
+                'notIn' => !in_array($value, $condition[2], true) && !in_array((string)$value, array_map('strval', $condition[2]), true),
+                default => false,
+            };
         }
         if (($condition[0] ?? null) === 'or') {
             foreach ($condition[1] as $nested) {
-                if ($this->matchesCondition($row, $nested)) {
+                if ($this->matchesCondition($row, $nested, $baseAlias)) {
                     return true;
                 }
             }
