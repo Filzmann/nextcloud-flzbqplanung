@@ -42,6 +42,23 @@ interface RunStore {
      */
     public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array;
 
+    /**
+     * Z36.2: Platzierung eines Run-Moduls (day_index + starts_at/ends_at + abgeleitetes
+     * module_date) auf Run-Ebene. dayIndex null = zurueck in den Pool (ungeplant).
+     * @return array<string,mixed>
+     */
+    public function placeModule(
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $date,
+        string $startsAt,
+        string $endsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array;
+
     /** @return array<string,mixed> */
     public function changeStatus(int $runId, string $from, string $to, int $expectedVersion, string $actorUid): array;
 }

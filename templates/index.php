@@ -151,7 +151,6 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
     <header class="bq-hero">
         <p class="bq-eyebrow">Basisqualifizierung</p>
         <div class="bq-title-row"><h1 id="bq-page-title">BQ-Planer</h1><?php if ($_['showMissingAdminGrant'] ?? false): ?><button type="button" id="bq-admin-grant-warning" class="flz-shared-warn-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="flz-bq-admin-access-overlay" aria-label="<?php p($l->t('Fehlender fachlicher Admin-Vollzugriff: Freigabesteuerung im Overlay öffnen')); ?>"><span aria-hidden="true">⚠</span></button><?php endif; ?></div>
-        <p><?php p($l->t('Termine, Curriculum, Dozentinnen und Praxisreflexionen verlässlich vorbereiten.')); ?></p>
     </header>
 
     <p id="bq-feedback" class="bq-feedback" role="status" aria-live="polite"></p>
@@ -414,6 +413,55 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <label><?php p($l->t('Reguläre Plätze')); ?><input name="capacity" type="number" min="1" max="10" required value="<?php p((string)$run['capacity']); ?>"></label>
                             <button type="submit"><?php p($l->t('Durchlauf speichern')); ?></button>
                         </form>
+                        <?php
+                        // Z36.2: Run-Curriculum-Editor — Kurstag-Folge ab Run-Beginn
+                        // (Sonntage zaehlen nicht als Kurstag), day_index 1..N.
+                        $runCourseDays = [];
+                        try {
+                            $runCursor = new DateTimeImmutable((string)$run['startsOn']);
+                            $runEndDate = new DateTimeImmutable((string)$run['endsOn']);
+                            while ($runCursor <= $runEndDate && count($runCourseDays) < 30) {
+                                if ((int)$runCursor->format('N') !== 7) {
+                                    $runCourseDays[] = [
+                                        'dayIndex' => count($runCourseDays) + 1,
+                                        'date' => $runCursor->format('Y-m-d'),
+                                        'weekday' => (int)$runCursor->format('N'),
+                                    ];
+                                }
+                                $runCursor = $runCursor->modify('+1 day');
+                            }
+                        } catch (Throwable) {
+                            $runCourseDays = [];
+                        }
+                        $runDayStart = (string)($planerDayTimes['start'] ?? '08:00');
+                        $runDayEnd = (string)($planerDayTimes['end'] ?? '16:00');
+                        ?>
+                        <div class="bq-run-planer" data-run-planer="<?php p((string)$run['id']); ?>" data-run-version="<?php p((string)$run['version']); ?>" data-day-start="<?php p($runDayStart); ?>" data-day-end="<?php p($runDayEnd); ?>">
+                            <div class="bq-planer-pool bq-run-pool" data-run-zone data-day-index="">
+                                <span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span>
+                                <?php foreach (($run['modules'] ?? []) as $poolModule): ?><?php if (($poolModule['dayIndex'] ?? null) === null): ?>
+                                    <div class="bq-planer-module" draggable="true" tabindex="0" role="button" data-run-module data-module-id="<?php p((string)$poolModule['id']); ?>" data-day-index="" data-starts-at="<?php p((string)($poolModule['startsAt'] ?? '')); ?>" data-module-version="<?php p((string)$poolModule['version']); ?>" data-minutes="<?php p((string)$poolModule['minutes']); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                                        <span class="bq-planer-module-title"><?php p((string)$poolModule['title']); ?></span>
+                                        <span class="bq-planer-module-time"><?php p((string)$poolModule['minutes']); ?> <?php p($l->t('Min.')); ?></span>
+                                    </div>
+                                <?php endif; ?><?php endforeach; ?>
+                            </div>
+                            <div class="bq-run-scroll" tabindex="0" role="region" aria-label="<?php p($l->t('Kurstage des Durchlaufs horizontal scrollen')); ?>">
+                                <div class="bq-run-planer-grid" style="grid-template-columns: repeat(<?php p((string)max(1, count($runCourseDays))); ?>, minmax(140px, 1fr));">
+                                    <?php foreach ($runCourseDays as $courseDay): ?>
+                                        <div class="bq-planer-day-canvas bq-run-day" data-run-zone data-day-index="<?php p((string)$courseDay['dayIndex']); ?>" data-day-start="<?php p($runDayStart); ?>" data-day-end="<?php p($runDayEnd); ?>">
+                                            <div class="bq-planer-day-head"><h3><?php p($l->t($weekdayNames[$courseDay['weekday']] ?? '')); ?>, <?php p($flzDatumDe($courseDay['date'])); ?></h3><span class="bq-planer-day-index"><?php p($l->t('Tag %s', [(string)$courseDay['dayIndex']])); ?></span></div>
+                                            <?php foreach (($run['modules'] ?? []) as $planModule): ?><?php if ((int)($planModule['dayIndex'] ?? 0) === $courseDay['dayIndex']): ?>
+                                                <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" role="button" data-run-module data-module-id="<?php p((string)$planModule['id']); ?>" data-day-index="<?php p((string)$courseDay['dayIndex']); ?>" data-starts-at="<?php p((string)($planModule['startsAt'] ?? '')); ?>" data-module-version="<?php p((string)$planModule['version']); ?>" data-minutes="<?php p((string)$planModule['minutes']); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                                                    <span class="bq-planer-module-title"><?php p((string)$planModule['title']); ?></span>
+                                                    <span class="bq-planer-module-time"><?php p((string)($planModule['startsAt'] ?? '')); ?>–<?php p((string)($planModule['endsAt'] ?? '')); ?> · <?php p((string)$planModule['minutes']); ?> <?php p($l->t('Min.')); ?></span>
+                                                </div>
+                                            <?php endif; ?><?php endforeach; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        </div>
                     </details>
                 <?php endif; ?>
 
@@ -534,20 +582,16 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             <h2 id="bq-planning-title"><?php p($l->t('Planung')); ?></h2>
             <p><?php p($l->t('Jahresprüfung ist nur für Jahre sinnvoll, in denen noch nicht alle BQ-Durchläufe angelegt sind.')); ?></p>
         <section class="bq-grid" aria-label="<?php p($l->t('Neuen BQ-Durchlauf vorbereiten')); ?>">
-        <form class="bq-card bq-form" data-proposal-form>
-            <h2><?php p($l->t('Monat vorschlagen')); ?></h2>
-            <label>Planungsmonat
-                <input name="proposalMonth" type="month" required>
-            </label>
-            <button type="submit"><?php p($l->t('Terminvorschlag prüfen')); ?></button>
-            <p id="bq-proposal-result" role="status" aria-live="polite"></p>
-            <button type="button" id="bq-proposal-accept" data-proposal-accept hidden><?php p($l->t('Vorschlag übernehmen')); ?></button>
-            <ul id="bq-calendar-sources" class="bq-source-status" aria-label="<?php p($l->t('Vollständigkeit der geprüften Kalenderquellen')); ?>"></ul>
-        </form>
-
-        <form class="bq-card bq-form" data-endpoint="/api/runs" data-method="POST">
+        <form class="bq-card bq-form" data-endpoint="/api/runs" data-method="POST" id="bq-run-create-form">
             <h2><?php p($l->t('Durchlauf anlegen')); ?></h2>
             <p class="bq-hint"><?php p($l->t('Bezeichnung wird automatisch vergeben (Schema: BQ JJJJ-MM).')); ?></p>
+            <?php /* Z36.1: Terminvorschlag direkt im Anlageformular — Monat + Button zusammen */ ?>
+            <label><?php p($l->t('Planungsmonat')); ?>
+                <input name="proposalMonth" type="month">
+            </label>
+            <button type="button" data-proposal-create><?php p($l->t('Terminvorschlag prüfen und anlegen')); ?></button>
+            <p id="bq-proposal-result" role="status" aria-live="polite"></p>
+            <ul id="bq-calendar-sources" class="bq-source-status" aria-label="<?php p($l->t('Vollständigkeit der geprüften Kalenderquellen')); ?>"></ul>
             <label>Beginn
                 <input name="startsOn" type="date" required placeholder="tt.mm.jjjj">
             </label>
@@ -619,8 +663,6 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             <?php endif; ?>
         </section>
         <section class="bq-card bq-planer-card" data-planer aria-labelledby="bq-templates-title">
-            <p class="bq-planer-help"><?php p($l->t('Drag & Drop: horizontal Tag wechseln, vertikal Startzeit (15-Minuten-Raster) — wird sofort serverseitig gespeichert.')); ?></p>
-            <p class="bq-planer-span-note"><?php p($l->t('Kurstage 1-%s ab %s (Sonntage ausgeschlossen).', [(string)$planerWorkdayCount, $l->t($planerWeekdays[$planerStartWeekday])])); ?></p>
             <div class="bq-planer-day-times">
                 <label><?php p($l->t('Tagesbeginn (alle Tage)')); ?> <input type="time" data-planer-day-time="start" value="<?php p($planerDayTimes['start']); ?>" aria-label="<?php p($l->t('Tagesbeginn (alle Tage)')); ?>"></label>
                 <span aria-hidden="true">–</span>

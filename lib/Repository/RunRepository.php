@@ -234,6 +234,67 @@ final class RunRepository implements RunStore {
         throw new DomainException('Das aktualisierte Curriculum-Modul wurde nicht gefunden.');
     }
 
+    /**
+     * Z36.2: Platzierung eines Run-Moduls (day_index + abgeleitetes module_date +
+     * starts_at/ends_at) auf Run-Ebene. dayIndex null = zurueck in den Pool.
+     */
+    public function placeModule(
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $date,
+        string $startsAt,
+        string $endsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array {
+        $this->db->beginTransaction();
+        try {
+            $run = $this->db->getQueryBuilder();
+            $runAffected = $run->update('flz_bq_runs')
+                ->set('version', $run->createFunction('version + 1'))
+                ->set('updated_by', $run->createNamedParameter($actorUid))
+                ->set('updated_at', $run->createNamedParameter($this->now()))
+                ->where($run->expr()->eq('id', $run->createNamedParameter($runId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($run->expr()->eq('status', $run->createNamedParameter('draft')))
+                ->andWhere($run->expr()->eq('version', $run->createNamedParameter($expectedRunVersion, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            if ($runAffected !== 1) {
+                throw new DomainException('Der BQ-Durchlauf wurde zwischenzeitlich geändert.');
+            }
+
+            $qb = $this->db->getQueryBuilder();
+            $dayParam = $dayIndex === null
+                ? $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL)
+                : $qb->createNamedParameter($dayIndex, IQueryBuilder::PARAM_INT);
+            $moduleAffected = $qb->update('flz_bq_modules')
+                ->set('day_index', $dayParam)
+                ->set('module_date', $qb->createNamedParameter($date))
+                ->set('starts_at', $qb->createNamedParameter($startsAt))
+                ->set('ends_at', $qb->createNamedParameter($endsAt))
+                ->set('version', $qb->createFunction('version + 1'))
+                ->where($qb->expr()->eq('id', $qb->createNamedParameter($moduleId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($qb->expr()->eq('run_id', $qb->createNamedParameter($runId, IQueryBuilder::PARAM_INT)))
+                ->andWhere($qb->expr()->eq('version', $qb->createNamedParameter($expectedModuleVersion, IQueryBuilder::PARAM_INT)))
+                ->executeStatement();
+            if ($moduleAffected !== 1) {
+                throw new DomainException('Das Curriculum-Modul wurde zwischenzeitlich geändert.');
+            }
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+
+        foreach ($this->modules($runId) as $updated) {
+            if ((int)$updated['id'] === $moduleId) {
+                return $updated;
+            }
+        }
+        throw new DomainException('Das aktualisierte Curriculum-Modul wurde nicht gefunden.');
+    }
+
     public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array {
         $this->db->beginTransaction();
         try {
@@ -324,6 +385,9 @@ final class RunRepository implements RunStore {
             'position' => (int)$row['position'],
             'version' => (int)$row['version'],
             'lecturerId' => $row['lecturer_id'] === null ? null : (int)$row['lecturer_id'],
+            // Z36.2: Platzierung auf Run-Ebene (NULL = Pool/ungeplant)
+            'dayIndex' => ($row['day_index'] ?? null) === null ? null : (int)$row['day_index'],
+            'libraryModuleId' => ($row['library_module_id'] ?? null) === null ? null : (int)$row['library_module_id'],
         ];
     }
 

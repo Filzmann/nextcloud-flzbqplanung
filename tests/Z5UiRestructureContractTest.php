@@ -151,9 +151,10 @@ namespace FlzBqPlanning\Tests {
                 // Zentrale Ansicht: Uebersicht der Durchlaeufe VOR den Planungsformularen im Runs-Panel
                 $posRunsPanel = strpos($template, 'id="bq-panel-runs"');
                 $posRunsTitle = strpos($template, 'id="bq-runs-title"');
-                $posProposalForm = strpos($template, 'data-proposal-form');
+                // Z36.1: Monat-vorschlagen-Panel entfaellt; Vorschlag-Button sitzt im Anlageformular (data-proposal-create)
+                $posProposalForm = strpos($template, 'data-proposal-create');
                 assertTrue($posRunsPanel !== false && $posRunsTitle !== false && $posProposalForm !== false);
-                assertTrue($posRunsTitle < $posProposalForm, 'Durchlauf-Uebersicht steht vor Monat-vorschlagen-Formular');
+                assertTrue($posRunsTitle < $posProposalForm, 'Durchlauf-Uebersicht steht vor dem Anlageformular mit Vorschlag-Button');
 
                 // Curriculum-Vorlage liegt im Vorlagen-Panel, nicht mehr im Runs-Panel
                 $posTemplatesPanel = strpos($template, 'id="bq-panel-templates"');

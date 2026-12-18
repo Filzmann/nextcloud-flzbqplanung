@@ -202,7 +202,7 @@ namespace FlzBqPlanning\Tests {
                 assertTrue(str_contains($tpl, '$inSpan = $dayIndex !== null;'), 'Span-Markierung deckt alle Kurstage ab (Marker ausgenommen)');
                 assertTrue(str_contains($tpl, 'data-planer-zone data-day-index="<?php p((string)($inSpan ? $dayIndex : \'\')); ?>"'), 'Zonen tragen day_index; Sonntag-Marker leer');
                 assertTrue(str_contains($tpl, 'data-workday-count="<?php p((string)$planerWorkdayCount); ?>"'), 'workdayCount im Scroll-Wrapper fuer JS');
-                assertTrue(str_contains($tpl, "Kurstage 1-%s ab %s"), 'Hinweistext Kurstage 1-N ab Starttag fehlt');
+                assertTrue(!str_contains($tpl, "Kurstage 1-%s ab %s"), 'Z35: Hinweistext Kurstage 1-N ab Starttag muss entfallen sein');
                 assertTrue(str_contains($tpl, 'grid-template-columns: <?php p($planerGridColumns); ?>'), 'inline Grid-Spalten (So schmal) fehlen');
                 // Genau eine Zeitachse (Z16: Stundenticks als %-Tops, nicht-linear)
                 assertTrue(substr_count($tpl, 'class="bq-planer-time-axis"') === 1 && str_contains($tpl, 'foreach ($planerHourTicks as $planerHourIdx => $hour)'), 'genau eine Zeitachse');

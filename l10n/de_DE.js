@@ -458,7 +458,14 @@ OC.L10N.register("flzbqplanung", {
     "Übersicht aller Curriculum-Vorlagen. Vorlagen sind versioniert; jeder Durchlauf verwendet einen eigenen Snapshot.": "Übersicht aller Curriculum-Vorlagen. Vorlagen sind versioniert; jeder Durchlauf verwendet einen eigenen Snapshot.",
     "Übersicht aller Fortbildungen": "Übersicht aller Fortbildungen",
     "„{title}“ liegt in der Vergangenheit und wird aus den aktiven Ansichten entfernt. Die Anmeldungen bleiben als Archiv in Nextcloud (und in der Gesamtübersicht) erhalten. In WordPress wird der Post samt Anmeldungen gelöscht.": "„{title}“ liegt in der Vergangenheit und wird aus den aktiven Ansichten entfernt. Die Anmeldungen bleiben als Archiv in Nextcloud (und in der Gesamtübersicht) erhalten. In WordPress wird der Post samt Anmeldungen gelöscht.",
-    "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung)."
+    "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).",
+    "Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.": "Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.",
+    "Der Kurstag muss eine Zahl sein.": "Der Kurstag muss eine Zahl sein.",
+    "Der Kurstag muss zwischen 1 und {count} liegen.": "Der Kurstag muss zwischen 1 und {count} liegen.",
+    "Ein terminiertes Modul benötigt eine Dauer.": "Ein terminiertes Modul benötigt eine Dauer.",
+    "Der Kurstag liegt außerhalb des BQ-Zeitraums.": "Der Kurstag liegt außerhalb des BQ-Zeitraums.",
+    "Kurstage des Durchlaufs horizontal scrollen": "Kurstage des Durchlaufs horizontal scrollen",
+    "Die Platzierung konnte nicht gespeichert werden.": "Die Platzierung konnte nicht gespeichert werden.",
 }, "de_DE",
     {"pluralForm": "nplurals=2; plural=(n != 1);"}
 );

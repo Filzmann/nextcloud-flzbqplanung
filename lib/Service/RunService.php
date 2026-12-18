@@ -234,6 +234,109 @@ final class RunService {
     }
 
     /**
+     * Z36.2: Platzierung eines Run-Moduls im Curriculum-Editor des Durchlaufs.
+     * dayIndex zaehlt Kurstage ab Run-Beginn (Sonntage zaehlen nicht), 1..workdayCount;
+     * dayIndex null = zurueck in den Pool (ungeplant). module_date wird serverseitig
+     * aus dem dayIndex abgeleitet. Snapshot-Trennung: nur der Run wird geaendert,
+     * weder Curriculum-Vorlage noch globale Modul-Bibliothek.
+     */
+    public function placeModule(
+        RunStore $store,
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $startsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array {
+        $run = $store->run($runId);
+        if (($run['status'] ?? '') !== 'draft') {
+            throw new DomainException('Curriculum-Module können nur im Entwurf bearbeitet werden.');
+        }
+        if ((int)($run['version'] ?? 0) !== $expectedRunVersion) {
+            throw new DomainException('Der BQ-Durchlauf wurde zwischenzeitlich geändert.');
+        }
+        $module = null;
+        foreach ($store->modules($runId) as $candidate) {
+            if ((int)($candidate['id'] ?? 0) === $moduleId) {
+                $module = $candidate;
+                break;
+            }
+        }
+        if ($module === null) {
+            throw new DomainException('Das Curriculum-Modul gehört nicht zu diesem BQ-Durchlauf.');
+        }
+        if ((int)($module['version'] ?? 0) !== $expectedModuleVersion) {
+            throw new DomainException('Das Curriculum-Modul wurde zwischenzeitlich geändert.');
+        }
+        $actorUid = trim($actorUid);
+        if ($actorUid === '') {
+            throw new DomainException('Die Modulbearbeitung benötigt eine handelnde Person.');
+        }
+
+        $count = $this->courseDayCount($run);
+        if ($dayIndex !== null && ($dayIndex < 1 || $dayIndex > $count)) {
+            throw new DomainException(strtr('Der Kurstag muss zwischen 1 und {count} liegen.', ['{count}' => (string)$count]));
+        }
+        $date = $dayIndex === null ? (string)($module['date'] ?? '') : $this->courseDate($run, $dayIndex);
+        if ($dayIndex === null) {
+            $startsAt = (string)($module['startsAt'] ?? '');
+            $endsAt = (string)($module['endsAt'] ?? '');
+        } else {
+            [$startHour, $startMinute] = $this->time($startsAt);
+            $minutes = (int)($module['minutes'] ?? 0);
+            if ($minutes < 1) {
+                throw new DomainException('Ein terminiertes Modul benötigt eine Dauer.');
+            }
+            $endTotal = $startHour * 60 + $startMinute + $minutes;
+            $endsAt = sprintf('%02d:%02d', intdiv($endTotal, 60) % 24, $endTotal % 60);
+            $startsAt = sprintf('%02d:%02d', $startHour, $startMinute);
+        }
+        return $store->placeModule(
+            $runId,
+            $moduleId,
+            $dayIndex,
+            $date,
+            $startsAt,
+            $endsAt,
+            $expectedRunVersion,
+            $expectedModuleVersion,
+            $actorUid,
+        );
+    }
+
+    /** Z36.2: Anzahl Kurstage (buchbare Tage, Sonntage zaehlen nicht) ab Run-Beginn. */
+    private function courseDayCount(array $run): int {
+        $count = 0;
+        $start = $this->date((string)$run['startsOn']);
+        $end = $this->date((string)$run['endsOn']);
+        for ($date = $start; $date <= $end; $date = $date->modify('+1 day')) {
+            if ((int)$date->format('N') !== 7) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /** Z36.2: Konkretes Datum des dayIndex-ten Kurstags (Sonntage werden uebersprungen). */
+    private function courseDate(array $run, int $dayIndex): string {
+        $start = $this->date((string)$run['startsOn']);
+        $end = $this->date((string)$run['endsOn']);
+        $count = 0;
+        for ($date = $start; $date <= $end; $date = $date->modify('+1 day')) {
+            if ((int)$date->format('N') === 7) {
+                continue;
+            }
+            $count++;
+            if ($count === $dayIndex) {
+                return $date->format('Y-m-d');
+            }
+        }
+        throw new DomainException('Der Kurstag liegt außerhalb des BQ-Zeitraums.');
+    }
+
+    /**
      * @param list<array<string,mixed>> $modules
      * @return list<array{firstModuleId:int,secondModuleId:int}>
      */

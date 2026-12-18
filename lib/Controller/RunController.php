@@ -169,6 +169,42 @@ final class RunController extends Controller {
         ));
     }
 
+    /**
+     * Z36.2: Platzierung eines Run-Moduls im Curriculum-Editor (dayIndex + startsAt).
+     * dayIndex leer/fehlend mit dayIndexProvided=false = unveraendert; leer mit
+     * dayIndexProvided=true = Pool (null); sonst 1..workdayCount.
+     */
+    #[NoAdminRequired]
+    public function placeModule(
+        int $id,
+        int $moduleId,
+        string $dayIndex = '',
+        string $startsAt = '',
+        int $runVersion = 0,
+        int $moduleVersion = 0,
+    ): JSONResponse {
+        return $this->respond(AuthorizationService::PLANNING, function () use ($id, $moduleId, $dayIndex, $startsAt, $runVersion, $moduleVersion): array {
+            $raw = trim($dayIndex);
+            $parsed = null;
+            if ($raw !== '') {
+                if (!preg_match('/^\\d+$/', $raw)) {
+                    throw new DomainException($this->t('Der Kurstag muss eine Zahl sein.'));
+                }
+                $parsed = (int)$raw;
+            }
+            return $this->service->placeModule(
+                $this->runs,
+                $id,
+                $moduleId,
+                $parsed,
+                $startsAt,
+                $runVersion,
+                $moduleVersion,
+                $this->actorUid(),
+            );
+        });
+    }
+
     #[NoAdminRequired]
     public function publish(int $id, int $version): JSONResponse {
         return $this->respond(AuthorizationService::PUBLISHING, fn (): array => $this->service->publish(

@@ -457,5 +457,12 @@ OC.L10N.register("flzbqplanung", {
     "Übersicht aller Curriculum-Vorlagen. Vorlagen sind versioniert; jeder Durchlauf verwendet einen eigenen Snapshot.": "Overview of all curriculum templates. Templates are versioned; each run uses its own snapshot.",
     "Übersicht aller Fortbildungen": "Overview of all trainings",
     "„{title}“ liegt in der Vergangenheit und wird aus den aktiven Ansichten entfernt. Die Anmeldungen bleiben als Archiv in Nextcloud (und in der Gesamtübersicht) erhalten. In WordPress wird der Post samt Anmeldungen gelöscht.": "“{title}” is in the past and will be removed from the active views. Registrations remain as an archive in Nextcloud (and in the overall list). In WordPress the post including registrations is deleted.",
-    "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "“{title}” and ALL registrations (personal data) will be permanently deleted — in Nextcloud and via signed return channel in WordPress (there post + registrations, GDPR deletion)."
+    "„{title}“ und ALLE Anmeldungen (personenbezogene Daten) werden endgültig gelöscht — in Nextcloud und via signiertem Rückkanal in WordPress (dort Post + Anmeldungen, DSGVO-Löschung).": "“{title}” and ALL registrations (personal data) will be permanently deleted — in Nextcloud and via signed return channel in WordPress (there post + registrations, GDPR deletion).",
+    "Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.": "Holiday criterion removed because no conflict-free date could be found otherwise.",
+    "Der Kurstag muss eine Zahl sein.": "The course day must be a number.",
+    "Der Kurstag muss zwischen 1 und {count} liegen.": "The course day must be between 1 and {count}.",
+    "Ein terminiertes Modul benötigt eine Dauer.": "A scheduled module requires a duration.",
+    "Der Kurstag liegt außerhalb des BQ-Zeitraums.": "The course day lies outside the BQ period.",
+    "Kurstage des Durchlaufs horizontal scrollen": "Scroll course days of the run horizontally",
+    "Die Platzierung konnte nicht gespeichert werden.": "The placement could not be saved.",
 }, "nplurals=2; plural=(n != 1);");

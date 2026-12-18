@@ -31,6 +31,18 @@ namespace FlzBqPlanning\Tests {
             return array_values(array_filter($this->moduleRows, static fn (array $m): bool => $m['runId'] === $runId));
         }
         public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array { return []; }
+    public function placeModule(
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $date,
+        string $startsAt,
+        string $endsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array { return []; }
+
         public function changeStatus(int $runId, string $from, string $to, int $expectedVersion, string $actorUid): array { return $this->runRows[$runId]; }
     }
 

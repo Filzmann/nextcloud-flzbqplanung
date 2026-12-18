@@ -62,6 +62,18 @@ final class ProposalControllerRunStore implements \OCA\FlzBqPlanning\Contract\Ru
     public function updateModule(int $runId, int $moduleId, array $module, int $expectedRunVersion, int $expectedModuleVersion, string $actorUid): array { return []; }
     public function modules(int $runId): array { return []; }
     public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array { return []; }
+    public function placeModule(
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $date,
+        string $startsAt,
+        string $endsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array { return []; }
+
     public function changeStatus(int $runId, string $from, string $to, int $expectedVersion, string $actorUid): array {
         $this->runRows[$runId]['status'] = $to;
         return $this->runRows[$runId];

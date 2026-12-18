@@ -20,11 +20,12 @@ assert.match(template, /Dozentinnenpool/)
 assert.match(template, /Haupt-PFK/)
 assert.match(template, /Externe Anfrage erfassen/)
 assert.match(template, /targetStatus/)
-assert.match(template, /data-proposal-form/)
-assert.match(template, /id="bq-proposal-accept"[^>]+data-proposal-accept[^>]+hidden/)
+assert.doesNotMatch(template, /data-proposal-form/, 'Z36.1: standalone Monats-Panel darf nicht mehr existieren')
+assert.match(template, /<form[^>]*data-endpoint="\/api\/runs"[^>]*>[\s\S]*?name="proposalMonth"[\s\S]*?data-proposal-create/, 'Z36.1: Monat-Feld + Vorschlag-Button muessen im Anlageformular stehen')
+assert.doesNotMatch(template, /id="bq-proposal-accept"/, 'Z36.1: separater Accept-Button entfaellt (direktes Anlegen)')
 assert.match(template, /Bezeichnung wird automatisch vergeben/)
 {
-    const createForm = /<form class="bq-card bq-form" data-endpoint="\/api\/runs" data-method="POST">(?:(?!<\/form>)[\s\S])*<\/form>/.exec(template)
+    const createForm = /<form class="bq-card bq-form" data-endpoint="\/api\/runs" data-method="POST"[^>]*>(?:(?!<\/form>)[\s\S])*<\/form>/.exec(template)
     assert.ok(createForm, 'Anlegen-Formular gefunden')
     assert.equal(createForm[0].includes('name="label"'), false, 'Anlegen-Formular ohne manuelles Label-Feld (auto-generiert)')
 }
@@ -519,21 +520,27 @@ assert.deepEqual(JSON.parse(requests[0].options.body), {
 })
 assert.equal(reloads, 1)
 
-const proposalForm = {
-    fields: { proposalMonth: '2026-09' },
-    matches: selector => selector === 'form[data-proposal-form]',
+// Z36.1: Vorschlag-Button sitzt IM Anlageformular (Klick auf [data-proposal-create])
+const proposalMonthInput = { value: '2026-09' }
+const runCreateForm = {
+    fields: {},
+    querySelector: sel => (sel === 'input[name="proposalMonth"]' ? proposalMonthInput : null),
+    matches: () => false,
 }
-proposalForm.fields.proposalMonth = 'invalid'
-await fire('submit', { target: proposalForm, preventDefault() {} })
+const proposalCreateBtn = {
+    dataset: {}, disabled: false,
+    closest(sel) { if (sel === '[data-proposal-create]') return proposalCreateBtn; if (sel === 'form') return runCreateForm; return null },
+}
+const fireProposal = async (month) => { proposalMonthInput.value = month; await fire('click', { target: proposalCreateBtn, preventDefault() {} }) }
+await fireProposal('invalid')
 assert.equal(proposalResult.textContent, 'Bitte einen gültigen Planungsmonat auswählen.')
-proposalForm.fields.proposalMonth = '2026-09'
 globalThis.fetch = async (url, options) => {
     requests.push({ url, options })
     return {
         ok: true,
         json: async () => ({
             data: {
-                proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14' },
+                proposal: { startsOn: '2026-10-02', endsOn: '2026-10-12' },
                 calendar: {
                     complete: true,
                     message: 'Kalender geprüft.',
@@ -547,27 +554,43 @@ globalThis.fetch = async (url, options) => {
         }),
     }
 }
-await fire('submit', { target: proposalForm, preventDefault() {} })
-assert.equal(requests[1].url, '/nextcloud/apps/flzbqplanung/api/proposals?year=2026&month=9')
-assert.match(proposalResult.textContent, /Kalender vollständig geprüft/)
-assert.match(proposalResult.textContent, /konfliktfrei/)
-assert.match(proposalResult.textContent, /04\.09\.2026 bis 14\.09\.2026/, 'Z23: Vorschlagstext muss de-DE-Format (04.09.2026 bis 14.09.2026) zeigen')
-assert.equal(proposalAccept.hidden, false, 'Accept-Button wird bei Vorschlag sichtbar')
-assert.equal(proposalAccept.dataset.year, '2026')
-assert.equal(proposalAccept.dataset.month, '9')
-// Accept klicken -> signierter POST an accept-Endpunkt, Feedback mit Run-Label
-requests.length = 0
 globalThis.fetch = async (url, options) => {
     requests.push({ url, options })
-    return { ok: true, status: 201, json: async () => ({ data: { created: true, run: { id: 77, label: 'BQ 2026-09', startsOn: '2026-09-04' } } }) }
+    if (String(url).includes('/accept')) {
+        return { ok: true, status: 201, json: async () => ({ data: { created: true, run: { id: 77, label: 'BQ 2026-10', startsOn: '2026-10-02' } } }) }
+    }
+    return {
+        ok: true,
+        json: async () => ({
+            data: {
+                proposal: { startsOn: '2026-10-02', endsOn: '2026-10-12' },
+                calendar: {
+                    complete: true,
+                    message: 'Kalender geprüft.',
+                    sources: [
+                        { label: 'Schulferien', status: 'current', complete: true },
+                        { label: 'Gesetzliche Feiertage', status: 'current', complete: true },
+                        { label: 'BQ-eigene Sperrtage', status: 'current', complete: true },
+                    ],
+                },
+            },
+        }),
+    }
 }
-await fire('click', { target: { closest: sel => (sel.includes('data-proposal-accept') ? proposalAccept : null) }, preventDefault() {} })
-assert.equal(requests.length, 1, 'ein POST an den Accept-Endpunkt')
-assert.match(requests[0].url, /\/api\/proposals\/2026\/9\/accept$/)
-assert.equal(requests[0].options.method, 'POST')
-assert.ok(requests[0].options.headers.requesttoken !== undefined || 'requesttoken' in requests[0].options.headers, 'CSRF-Requesttoken mitsenden')
-assert.equal(proposalAccept.disabled, true, 'Doppelklick-Schutz: Button direkt deaktiviert')
-assert.match(feedback.textContent, /BQ 2026-09/)
+requests.length = 0
+await fireProposal('2026-10')
+// Z36.1: ein Klick -> GET Vorschlag UND direkt POST accept (kein Entwurf, kein zweiter Button)
+const getReq = requests.find(r => String(r.url).includes('/api/proposals?year=2026&month=10'))
+assert.ok(getReq, 'Z36.1: GET proposals fehlt')
+const acceptReq = requests.find(r => /\/api\/proposals\/2026\/10\/accept$/.test(String(r.url)))
+assert.ok(acceptReq, 'Z36.1: direkter POST accept nach konfliktfreiem Vorschlag fehlt')
+assert.equal(acceptReq.options.method, 'POST')
+assert.ok(acceptReq.options.headers.requesttoken !== undefined || 'requesttoken' in acceptReq.options.headers, 'CSRF-Requesttoken mitsenden')
+assert.equal(proposalCreateBtn.disabled, false, 'Button nach Request wieder enabled (Doppelklick-Schutz nur währenddessen)')
+assert.match(proposalResult.textContent, /Kalender vollständig geprüft/)
+assert.match(proposalResult.textContent, /konfliktfrei/)
+assert.match(proposalResult.textContent, /02\.10\.2026 bis 12\.10\.2026/, 'Z23: Vorschlagstext muss de-DE-Format (02.10.2026 bis 12.10.2026) zeigen')
+assert.match(feedback.textContent, /BQ 2026-10/)
 assert.match(feedback.textContent, /wurde angelegt/)
 assert.equal(calendarSources.children.length, 3)
 assert.equal(calendarSources.children[0].textContent, 'Schulferien: vollständig')
@@ -585,13 +608,13 @@ globalThis.fetch = async () => ({
         ],
     } } }),
 })
-await fire('submit', { target: proposalForm, preventDefault() {} })
+await fireProposal('2026-10')
 assert.equal(proposalResult.textContent, 'Kalenderquelle nicht vollständig.')
 assert.equal(calendarSources.children[0].textContent, 'Schulferien: veraltet, nicht vollständig')
 assert.equal(calendarSources.children[1].textContent, 'Gesetzliche Feiertage: inkompatibel, nicht verwendbar')
 assert.equal(calendarSources.children[2].textContent, 'BQ-eigene Sperrtage: nicht verfügbar')
 globalThis.fetch = async () => { throw new Error('Kalender offline') }
-await fire('submit', { target: proposalForm, preventDefault() {} })
+await fireProposal('2026-10')
 assert.equal(proposalResult.textContent, 'Kalender offline')
 
 const yearForm = {
@@ -1314,7 +1337,7 @@ assert.ok(template.indexOf('id="bq-tab-runs"') < template.indexOf('id="bq-tab-te
 assert.ok(template.indexOf('id="bq-tab-templates"') < template.indexOf('id="bq-tab-lecturers"'), 'Tab-Reihenfolge: Vorlagen vor Dozentinnen')
 // Default: Durchlaeufe-Tab ausgewaehlt, Runs-Panel ohne hidden, Uebersicht vor Planungsformularen
 assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden/)
-assert.ok(template.indexOf('id="bq-runs-title"') < template.indexOf('data-proposal-form'), 'Uebersicht der Durchlaeufe steht vor Monat-vorschlagen')
+assert.ok(template.indexOf('id="bq-runs-title"') < template.indexOf('data-proposal-create'), 'Z36.1: Uebersicht der Durchlaeufe steht vor dem Anlageformular')
 assert.ok(template.indexOf('id="bq-runs-title"') > template.indexOf('id="bq-panel-runs"'), 'Uebersicht liegt im Runs-Panel')
 // Curriculum-Vorlage ausschliesslich im Vorlagen-Panel mit Uebersicht aller Vorlagen
 assert.ok(template.indexOf('data-curriculum-template-form') > template.indexOf('id="bq-panel-templates"'), 'Curriculum-Formular im Vorlagen-Panel')
@@ -1365,22 +1388,30 @@ globalThis.fetch = async (url, options) => {
         ok: true,
         json: async () => ({
             data: {
-                proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14' },
+                proposal: { startsOn: '2026-10-02', endsOn: '2026-10-12' },
                 calendar: { complete: true, message: 'Kalender geprüft.', sources: [{ label: 'Schulferien', status: 'current', complete: true }] },
             },
         }),
     }
 }
-proposalForm.fields.proposalMonth = '2026-09'
-await fire('submit', { target: proposalForm, preventDefault() {} })
-assert.equal(proposalAccept.hidden, false, 'Accept-Button bei Vorschlag sichtbar')
-assert.equal(proposalAccept.disabled, true, 'Accept disabled, wenn fuer 2026-09 bereits ein Run existiert (bq-runs-months)')
-assert.match(proposalAccept.title, /bereits ein BQ-Durchlauf/, 'Tooltip erklaert die Deaktivierung')
-// freier Monat -> enabled ohne Tooltip
-proposalForm.fields.proposalMonth = '2026-10'
-await fire('submit', { target: proposalForm, preventDefault() {} })
-assert.equal(proposalAccept.disabled, false, 'Accept enabled fuer freien Monat 2026-10')
-assert.equal(proposalAccept.title, '', 'kein Deaktivierungs-Tooltip fuer freien Monat')
+// Z36.1: belegter Monat (bq-runs-months enthaelt 2026-09) -> kein Request, Hinweis statt 409-POST
+requests.length = 0
+await fireProposal('2026-09')
+assert.equal(requests.length, 0, 'Z36.1: belegter Monat darf keinen Vorschlag-Request senden')
+assert.match(proposalResult.textContent, /bereits ein BQ-Durchlauf/, 'Z36.1: belegter Monat muss Hinweis zeigen')
+// freier Monat -> GET + POST accept
+globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    if (String(url).includes('/accept')) {
+        return { ok: true, status: 201, json: async () => ({ data: { created: true, run: { id: 78, label: 'BQ 2026-10', startsOn: '2026-10-02' } } }) }
+    }
+    return { ok: true, json: async () => ({ data: { proposal: { startsOn: '2026-10-02', endsOn: '2026-10-12' }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] } } }) }
+}
+requests.length = 0
+await fireProposal('2026-10')
+assert.ok(requests.some(r => String(r.url).includes('/api/proposals?year=2026&month=10')), 'Z36.1: freier Monat -> GET proposals')
+assert.ok(requests.some(r => /\/api\/proposals\/2026\/10\/accept$/.test(String(r.url))), 'Z36.1: freier Monat -> direkter POST accept')
+assert.match(feedback.textContent, /BQ 2026-10/)
 
 // Jahresansicht: Monat mit runExists -> Accept-Button disabled + Tooltip + Statustext
 globalThis.fetch = async (url, options) => {
@@ -1460,7 +1491,7 @@ assert.match(template, /bq-planer-day-sunday/, 'Sonntag-Spalte (duenn) fehlt')
 assert.match(template, /data-planer-disabled="1"/, 'Sonntag muss als nicht dropbar markiert sein')
 assert.match(template, /data-in-span="1"/, 'BQ-Span-Markierung (data-in-span) fehlt')
 assert.match(template, /bq-planer-day-span/, 'Span-CSS-Klasse fehlt')
-assert.match(template, /bq-planer-span-note[\s\S]*?Kurstage 1-%s ab %s/, 'Hinweis auf die Kurstag-Spanne fehlt')
+assert.doesNotMatch(template, /bq-planer-span-note[\s\S]*?Kurstage 1-%s ab %s/, 'Z35: Hinweis auf die Kurstag-Spanne muss entfallen sein')
 // Tageswahl-Dropdown entfernt (Simon): keine Selects pro Modul mehr
 assert.doesNotMatch(template, /data-planer-weekday-select/, 'Tageswahl-Dropdown darf nicht mehr gerendert werden')
 assert.doesNotMatch(script, /data-planer-weekday-select/, 'main.js darf kein Wochentag-Select mehr verwenden')
@@ -1787,7 +1818,7 @@ assert.doesNotMatch(template, /planerWeekCount|weekRow/, 'Z14: Wochenzeilen (wee
 assert.equal((template.match(/data-planer-week /g) || []).length, 1, 'Z14: genau eine Tabellenzeile')
 assert.match(template, /\$inSpan = \$dayIndex !== null;/, 'Z14: Span-Markierung deckt alle Kurstage ab (Marker ausgenommen)')
 assert.match(template, /data-workday-count="<\?php p\(\(string\)\$planerWorkdayCount\); \?>"/, 'Z12: workdayCount am Scroll-Wrapper fehlt')
-assert.match(template, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)/, 'Z14: Hinweistext Kurstage 1-%s (Sonntage ausgeschlossen) fehlt')
+assert.doesNotMatch(template, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)/, 'Z35: Hinweistext Kurstage (Sonntage ausgeschlossen) muss entfallen sein')
 assert.match(template, /grid-template-columns: <\?php p\(\$planerGridColumns\); \?>/, 'Z14: inline Grid-Spalten fehlen')
 assert.match(template, /name="dayIndex"/, 'Z12: Dialog-Select auf dayIndex fehlt')
 assert.match(template, /data-planer-module[\s\S]*?data-day-index=/, 'Z12: Modul-Chips muessen data-day-index tragen')
@@ -1966,15 +1997,15 @@ assert.doesNotMatch(panel17, /id="bq-planer-title"/, 'Z17: Wochenplaner-Uebersch
 assert.ok(panel17.indexOf('id="bq-template-title-form"') > -1 && panel17.indexOf('id="bq-template-title-form"') < panel17.indexOf('data-planer-week'), 'Z17: Titelfeld muss im Panel vor dem Planer stehen')
 // (b) Hilfetexte gekuerzt
 assert.doesNotMatch(panel17, /Module per Drag & Drop in der Wochentabelle platzieren/, 'Z17: langer Planer-Hilfetext muss gekuerzt sein')
-assert.match(panel17, /Drag & Drop: horizontal Tag wechseln, vertikal Startzeit/, 'Z17: kurzer Bedienhinweis (Drag&Drop horizontal/vertikal) fehlt')
-assert.match(panel17, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)\./, 'Z17: kurzer Kurstage-Hinweis fehlt')
+assert.doesNotMatch(panel17, /Drag & Drop: horizontal Tag wechseln, vertikal Startzeit/, 'Z35: Bedienhinweis ueber der Tabelle muss entfallen sein')
+assert.doesNotMatch(panel17, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)\./, 'Z35: Kurstage-Hinweis muss entfallen sein')
 assert.doesNotMatch(panel17, /Jede Spalte mit Tag-Nummer/, 'Z17: langer Sonntags-Erklaertext muss entfernt sein')
 // (c) CSS: kompakte Kopfzeile + enge Abstaende im Panel
 assert.match(css, /\.bq-templates-bar\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap[^}]*align-items:\s*center/s, 'Z17: .bq-templates-bar als kompakte flex-Zeile fehlt')
 assert.match(css, /\.bq-templates-bar form\s*\{[^}]*display:\s*flex/s, 'Z17: Titelfeld-Form inline in der Kopfzeile fehlt')
 assert.match(css, /#bq-panel-templates\s*>\s*section\s*\{[^}]*margin-bottom:\s*\d+px/s, 'Z17: reduzierte vertikale Abstaende zwischen den Panel-Bereichen fehlen')
 assert.match(css, /#bq-panel-templates h2\s*\{[^}]*margin:\s*0 0 \d+px/s, 'Z17: kompakte h2-Abstaende im Panel fehlen')
-assert.match(css, /\.bq-planer-help\s*\{[^}]*margin:\s*0 0 \d+px/s, 'Z17: kompakter Hilfetext-Abstand fehlt')
+assert.doesNotMatch(css, /\.bq-planer-help\s*\{/, 'Z35: Hilfetext-CSS darf nicht mehr existieren')
 // (d) JS: Dropdown-Wechsel -> Navigation mit ?template=key
 assert.match(script, /querySelector\('\[data-template-select\]'\)/, 'Z17: main.js liest das Dropdown nicht ein')
 assert.match(script, /addEventListener\('change'/, 'Z17: change-Listener am Dropdown fehlt')
@@ -2814,3 +2845,265 @@ console.log('Z31 Pool-Drag in neuer Vorlage (globale ID -> Platzierung, template
     assert.match(script, /data-curriculum-template-form[\s\S]{0,400}?templateQuery\(\)/, 'Z32: Titelfeld-Submit ohne templateQuery()')
 }
 console.log('Z32 Vorlagennamen speichern gegen Ziel-Vorlage (?template=<key>) JS contracts passed')
+
+/* ---------- Z33: Ghost bleibt waehrend des Drags SICHTBAR ueber dem gezogenen Block ---------- */
+// (a) CSS-Vertrag: Ghost z-index > Drag-Source z-index > Block z-index; Drag-Source halbtransparent; Ghost pointer-events:none
+{
+    const zOf = (sel) => {
+        const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*z-index:\\s*(\\d+)'))
+        return m ? Number(m[1]) : null
+    }
+    const zGhost = zOf('.bq-planer-ghost')
+    const zBlock = zOf('.bq-planer-module.bq-planer-block')
+    const zDrag = zOf('.bq-planer-drag-source')
+    assert.ok(zGhost !== null, 'Z33: .bq-planer-ghost braucht z-index (CSS)')
+    assert.ok(zBlock !== null, 'Z33: .bq-planer-module.bq-planer-block braucht z-index (CSS)')
+    assert.ok(zDrag !== null, 'Z33: .bq-planer-drag-source braucht z-index (CSS)')
+    assert.ok(zGhost > zDrag && zDrag > zBlock, `Z33: Stacking Ghost(${zGhost}) > Drag-Source(${zDrag}) > Block(${zBlock}) verletzt`)
+    assert.match(css, /\.bq-planer-drag-source\s*\{[^}]*opacity:\s*0?\.6/, 'Z33: Drag-Source muss waehrend des Drags halbtransparent sein (opacity ~0.6, CSS)')
+    assert.match(css, /\.bq-planer-ghost\s*\{[^}]*pointer-events:\s*none/, 'Z33: Ghost darf Interaktionen nicht blockieren (pointer-events:none, CSS)')
+    // (b) Code-Vertrag: dragstart setzt Drag-Source-Klasse, clearDragPreview raeumt sie weg
+    assert.match(script, /classList\?\.(?:add|toggle)\?\.\(\s*'bq-planer-drag-source'/, 'Z33: dragstart muss bq-planer-drag-source am gezogenen Block setzen')
+    assert.match(script, /classList\?\.(?:remove|toggle)\?\.\(\s*'bq-planer-drag-source'/, 'Z33: clearDragPreview/dragend muss bq-planer-drag-source entfernen')
+    // (c) funktional: waehrend dragover ist Ghost sichtbar UND Drag-Source markiert; nach dragend beides weg
+    planerWeekEl.dataset.rangeStart = '480'; planerWeekEl.dataset.rangeEnd = '1080'; planerWeekEl.dataset.pxPerMin = '1'
+    planerZones[6].dataset.dayStart = '480'; planerZones[6].dataset.dayEnd = '960'
+    planerZones[6].children = planerZones[6].children.filter(c => c.className === 'bq-planer-ghost' || !c.dataset || c.dataset.moduleId === undefined)
+    const chipZ33 = makePlanerChip(planerZones[6], 98, '6', '')
+    chipZ33.dataset.startsAt = '08:00'; chipZ33.dataset.minutes = '120'; chipZ33.dataset.title = 'Z33'; chipZ33.style = {}
+    const ghostZ33 = planerZones[6].children.find(c => c.className === 'bq-planer-ghost') || null
+    assert.ok(ghostZ33, 'Z33: Ghost muss in der Zone vorhanden sein')
+    assert.equal(ghostZ33.hidden, true, 'Z33: Ghost vor Drag hidden')
+    await fire('dragstart', { target: chipZ33, dataTransfer: { setData() {}, effectAllowed: '' }, clientY: 250, clientX: 10, preventDefault() {} })
+    assert.equal(chipZ33.classList.contains('bq-planer-drag-source'), true, 'Z33: dragstart muss Drag-Source-Klasse am Block setzen')
+    await fire('dragover', { target: { closest(sel) { if (sel === '[data-planer-zone]') return planerZones[6]; return null } }, dataTransfer: { setData() {}, dropEffect: '' }, clientY: 330, clientX: 10, preventDefault() {} })
+    assert.equal(ghostZ33.hidden, false, 'Z33: Ghost muss waehrend dragover sichtbar sein')
+    assert.equal(chipZ33.classList.contains('bq-planer-drag-source'), true, 'Z33: Drag-Source-Klasse muss waehrend des gesamten Drags gesetzt bleiben')
+    await fire('dragend', { target: chipZ33, preventDefault() {} })
+    assert.equal(ghostZ33.hidden, true, 'Z33: nach dragend muss der Ghost versteckt sein')
+    assert.equal(chipZ33.classList.contains('bq-planer-drag-source'), false, 'Z33: nach dragend muss die Drag-Source-Klasse entfernt sein')
+    // nach Drop ebenfalls aufgeraeumt
+    chipZ33.dataset.startsAt = '08:00'; chipZ33.style = {}
+    requests.length = 0
+    await fire('drop', { target: { closest(sel) { if (sel === '[data-planer-zone]') return planerZones[6]; return null } }, dataTransfer: { getData: () => '98' }, clientY: 100, clientX: 10, preventDefault() {} })
+    await flush()
+    await fire('dragstart', { target: chipZ33, dataTransfer: { setData() {}, effectAllowed: '' }, clientY: 250, clientX: 10, preventDefault() {} })
+    assert.equal(chipZ33.classList.contains('bq-planer-drag-source'), true, 'Z33: zweiter Drag setzt Klasse wieder')
+    await fire('dragend', { target: chipZ33, preventDefault() {} })
+    assert.equal(chipZ33.classList.contains('bq-planer-drag-source'), false, 'Z33: dragend nach Drop raeumt Drag-Source-Klasse auf')
+}
+console.log('Z33 Ghost sichtbar ueber dem gezogenen Block (Stacking + Opacity + Cleanup) JS contracts passed')
+
+/* ---------- Z34: (1) Clamp gegen Ende des sichtbaren Rasters, (2) Ghost in ALLEN Pfaden versteckt ---------- */
+{
+    // (1a) Code-Vertrag: clampStartForZone clamped gegen max(dayEnd, planerRangeEnd) — gleicher Endwert wie Achse/Zonenhoehe
+    assert.match(script, /axisEnd\s*=\s*Math\.max\([^)]*dayEnd[^)]*planerRangeEnd[^)]*\)/, 'Z34: clampStartForZone muss gegen das Raster-Ende (planerRangeEnd) rechnen, nicht nur dayEnd')
+    // (1b) funktional: Zone dayStart 480 / dayEnd 960, Woche rangeEnd 1080 (sichtbares Raster), 60-Min-Modul
+    //     darf bis 17:00 (1020) starten -> Ende 18:00 = Rasterende; alter Clamp (dayEnd) haette 15:00 geliefert.
+    planerWeekEl.dataset.rangeStart = '480'; planerWeekEl.dataset.rangeEnd = '1080'; planerWeekEl.dataset.pxPerMin = '1'
+    planerZones[7].dataset.dayStart = '480'; planerZones[7].dataset.dayEnd = '960'
+    planerZones[7].children = planerZones[7].children.filter(c => c.className === 'bq-planer-ghost' || !c.dataset || c.dataset.moduleId === undefined)
+    const chipZ34 = makePlanerChip(planerZones[7], 9399, '7', '')
+    chipZ34.dataset.startsAt = '08:00'; chipZ34.dataset.minutes = '60'; chipZ34.dataset.title = 'Z34'; chipZ34.style = {}
+    const dtZ34 = { setData() {}, effectAllowed: '', dropEffect: '' }
+    const zoneTarget7 = { closest(sel) { if (sel === '[data-planer-zone]') return planerZones[7]; return null } }
+    // dragstart: clientY 250, Chip-Top = zone.top(100)+0 -> dragOffset 150
+    await fire('dragstart', { target: chipZ34, dataTransfer: dtZ34, clientY: 250, clientX: 10, preventDefault() {} })
+    // Drop weit unten: clientY 1000 -> raw = 480 + (1000-150-100) = 1230 -> snap 1230 -> Clamp auf 1020 (17:00)
+    requests.length = 0
+    await fire('drop', { target: zoneTarget7, dataTransfer: { getData: () => '9399' }, clientY: 1000, clientX: 10, preventDefault() {} })
+    await flush()
+    const z34req = requests.find(r => String(r.url).includes('/move'))
+    assert.ok(z34req, 'Z34: move-Request fehlt')
+    assert.equal(JSON.parse(z34req.options.body).startsAt, '17:00', 'Z34: Drop jenseits des Rasters muss auf Rasterende-60min = 17:00 clampen (nicht 15:00), got ' + JSON.parse(z34req.options.body).startsAt)
+    // Tastatur nutzt denselben Clamp: 16:45 + ArrowDown -> 17:00 (Ende 18:00), nicht 15:00
+    chipZ34.dataset.startsAt = '16:45'
+    await fire('keydown', { target: chipZ34, key: 'ArrowDown', preventDefault() {} })
+    await flush()
+    assert.equal(chipZ34.dataset.startsAt, '17:00', 'Z34: ArrowDown 16:45 -> 17:00 (Rasterende-Clamp), got ' + chipZ34.dataset.startsAt)
+    // und weiter nach unten darf nicht hinaus: 17:00 + ArrowDown bleibt 17:00
+    await fire('keydown', { target: chipZ34, key: 'ArrowDown', preventDefault() {} })
+    await flush()
+    assert.equal(chipZ34.dataset.startsAt, '17:00', 'Z34: Clamp haelt bei 17:00 (Rasterende - Dauer), got ' + chipZ34.dataset.startsAt)
+
+    // (2a) Code-Vertrag: Ghost-Reset bei dragstart, dragleave ausserhalb aller Zonen, Escape, pagehide
+    assert.match(script, /hideAllGhosts|for \(const g of planerGhosts\.values\(\)\)/, 'Z34: Ghost-Reset-Helfer fehlt')
+    assert.match(script, /addEventListener\('dragleave'[\s\S]{0,700}?hideAllGhosts/, 'Z34: dragleave ausserhalb aller Zonen muss Ghosts verstecken')
+    assert.match(script, /key === 'Escape'[\s\S]{0,200}?clearDragPreview|Escape'[\s\S]{0,120}?planerDragModuleId[\s\S]{0,120}?clearDragPreview/, 'Z34: Escape muss clearDragPreview() rufen')
+    assert.match(script, /addEventListener\('pagehide'[^)]*clearDragPreview|pagehide'[\s\S]{0,80}?clearDragPreview/, 'Z34: pagehide muss clearDragPreview() rufen')
+
+    // (2b) funktional: Ghost in allen Abbruch-Pfaden hidden
+    const ghostZ34 = planerZones[7].children.find(c => c.className === 'bq-planer-ghost') || null
+    assert.ok(ghostZ34, 'Z34: Ghost muss in der Zone vorhanden sein')
+    // Pfad 1: dragstart setzt alle Ghosts zurueck
+    ghostZ34.hidden = false
+    await fire('dragstart', { target: chipZ34, dataTransfer: { setData() {}, effectAllowed: '' }, clientY: 250, clientX: 10, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, true, 'Z34: dragstart muss alle Ghosts hidden setzen')
+    // Ghost waehrend dragover sichtbar
+    await fire('dragover', { target: zoneTarget7, dataTransfer: { setData() {}, dropEffect: '' }, clientY: 400, clientX: 10, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, false, 'Z34: Ghost waehrend dragover sichtbar')
+    // Pfad 2: dragleave ausserhalb aller Zonen (relatedTarget null)
+    await fire('dragleave', { target: zoneTarget7, relatedTarget: null, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, true, 'Z34: dragleave ausserhalb aller Zonen muss Ghost verstecken')
+    // wieder sichtbar, dann Pfad 3: Escape
+    await fire('dragover', { target: zoneTarget7, dataTransfer: { setData() {}, dropEffect: '' }, clientY: 400, clientX: 10, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, false, 'Z34: Ghost nach erneutem dragover sichtbar')
+    await fire('keydown', { target: chipZ34, key: 'Escape', preventDefault() {} })
+    assert.equal(ghostZ34.hidden, true, 'Z34: Escape muss Ghost verstecken')
+    assert.equal(chipZ34.classList.contains('bq-planer-drag-source'), false, 'Z34: Escape muss Drag-Source-Klasse entfernen')
+    // Pfad 4: pagehide
+    await fire('dragstart', { target: chipZ34, dataTransfer: { setData() {}, effectAllowed: '' }, clientY: 250, clientX: 10, preventDefault() {} })
+    await fire('dragover', { target: zoneTarget7, dataTransfer: { setData() {}, dropEffect: '' }, clientY: 400, clientX: 10, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, false, 'Z34: Ghost vor pagehide sichtbar')
+    for (const cb of docListeners['pagehide'] || []) cb({})
+    assert.equal(ghostZ34.hidden, true, 'Z34: pagehide muss Ghost verstecken')
+    // Pfad 5: dragend (bestehend) + drop (bestehend, siehe Z26)
+    await fire('dragstart', { target: chipZ34, dataTransfer: { setData() {}, effectAllowed: '' }, clientY: 250, clientX: 10, preventDefault() {} })
+    await fire('dragover', { target: zoneTarget7, dataTransfer: { setData() {}, dropEffect: '' }, clientY: 400, clientX: 10, preventDefault() {} })
+    await fire('dragend', { target: chipZ34, preventDefault() {} })
+    assert.equal(ghostZ34.hidden, true, 'Z34: dragend muss Ghost verstecken (Bestehen)')
+}
+console.log('Z34 Clamp bis Rasterende + Ghost-Cleanup in allen Pfaden JS contracts passed')
+
+/* ---------- Z35: kompakte Kopfzeile, keine Erklärungstexte (Untertitel + Info-Kasten entfernt) ---------- */
+{
+    // (1) "Vorlagenname speichern" inline rechts neben dem Titel-Input (gleiche Zeile)
+    assert.match(template, /<input id="bq-template-title-input" name="title"[\s\S]{0,300}?<button type="submit" class="primary"><\?php p\(\$l->t\('Vorlagenname speichern'\)\); \?>/, 'Z35: Speichern-Button muss direkt nach dem Titel-Input im selben Formular stehen (eine Zeile)')
+    assert.match(css, /\.bq-templates-bar form\s*\{[^}]*flex-wrap:\s*nowrap/s, 'Z35: Titelfeld-Form darf nicht umbrechen — eine Zeile (CSS)')
+    assert.match(css, /\.bq-template-title-form input\[name="title"\]\s*\{[^}]*flex:\s*1/s, 'Z35: Titel-Input muss flex wachsen, Button bleibt rechts (CSS)')
+    // (2) Untertitel unter "Basisqualifizierung" entfernt (Feedback-Statusmeldung bleibt)
+    assert.doesNotMatch(template, /Termine, Curriculum, Dozentinnen und Praxisreflexionen/, 'Z35: Untertitel unter der Ueberschrift muss entfernt sein')
+    assert.match(template, /id="bq-feedback"/, 'Z35: Feedback-Statusmeldung (role=status) muss bleiben')
+    // (3) graue Info-Texte ueber der Wochenplaner-Tabelle entfernt
+    assert.doesNotMatch(template, /bq-planer-help/, 'Z35: Hinweiskasten (Drag & Drop …) ueber der Tabelle muss entfallen')
+    assert.doesNotMatch(template, /bq-planer-span-note/, 'Z35: Kurstage-Hinweis ueber der Tabelle muss entfallen')
+    assert.doesNotMatch(template, /Drag & Drop: horizontal Tag wechseln/, 'Z35: Drag&Drop-Erklaertext darf nicht mehr gerendert werden')
+    assert.doesNotMatch(template, /Kurstage 1-%s ab %s/, 'Z35: Kurstage-Erklaertext darf nicht mehr gerendert werden')
+    // Tagesbeginn/-ende-Zeile bleibt erhalten
+    assert.match(template, /data-planer-day-time="start"/, 'Z35: Tagesbeginn/-ende-Zeile muss bleiben')
+    assert.match(template, /data-planer-day-time="end"/, 'Z35: Tagesende muss bleiben')
+    // (4) Barrierefreiheit: Button bleibt fokussierbar mit sichtbarem Label, Form-Submit-Vertrag unveraendert
+    assert.match(template, /<form id="bq-template-title-form"[^>]*data-curriculum-template-form[^>]*data-method="PUT"/, 'Z35: Form-Submit-Vertrag (PUT) muss unveraendert bleiben')
+    assert.match(template, /<label for="bq-template-title-input">/, 'Z35: Label fuer das Titel-Input muss bleiben (ARIA)')
+    assert.match(script, /data-curriculum-template-form/, 'Z35: JS-Submit-Handler fuer Titelfeld muss unveraendert bleiben')
+}
+console.log('Z35 kompakte Kopfzeile + keine Infotexte JS contracts passed')
+
+/* ---------- Z36.3 (JS): Ferien-Fallback in Monats- und Jahresvorschau sichtbar ---------- */
+{
+    const fallbackKey = 'Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.'
+    // (a) Code-Vertrag: Fallback-Note an beiden Render-Stellen
+    assert.match(script, /result\.data\?\.fallback/, 'Z36.3: Monatsvorschlag wertet data.fallback nicht aus')
+    assert.match(script, /month\.fallback/, 'Z36.3: Jahreszeile wertet month.fallback nicht aus')
+    assert.ok(script.includes(fallbackKey) || script.includes('Ferienkriterium entfernt'), 'Z36.3: Fallback-Text (translate) fehlt in main.js')
+    // (b) funktional: Monatsvorschlag mit fallback -> Hinweis im Ergebnistext
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return {
+            ok: true,
+            json: async () => ({ data: {
+                proposal: { startsOn: '2026-08-07', endsOn: '2026-08-17', rejectedCandidates: [] },
+                calendar: { complete: true, status: 'current', message: 'Kalender geprüft. Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.', fallback: 'school_holidays_ignored', sources: [] },
+                fallback: 'school_holidays_ignored',
+            } }),
+        }
+    }
+    await fireProposal('2026-08')
+    assert.match(proposalResult.textContent, /07\.08\.2026 bis 17\.08\.2026/, 'Z36.3: Fallback-Vorschlag (07.08.2026) muss angezeigt werden, got: ' + proposalResult.textContent)
+    assert.ok(proposalResult.textContent.includes('Ferienkriterium entfernt'), 'Z36.3: Fallback-Hinweis fehlt im Monats-Ergebnistext: ' + proposalResult.textContent)
+    // ohne fallback -> kein Hinweis
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: {
+        proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14', rejectedCandidates: [] },
+        calendar: { complete: true, status: 'current', message: 'Kalender geprüft.', sources: [] },
+    } }) })
+    await fireProposal('2026-07')
+    assert.ok(!proposalResult.textContent.includes('Ferienkriterium entfernt'), 'Z36.3: ohne fallback darf kein Hinweis erscheinen: ' + proposalResult.textContent)
+    // (c) funktional: Jahreszeile mit fallback -> Hinweis in der Statuszelle
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: [
+        { month: 8, proposal: { startsOn: '2026-08-07', endsOn: '2026-08-17', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] }, fallback: 'school_holidays_ignored' },
+        { month: 9, proposal: { startsOn: '2026-09-04', endsOn: '2026-09-14', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] } },
+        { month: 2, proposal: null, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] }, error: 'Für 2026-02 wurde kein konfliktfreier BQ-Termin gefunden.' },
+    ] }) })
+    yearForm.fields.proposalYear = '2026'
+    await fire('submit', { target: yearForm, preventDefault() {} })
+    const rowAug = yearProposalRows.children.find(r => r.children[0].textContent === 'August')
+    const rowSep = yearProposalRows.children.find(r => r.children[0].textContent === 'September')
+    const rowFeb = yearProposalRows.children.find(r => r.children[0].textContent === 'Februar')
+    assert.ok(rowAug.children[2].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: August-Zeile muss Fallback-Hinweis zeigen: ' + rowAug.children[2].textContent)
+    assert.ok(!rowSep.children[2].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: September-Zeile ohne Fallback darf keinen Hinweis zeigen')
+    assert.equal(rowFeb.children[1].textContent, 'Kein automatischer Vorschlag', 'Z36.3: Negativfall bleibt „Kein automatischer Vorschlag“')
+    assert.match(rowFeb.children[2].textContent, /kein konfliktfreier/, 'Z36.3: Negativfall meldet Fehlertext')
+}
+console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed')
+
+// ---------- Z36.2: Run-Curriculum-Editor (Durchlauf bearbeiten = Planer-Ansicht) ----------
+{
+    // Template: Run-Planer im Durchlauf-Bearbeiten-Bereich
+    assert.match(template, /data-run-planer="/, 'Z36.2: Run-Planer-Container im Template')
+    assert.match(template, /data-run-zone data-day-index="/, 'Z36.2: Kurstag-Zonen mit data-day-index im Template')
+    assert.match(template, /data-run-module/, 'Z36.2: Modul-Bloecke (data-run-module) im Template')
+
+    // DOM-Stubs fuer einen Run-Planer
+    const mkZone = dayIndex => {
+        const zone = {
+            dataset: { dayIndex, dayStart: '08:00', dayEnd: '17:00' },
+            classList: { add() {}, remove() {} },
+            appendChild() {},
+            closest: sel => (sel === '[data-run-planer] [data-run-zone]' ? zone : null),
+        }
+        return zone
+    }
+    const runZone1 = mkZone('1')
+    const runZone2 = mkZone('2')
+    const runZone3 = mkZone('3')
+    const runPool = mkZone('')
+    const timeLabel = { textContent: '' }
+    const runPlaner = {
+        dataset: { runPlaner: '77', runVersion: '2', dayStart: '08:00', dayEnd: '17:00' },
+        querySelectorAll: sel => (sel === '[data-run-zone]' ? [runZone1, runZone2, runZone3, runPool] : []),
+        querySelector: () => null,
+    }
+    const runChip = {
+        dataset: { runId: '77', moduleId: '6', moduleVersion: '1', dayIndex: '1', startsAt: '08:00', minutes: '300' },
+        classList: { add() {}, remove() {}, contains: () => false },
+        querySelector: sel => (sel === '.bq-planer-module-time' ? timeLabel : null),
+        setAttribute() {},
+    }
+    runChip.closest = sel => (sel === '[data-run-module]' ? runChip : (sel === '[data-run-planer]' ? runPlaner : null))
+
+    // Drag: Chip aus Tag 1 in Tag 3 ziehen -> PUT place mit dayIndex=3
+    requests.length = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: { id: 6, dayIndex: 3, startsAt: '09:00', endsAt: '14:00', date: '2026-10-05', version: 2 } }) }
+    }
+    await fire('dragstart', { target: runChip, dataTransfer: { setData() {}, getData: () => '' }, clientY: 100, preventDefault() {} })
+    await fire('dragover', { target: runZone3, clientY: 140, preventDefault() {} })
+    await fire('drop', { target: runZone3, clientY: 140, dataTransfer: { getData: () => '6' }, preventDefault() {} })
+    const placeReq = requests.find(r => /\/api\/runs\/77\/modules\/6\/place$/.test(String(r.url)))
+    assert.ok(placeReq, 'Z36.2: Drop auf Kurstag 3 -> PUT place')
+    assert.equal(placeReq.options.method, 'PUT', 'Z36.2: place ist PUT')
+    const placeBody = JSON.parse(placeReq.options.body)
+    assert.equal(placeBody.dayIndex, '3', 'Z36.2: dayIndex 3 im Request')
+    assert.ok(/^\d{2}:\d{2}$/.test(placeBody.startsAt), 'Z36.2: startsAt im Request (HH:MM): ' + placeBody.startsAt)
+    assert.equal(placeBody.runVersion, 2, 'Z36.2: runVersion im Request')
+    assert.ok('requesttoken' in placeReq.options.headers, 'Z36.2: CSRF-Requesttoken mitsenden')
+
+    // Tastatur: Pfeil rechts -> naechster Kurstag (PUT dayIndex+1)
+    requests.length = 0
+    runChip.dataset.dayIndex = '1'
+    await fire('keydown', { target: runChip, key: 'ArrowRight', preventDefault() {} })
+    const keyReq = requests.find(r => /\/place$/.test(String(r.url)))
+    assert.ok(keyReq, 'Z36.2: ArrowRight -> PUT place')
+    assert.equal(JSON.parse(keyReq.options.body).dayIndex, '2', 'Z36.2: ArrowRight erhoeht dayIndex auf 2')
+
+    // Drop auf Pool -> dayIndex '' (ungeplant)
+    requests.length = 0
+    await fire('dragstart', { target: runChip, dataTransfer: { setData() {} }, clientY: 10, preventDefault() {} })
+    await fire('drop', { target: runPool, clientY: 50, dataTransfer: { getData: () => '6' }, preventDefault() {} })
+    const poolReq = requests.find(r => /\/place$/.test(String(r.url)))
+    assert.ok(poolReq, 'Z36.2: Drop auf Pool -> PUT place')
+    assert.equal(JSON.parse(poolReq.options.body).dayIndex, '', 'Z36.2: Pool-Drop sendet leeren dayIndex')
+
+    console.log('Z36.2 Run-Curriculum-Editor JS contracts passed')
+}

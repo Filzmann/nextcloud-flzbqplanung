@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const app = document.getElementById('flzbqplanung-app')
     const feedback = document.getElementById('bq-feedback')
     const proposalResult = document.getElementById('bq-proposal-result')
-    const proposalAccept = document.getElementById('bq-proposal-accept')
+    // Z36.1: bq-proposal-accept entfaellt — der Vorschlag wird direkt im Anlageformular angelegt.
     const yearProposalRows = document.getElementById('bq-year-proposal-rows')
     const yearProposalStatus = document.getElementById('bq-year-proposal-status')
     const calendarSources = document.getElementById('bq-calendar-sources')
@@ -212,11 +212,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const clockOfMinutes = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
     const snapQuarter = (minutes) => Math.floor(minutes / 15) * 15
     // Startzeit eines Chips an einen Ziel-Tag klemmen (Tagesbeginn/-ende, Dauer beruecksichtigen).
+    // Z34: Clamp-Ende ist das Ende des SICHTBAREN Rasters (planerRangeEnd — derselbe Wert, den
+    // Achse und Zonenhoehe rendern), nicht nur das Tagesende: ein Modul darf bis zum letzten
+    // Rasterpunkt enden (z. B. Tagesende 16:00 -> Raster bis 17:00 -> 60-Min-Modul startet 16:00).
     const clampStartForZone = (zone, chip, startMinutes) => {
         const dayStart = Number(zone?.dataset.dayStart ?? planerRangeStart)
-        const dayEnd = Number(zone?.dataset.dayEnd ?? planerRangeEnd)
+        const axisEnd = Math.max(Number(zone?.dataset.dayEnd ?? planerRangeEnd), planerRangeEnd)
         const minutes = Number(chip.dataset.minutes || 0)
-        return Math.min(Math.max(startMinutes, dayStart), Math.max(dayStart, dayEnd - minutes))
+        return Math.min(Math.max(startMinutes, dayStart), Math.max(dayStart, axisEnd - minutes))
     }
     // Z22: Die vertikale Position eines Modul-Blocks bildet seine Startzeit ab
     // (top = max(zeitbasierter Offset, bisheriges Block-Ende)): spaetere Starts sitzen
@@ -423,11 +426,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 planerGhosts.set(zone, ghost)
             }
         }
+        // Z34: alle Ghost-Marker sofort verstecken (dragstart-Reset, dragleave ausserhalb aller Zonen)
+        const hideAllGhosts = () => {
+            for (const g of planerGhosts.values()) { if (g) g.hidden = true }
+            planerPreviewSlot = null
+        }
         app.addEventListener('dragstart', event => {
             const chip = event.target?.closest?.('[data-planer-module]')
             if (!chip || !event.dataTransfer) return
             event.dataTransfer.setData('text/plain', chip.dataset.moduleId || '')
             event.dataTransfer.effectAllowed = 'move'
+            hideAllGhosts() // Z34: Ghosts aus frueheren/abgebrochenen Drags zuruecksetzen
             // Z25: Offset Mauszeiger -> Block-Oberkante merken (Fallback 0 = Mauszeiger an der Oberkante)
             if (typeof event.clientY === 'number' && typeof chip.getBoundingClientRect === 'function') {
                 planerDragOffsetY = event.clientY - chip.getBoundingClientRect().top
@@ -436,6 +445,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             planerDragModuleId = chip.dataset.moduleId || null
             planerPreviewSlot = null
+            // Z33: gezogener Block waehrend des Drags halbtransparent markieren —
+            // der Ghost-Marker (z-index 6) bleibt darueber sichtbar.
+            chip.classList?.add?.('bq-planer-drag-source')
         })
         // Z26: Live-Vorschau beim dragover — gerasterte Oberkante (blockTop = clientY - dragOffset,
         // siehe Z25) als Ghost-Marker in der Ziel-Zone + aktualisiertes Zeit-Label; nur bei 15-Min-Slot-Wechsel.
@@ -474,7 +486,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const clearDragPreview = () => {
             if (planerDragModuleId) {
                 const chip = app.querySelector(`[data-planer-module][data-module-id="${planerDragModuleId}"]`)
-                if (chip) setChipTimeLabel(chip)
+                if (chip) {
+                    setChipTimeLabel(chip)
+                    chip.classList?.remove?.('bq-planer-drag-source') // Z33: Drag-Source-Markierung aufraeumen
+                }
             }
             for (const g of planerGhosts.values()) { if (g) g.hidden = true }
             planerDragModuleId = null
@@ -482,6 +497,8 @@ document.addEventListener('DOMContentLoaded', () => {
             planerPreviewSlot = null
         }
         app.addEventListener('dragend', () => { clearDragPreview(); for (const zone of planerZones) layoutZone(zone) })
+        // Z34: pagehide (Tab weg, Reload) — Ghosts und Drag-State aufraeumen
+        document.addEventListener('pagehide', () => clearDragPreview())
         app.addEventListener('dragover', event => {
             const zone = event.target?.closest?.('[data-planer-zone]')
             if (!isDroppableZone(zone) || !event.dataTransfer) return
@@ -498,6 +515,12 @@ document.addEventListener('DOMContentLoaded', () => {
         app.addEventListener('dragleave', event => {
             const zone = event.target?.closest?.('[data-planer-zone]')
             if (zone && zone.classList) zone.classList.remove('bq-planer-dragover')
+            // Z34: Drag verlaesst ALLE Zonen (relatedTarget ausserhalb/null) -> Ghosts verstecken,
+            // planerDragModuleId bleibt gesetzt, damit ein Wiedereintritt in eine Zone erneut previewt.
+            const to = event.relatedTarget
+            if (planerDragModuleId && (!to || typeof to.closest !== 'function' || !to.closest('[data-planer-zone]'))) {
+                hideAllGhosts()
+            }
         })
         app.addEventListener('drop', event => {
             const zone = event.target?.closest?.('[data-planer-zone]')
@@ -535,6 +558,11 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         // Tastatur-Alternative ohne Dropdown: ←/→ wechseln den Tag, ↑/↓ die Startzeit um 15 Minuten.
         app.addEventListener('keydown', event => {
+            // Z34: Escape bricht einen laufenden Drag ab — Ghost + Drag-Source-Markierung aufraeumen.
+            if (event.key === 'Escape' && planerDragModuleId) {
+                clearDragPreview()
+                return
+            }
             // Z20: Taste P verschiebt ein Modul aus einem Kurstag zurueck in den Pool (ungeplant, ohne Zeit).
             if (event.key === 'p' || event.key === 'P') {
                 const chip = event.target?.closest?.('[data-planer-module]')
@@ -944,60 +972,79 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('focus', search)
     }
 
-    app.addEventListener('submit', async event => {
-        const form = event.target
-        if (form.matches('form[data-proposal-form]')) {
-            event.preventDefault()
-            const value = String(new FormData(form).get('proposalMonth') || '')
-            const match = /^(\d{4})-(\d{2})$/.exec(value)
-            if (!match) {
-                if (proposalResult) proposalResult.textContent = translate('flzbqplanung', 'Bitte einen gültigen Planungsmonat auswählen.')
-                return
-            }
-            if (proposalResult) proposalResult.textContent = translate('flzbqplanung', 'Ferien, Feiertage und Brückentage werden geprüft …')
-            renderCalendarSources([])
-            try {
-                const url = OC.generateUrl('/apps/flzbqplanung/api/proposals')
-                const response = await fetch(`${url}?year=${Number(match[1])}&month=${Number(match[2])}`)
-                const result = await response.json()
-                if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.'))
-                const proposal = result.data?.proposal
-                const calendar = result.data?.calendar
-                renderCalendarSources(calendar?.sources)
-                if (!proposal) {
-                    if (proposalAccept) {
-                        proposalAccept.hidden = true
-                        proposalAccept.disabled = false
-                        proposalAccept.title = ''
-                    }
-                    if (proposalResult) proposalResult.textContent = calendar?.message || translate('flzbqplanung', 'Die Kalenderquelle ist nicht vollständig verfügbar.')
-                    return
-                }
-                // AGENTS.md: konfliktfrei darf nur bei vollstaendigem Kalender behauptet werden.
-                const prefix = calendar?.complete
-                    ? translate('flzbqplanung', 'Kalender vollständig geprüft — der Vorschlag ist konfliktfrei.')
-                    : (calendar?.status === 'stale'
-                        ? translate('flzbqplanung', 'Kalenderstand eingeschränkt (veraltet) — der Vorschlag ist nur eingeschränkt konfliktfrei.')
-                        : translate('flzbqplanung', 'Kalenderstand eingeschränkt.'))
-                if (proposalResult) proposalResult.textContent = `${prefix} Vorschlag: ${formatDateDe(proposal.startsOn)} bis ${formatDateDe(proposal.endsOn)}. ${calendar?.message || ''}`
-                if (proposalAccept) {
-                    proposalAccept.hidden = false
-                    proposalAccept.dataset.year = String(Number(match[1]))
-                    proposalAccept.dataset.month = String(Number(match[2]))
-                    if (readRunsMonths().has(monthKeyOf(Number(match[1]), Number(match[2])))) {
-                        // Monat bereits mit BQ-Durchlauf belegt: Button deaktiviert mit Tooltip (Server: 409).
-                        proposalAccept.disabled = true
-                        proposalAccept.title = monthTakenText()
-                    } else {
-                        proposalAccept.disabled = false
-                        proposalAccept.title = ''
-                    }
-                }
-            } catch (error) {
-                if (proposalResult) proposalResult.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.')
-            }
+    // Z36.1: Terminvorschlag direkt im Durchlauf-Anlageformular — Klick auf [data-proposal-create]
+    // prueft den gewaehlten Planungsmonat und legt bei Konfliktfreiheit sofort eine BQ an
+    // (POST accept, auto-Titel BQ JJJJ-MM; kein Entwurf). Monat bereits belegt -> 409 serverseitig.
+    app.addEventListener('click', async event => {
+        const createBtn = event.target?.closest?.('[data-proposal-create]')
+        if (!createBtn) return
+        event.preventDefault()
+        const monthInput = createBtn.closest?.('form')?.querySelector?.('input[name="proposalMonth"]')
+        const match = /^(\d{4})-(\d{2})$/.exec(String(monthInput?.value || ''))
+        if (!match) {
+            if (proposalResult) proposalResult.textContent = translate('flzbqplanung', 'Bitte einen gültigen Planungsmonat auswählen.')
             return
         }
+        const year = Number(match[1])
+        const month = Number(match[2])
+        if (readRunsMonths().has(monthKeyOf(year, month))) {
+            if (proposalResult) proposalResult.textContent = monthTakenText()
+            return
+        }
+        createBtn.disabled = true
+        if (proposalResult) proposalResult.textContent = translate('flzbqplanung', 'Ferien, Feiertage und Brückentage werden geprüft …')
+        renderCalendarSources([])
+        try {
+            const url = OC.generateUrl('/apps/flzbqplanung/api/proposals')
+            const response = await fetch(`${url}?year=${year}&month=${month}`)
+            const result = await response.json()
+            if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.'))
+            const proposal = result.data?.proposal
+            const calendar = result.data?.calendar
+            renderCalendarSources(calendar?.sources)
+            if (!proposal) {
+                if (proposalResult) proposalResult.textContent = calendar?.message || translate('flzbqplanung', 'Die Kalenderquelle ist nicht vollständig verfügbar.')
+                return
+            }
+            // AGENTS.md: konfliktfrei darf nur bei vollstaendigem Kalender behauptet werden.
+            const prefix = calendar?.complete
+                ? translate('flzbqplanung', 'Kalender vollständig geprüft — der Vorschlag ist konfliktfrei.')
+                : (calendar?.status === 'stale'
+                    ? translate('flzbqplanung', 'Kalenderstand eingeschränkt (veraltet) — der Vorschlag ist nur eingeschränkt konfliktfrei.')
+                    : translate('flzbqplanung', 'Kalenderstand eingeschränkt.'))
+            // Z36.3: dokumentierter Ferien-Fallback sichtbar melden
+            const fallbackNote = result.data?.fallback
+                ? ` ${translate('flzbqplanung', 'Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.')}`
+                : ''
+            if (proposalResult) proposalResult.textContent = `${prefix} Vorschlag: ${formatDateDe(proposal.startsOn)} bis ${formatDateDe(proposal.endsOn)}.${fallbackNote}`
+            // direkt anlegen (kein Entwurf/Save als Entwurf): signierter POST an accept
+            const acceptResponse = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/proposals/${year}/${month}/accept`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+                body: '{}',
+            })
+            let acceptResult = {}
+            try { acceptResult = await acceptResponse.json() } catch (_) { acceptResult = {} }
+            if (!acceptResponse.ok) throw new Error(acceptResult.error || translate('flzbqplanung', 'Der Vorschlag konnte nicht übernommen werden.'))
+            const run = acceptResult.data?.run || {}
+            if (feedback) {
+                feedback.textContent = acceptResult.data?.created
+                    ? translate('flzbqplanung', 'Durchlauf „{label}“ wurde angelegt (ID {id}).', { label: String(run.label || ''), id: String(run.id || '') })
+                    : translate('flzbqplanung', 'Durchlauf „{label}“ existiert bereits — kein Doppel-Anlegen (ID {id}).', { label: String(run.label || ''), id: String(run.id || '') })
+                feedback.dataset.state = 'ok'
+            }
+            setTimeout(() => { location.reload() }, 1200)
+        } catch (error) {
+            if (proposalResult) proposalResult.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Der Terminvorschlag konnte nicht erstellt werden.')
+        } finally {
+            createBtn.disabled = false
+        }
+    })
+
+    app.addEventListener('submit', async event => {
+        const form = event.target
+        // Z36.1: das alte Monats-Panel wurde in das Anlageformular
+        // integriert und wird ueber den Klick-Handler auf [data-proposal-create] bedient.
         if (form.matches('form[data-year-proposal-form]')) {
             event.preventDefault()
             const year = Number(new FormData(form).get('proposalYear'))
@@ -1043,7 +1090,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         const coverage = month.calendar?.complete
                             ? `${translate('flzbqplanung', 'Kalender vollständig.')} ${translate('flzbqplanung', 'konfliktfrei')}`
                             : translate('flzbqplanung', 'Kalenderstand eingeschränkt.')
-                        statusCell.textContent = `${coverage} ${conflictText}${sourceText === '' ? '' : ` ${sourceText}`}`
+                        // Z36.3: Fallback (Ferienkriterium entfernt) in der Jahreszeile sichtbar
+                        const fallbackNote = month.fallback
+                            ? ` ${translate('flzbqplanung', 'Ferienkriterium entfernt, da sonst kein konfliktfreier Termin gefunden wurde.')}`
+                            : ''
+                        statusCell.textContent = `${coverage} ${conflictText}${fallbackNote}${sourceText === '' ? '' : ` ${sourceText}`}`
                         const acceptBtn = document.createElement('button')
                         acceptBtn.type = 'button'
                         acceptBtn.dataset.yearAccept = ''
@@ -1124,6 +1175,138 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             if (feedback) {
                 feedback.textContent = error instanceof Error ? error.message : translate('flzbqplanung', 'Die Änderung konnte nicht gespeichert werden.')
+                feedback.dataset.state = 'error'
+            }
+        }
+    })
+
+    // Z36.2: Run-Curriculum-Editor — Durchlauf bearbeiten zeigt Planer-Ansicht mit
+    // Run-Snapshot-Modulen; Platzierung (day_index/starts_at) lebt auf Run-Ebene und
+    // wird serverseitig ueber PUT /api/runs/{id}/modules/{moduleId}/place persistiert.
+    const timeToMinutes = value => {
+        const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''))
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null
+    }
+    const minutesToTime = total => {
+        const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(total)))
+        return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+    }
+    const snap15 = total => Math.round(total / 15) * 15
+    const runZoneOf = target => target?.closest?.('[data-run-planer] [data-run-zone]')
+    const runChipOf = target => target?.closest?.('[data-run-module]')
+    let runDragChip = null
+
+    const runPlaceModule = async (chip, planer, dayIndex, startsAt) => {
+        if (planer.dataset.busy === '1') return null
+        planer.dataset.busy = '1'
+        const moduleId = chip.dataset.moduleId
+        const response = await fetch(OC.generateUrl(`/apps/flzbqplanung/api/runs/${planer.dataset.runPlaner}/modules/${moduleId}/place`), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', requesttoken: OC.requestToken },
+            body: JSON.stringify({
+                dayIndex: dayIndex === null || dayIndex === undefined ? '' : String(dayIndex),
+                startsAt,
+                runVersion: Number(planer.dataset.runVersion || 0),
+                moduleVersion: Number(chip.dataset.moduleVersion || 0),
+            }),
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.error || translate('flzbqplanung', 'Die Platzierung konnte nicht gespeichert werden.'))
+        const placed = result.data || {}
+        chip.dataset.dayIndex = placed.dayIndex === null || placed.dayIndex === undefined ? '' : String(placed.dayIndex)
+        chip.dataset.startsAt = String(placed.startsAt || '')
+        chip.dataset.moduleVersion = String(placed.version || chip.dataset.moduleVersion || 0)
+        const zone = dayIndex === null || dayIndex === ''
+            ? planer.querySelector('[data-run-zone][data-day-index=""]')
+            : planer.querySelector(`[data-run-zone][data-day-index="${dayIndex}"]`)
+        if (zone && chip.parentNode !== zone) zone.appendChild(chip)
+        const label = chip.querySelector?.('.bq-planer-module-time')
+        if (label && placed.dayIndex !== null && placed.dayIndex !== undefined && placed.dayIndex !== '') {
+            label.textContent = `${placed.startsAt || ''}–${placed.endsAt || ''} · ${chip.dataset.minutes || ''} ${translate('flzbqplanung', 'Min.')}`
+        }
+        // Jede erfolgreiche Platzierung erhoeht die Run-Version serverseitig um 1
+        if (planer.dataset.runVersion !== undefined) {
+            planer.dataset.runVersion = String(Number(planer.dataset.runVersion || 0) + 1)
+        }
+        planer.dataset.busy = '0'
+        return placed
+    }
+
+    app.addEventListener('dragstart', event => {
+        const chip = runChipOf(event.target)
+        if (!chip || !chip.closest?.('[data-run-planer]')) return
+        runDragChip = chip
+        event.dataTransfer?.setData?.('text/plain', String(chip.dataset.moduleId || ''))
+    })
+    app.addEventListener('dragover', event => {
+        if (!runDragChip) return
+        if (runZoneOf(event.target)) event.preventDefault()
+    })
+    app.addEventListener('drop', async event => {
+        if (!runDragChip) return
+        const zone = runZoneOf(event.target)
+        if (!zone) return
+        event.preventDefault()
+        const chip = runDragChip
+        runDragChip = null
+        const planer = chip.closest('[data-run-planer]')
+        const dayIndex = zone.dataset.dayIndex === '' ? null : Number(zone.dataset.dayIndex)
+        const dayStart = timeToMinutes(zone.dataset.dayStart || planer.dataset.dayStart || '08:00') ?? 480
+        const dayEnd = timeToMinutes(zone.dataset.dayEnd || planer.dataset.dayEnd || '17:00') ?? 1020
+        const rect = typeof zone.getBoundingClientRect === 'function' ? zone.getBoundingClientRect() : { top: 0, height: Math.max(1, dayEnd - dayStart) }
+        const pxPerMin = rect.height > 0 ? rect.height / Math.max(1, dayEnd - dayStart) : 1
+        const raw = dayStart + (event.clientY - rect.top) / pxPerMin
+        const minutes = Math.max(dayStart, Math.min(dayEnd, snap15(raw)))
+        try {
+            await runPlaceModule(chip, planer, dayIndex, minutesToTime(minutes))
+        } catch (error) {
+            if (planer) planer.dataset.busy = '0'
+            if (feedback) {
+                feedback.textContent = error instanceof Error ? error.message : String(error)
+                feedback.dataset.state = 'error'
+            }
+        }
+    })
+    app.addEventListener('dragend', () => { runDragChip = null })
+    app.addEventListener('keydown', async event => {
+        const chip = runChipOf(event.target)
+        if (!chip || !chip.closest?.('[data-run-planer]')) return
+        const planer = chip.closest('[data-run-planer]')
+        const zones = Array.from(planer.querySelectorAll('[data-run-zone]') || [])
+        const dayZones = zones.filter(z => z.dataset.dayIndex !== '')
+        const currentIndex = chip.dataset.dayIndex === '' ? 0 : Number(chip.dataset.dayIndex)
+        const dayStart = timeToMinutes(planer.dataset.dayStart || '08:00') ?? 480
+        const dayEnd = timeToMinutes(planer.dataset.dayEnd || '17:00') ?? 1020
+        let dayIndex = null
+        let startsAt = null
+        if (event.key === 'ArrowRight') {
+            const next = currentIndex + 1
+            if (next >= 1 && next <= dayZones.length) dayIndex = next
+        } else if (event.key === 'ArrowLeft') {
+            const prev = currentIndex - 1
+            dayIndex = prev < 1 ? null : prev
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            const base = timeToMinutes(chip.dataset.startsAt) ?? dayStart
+            const delta = event.key === 'ArrowUp' ? -15 : 15
+            startsAt = minutesToTime(Math.max(dayStart, Math.min(dayEnd, snap15(base + delta))))
+            dayIndex = currentIndex >= 1 ? currentIndex : null
+        } else {
+            return
+        }
+        if (dayIndex === null && startsAt === null) return
+        event.preventDefault()
+        const currentStart = timeToMinutes(chip.dataset.startsAt)
+        try {
+            await runPlaceModule(
+                chip,
+                planer,
+                dayIndex === null ? (startsAt === null ? null : currentIndex >= 1 ? currentIndex : null) : dayIndex,
+                startsAt ?? (currentStart !== null ? chip.dataset.startsAt : minutesToTime(dayStart)),
+            )
+        } catch (error) {
+            if (planer) planer.dataset.busy = '0'
+            if (feedback) {
+                feedback.textContent = error instanceof Error ? error.message : String(error)
                 feedback.dataset.state = 'error'
             }
         }

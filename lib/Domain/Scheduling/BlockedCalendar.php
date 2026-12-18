@@ -30,4 +30,15 @@ final class BlockedCalendar {
     public function isBlocked(DateTimeImmutable $date): bool {
         return $this->conflictsOn($date) !== [];
     }
+
+    /**
+     * Z36.3: Kopie des Kalenders ohne Perioden eines Typs (z. B. 'school_holiday'
+     * als dokumentierter Fallback, wenn sonst kein konfliktfreier Termin gefunden wird).
+     */
+    public function withoutType(string $type): self {
+        return new self(array_values(array_filter(
+            $this->periods,
+            static fn (BlockedPeriod $period): bool => $period->type !== $type,
+        )));
+    }
 }

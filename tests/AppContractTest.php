@@ -30,7 +30,7 @@ TestRunner::test('initial page remains centrally protected and documents calenda
     assertTrue(str_contains($controller, 'canManageAdminAccess'));
     assertTrue(str_contains($controller, 'showMissingAdminGrant'));
     assertTrue(str_contains($template, 'Automatische Vorschläge werden erst als konfliktfrei bezeichnet'));
-    assertTrue(str_contains($template, 'Monat vorschlagen'));
+    assertTrue(str_contains($template, 'Terminvorschlag prüfen und anlegen'), 'Z36.1: Vorschlag-Button im Anlageformular');
     assertTrue(str_contains($template, 'Brückentage'));
     assertTrue(str_contains($template, 'data-orgsuite data-suite="flz" data-current-app="flzbqplanung"'));
     assertTrue(!preg_match('/data-endpoint="[^"]*(applicant|bewerb|candidate)/i', $template), 'Applicant assignment must remain in Filzmann Recruitment');

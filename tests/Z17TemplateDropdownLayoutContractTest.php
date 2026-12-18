@@ -43,7 +43,7 @@ final class Z17TemplateDropdownLayoutContractTest {
             assertTrue($posForm !== false && $posPlaner !== false && $posForm < $posPlaner, 'Z17: Titelfeld muss vor dem Planer stehen');
             // Hilfetexte gekuerzt
             assertTrue(!str_contains($panel, 'Module per Drag & Drop in der Wochentabelle platzieren'), 'Z17: langer Hilfetext muss gekuerzt sein');
-            assertTrue(str_contains($panel, 'Drag & Drop: horizontal Tag wechseln, vertikal Startzeit'), 'Z17: kurzer Bedienhinweis fehlt');
+            assertTrue(!str_contains($panel, 'Drag & Drop: horizontal Tag wechseln, vertikal Startzeit'), 'Z35: Bedienhinweis ueber der Tabelle muss entfallen sein');
             assertTrue(!str_contains($panel, 'Jede Spalte mit Tag-Nummer'), 'Z17: langer Sonntags-Erklaertext muss gekuerzt sein');
         });
 

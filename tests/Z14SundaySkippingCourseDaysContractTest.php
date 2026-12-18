@@ -49,7 +49,7 @@ namespace FlzBqPlanning\Tests {
                 assertTrue(str_contains($tpl, 'if ($planerWd === 7)'), 'Sonntag-Skip fehlt');
                 assertTrue(str_contains($tpl, "['weekday' => 7, 'dayIndex' => null]"), 'Sonntag-Marker ohne day_index fehlt');
                 assertTrue(str_contains($tpl, '$planerIdx++;'), 'day_index zaehlt nur buchbare Tage');
-                assertTrue(str_contains($tpl, 'Kurstage 1-%s ab %s (Sonntage ausgeschlossen)'), 'Hinweistext mit Sonntag-Hinweis fehlt');
+                assertTrue(!str_contains($tpl, 'Kurstage 1-%s ab %s (Sonntage ausgeschlossen)'), 'Z35: Hinweistext mit Sonntag-Hinweis muss entfallen sein');
                 assertTrue(str_contains($tpl, '$disabled = !$inSpan || $isSunday;'), 'Sonntag-Marker disabled');
                 assertTrue(substr_count($tpl, 'data-planer-week ') === 1, 'genau eine Tabellenzeile (keine Wochenzeilen mehr)');
             });

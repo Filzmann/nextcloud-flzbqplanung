@@ -574,7 +574,9 @@
 }
 .bq-templates-bar form {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap; /* Z35: eine Zeile — Titel-Input + Speichern-Button inline rechts */
+    flex: 1 1 auto;
+    min-width: 0;
     align-items: center;
     gap: 6px;
     margin: 0;
@@ -587,19 +589,20 @@
 .bq-template-title-form {
     margin-bottom: 0;
 }
+/* Z35: Titel-Input waechst, Speichern-Button steht inline rechts in derselben Zeile */
+.bq-template-title-form label {
+    flex: 0 0 auto;
+}
+.bq-template-title-form input[name="title"] {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+.bq-template-title-form button[type="submit"] {
+    flex: 0 0 auto;
+}
 .bq-planer-card {
     margin-top: 4px;
     padding-top: 8px;
-}
-.bq-planer-help {
-    margin: 0 0 2px;
-    font-size: 0.85em;
-    color: var(--color-text-maxcontrast, #767676);
-}
-.bq-planer-span-note {
-    margin: 0 0 6px;
-    font-size: 0.78em;
-    color: var(--color-text-maxcontrast, #767676);
 }
 .bq-template-title-row label {
     font-weight: bold;
@@ -752,7 +755,7 @@
     background: rgba(0, 130, 201, 0.12);
     border-radius: 4px;
     pointer-events: none;
-    z-index: 4;
+    z-index: 6; /* Z33: Ghost liegt UEBER dem gezogenen Block (drag-source z-index 2, normaler Block 1) */
     padding: 2px 4px;
     font-size: 0.78em;
     font-weight: 600;
@@ -764,6 +767,7 @@
 
 .bq-planer-module.bq-planer-block {
     position: absolute; /* Z22: vertikale Position (top, per JS) bildet die Startzeit ab; Anker fuer die Chevron-Streifen */
+    z-index: 1; /* Z33: Stacking-Basis — Ghost (6) und Drag-Source (2) liegen darueber */
     left: 2px;
     right: 2px;
     min-height: 52px; /* Z27: Platz fuer zwei Zeilen (Titel + Zeit voll lesbar) */
@@ -778,6 +782,12 @@
     gap: 3px;
     border-radius: 4px;
     cursor: grab;
+}
+/* Z33: waehrend des Drags gezogener Block halbtransparent — der Ghost-Marker (z-index 6)
+   bleibt darueber voll sichtbar, der Block scheint durch */
+.bq-planer-module.bq-planer-drag-source {
+    opacity: 0.6;
+    z-index: 2;
 }
 /* Z16: dreieckige Chevron-Zeit-Buttons als schmale volle-breite Streifen an den Block-Kanten */
 .bq-planer-module.bq-planer-block button.bq-planer-time-btn {
@@ -934,10 +944,6 @@
     outline: 2px dashed var(--color-primary, #2271b1);
     outline-offset: -2px;
 }
-.bq-planer-span-note {
-    font-size: 0.85em;
-    opacity: 0.8;
-}
 
 /* Z19: Preset-Farb-Swatches (NC-Office-Stil) an Farb-Inputs */
 .bq-color-swatches {
@@ -1004,3 +1010,12 @@
     background: var(--color-primary, #2271b1);
     flex: 0 0 auto;
 }
+
+/* Z36.2: Run-Curriculum-Editor (Durchlauf bearbeiten) */
+.bq-run-planer { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
+.bq-run-pool { flex: 0 0 180px; min-height: 80px; border: 1px dashed var(--color-border-dark, #ccc); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.bq-run-pool .bq-planer-module { position: static; height: auto; min-height: 32px; }
+.bq-run-scroll { overflow-x: auto; max-width: 100%; }
+.bq-run-planer-grid { display: grid; gap: 6px; width: max-content; min-width: 100%; }
+.bq-run-day { min-height: 120px; border: 1px solid var(--color-border, #ddd); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 4px; }
+.bq-run-day .bq-planer-block { position: static; height: auto; min-height: 44px; }

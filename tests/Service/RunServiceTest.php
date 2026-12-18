@@ -77,6 +77,34 @@ final class MemoryRunStore implements RunStore {
         return $this->moduleRows[$moduleId];
     }
 
+    public function placeModule(
+        int $runId,
+        int $moduleId,
+        ?int $dayIndex,
+        string $date,
+        string $startsAt,
+        string $endsAt,
+        int $expectedRunVersion,
+        int $expectedModuleVersion,
+        string $actorUid,
+    ): array {
+        if (($this->runRows[$runId]['status'] ?? '') !== 'draft'
+            || ($this->runRows[$runId]['version'] ?? 0) !== $expectedRunVersion
+            || ($this->moduleRows[$moduleId]['runId'] ?? 0) !== $runId
+            || ($this->moduleRows[$moduleId]['version'] ?? 0) !== $expectedModuleVersion) {
+            throw new DomainException('stale');
+        }
+        $this->runRows[$runId]['version']++;
+        $this->moduleRows[$moduleId] = array_replace($this->moduleRows[$moduleId], [
+            'dayIndex' => $dayIndex,
+            'date' => $date,
+            'startsAt' => $startsAt,
+            'endsAt' => $endsAt,
+        ]);
+        $this->moduleRows[$moduleId]['version']++;
+        return $this->moduleRows[$moduleId];
+    }
+
     public function reorderModules(int $runId, array $orderedModuleIds, int $expectedVersion, string $actorUid): array {
         if (($this->runRows[$runId]['status'] ?? '') !== 'draft'
             || ($this->runRows[$runId]['version'] ?? 0) !== $expectedVersion) {
