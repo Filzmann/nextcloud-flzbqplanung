@@ -18,7 +18,7 @@ final class MemoryRunStore implements RunStore {
 
     public function createRun(array $run): int {
         $id = count($this->runRows) + 1;
-        $this->runRows[$id] = ['id' => $id, 'version' => 1, 'status' => 'draft'] + $run;
+        $this->runRows[$id] = ['id' => $id, 'version' => 1, 'status' => 'draft', 'templateAssigned' => 0] + $run;
         return $id;
     }
 
@@ -33,7 +33,11 @@ final class MemoryRunStore implements RunStore {
     }
 
     public function runs(): array {
-        return array_values($this->runRows);
+        // Z50: archivierte Runs (deletedAt gesetzt) tauchen nicht mehr in den aktiven Listen auf
+        return array_values(array_filter(
+            $this->runRows,
+            static fn (array $run): bool => empty($run['deletedAt']),
+        ));
     }
 
     public function run(int $runId): array {
@@ -132,6 +136,80 @@ final class MemoryRunStore implements RunStore {
         $this->runRows[$runId]['version']++;
         return $this->runRows[$runId];
     }
+
+    public function assignTemplate(
+        int $runId,
+        ?int $templateId,
+        int $templateVersion,
+        array $modules,
+        int $expectedVersion,
+        string $actorUid,
+    ): array {
+        if (($this->runRows[$runId]['status'] ?? '') !== 'draft'
+            || ($this->runRows[$runId]['version'] ?? 0) !== $expectedVersion) {
+            throw new DomainException('stale');
+        }
+        // alte Snapshot-Module des Runs ersetzen
+        foreach ($this->moduleRows as $moduleId => $module) {
+            if (($module['runId'] ?? 0) === $runId) {
+                unset($this->moduleRows[$moduleId]);
+            }
+        }
+        $position = 0;
+        foreach ($modules as $module) {
+            $position++;
+            $id = count($this->moduleRows) + 1;
+            $this->moduleRows[$id] = [
+                'id' => $id,
+                'runId' => $runId,
+                'version' => 1,
+                'position' => $position,
+                'scheduleStatus' => 'unscheduled',
+            ] + $module;
+        }
+        $this->runRows[$runId]['templateId'] = $templateId;
+        $this->runRows[$runId]['templateVersion'] = $templateVersion;
+        $this->runRows[$runId]['templateAssigned'] = 1;
+        $this->runRows[$runId]['version']++;
+        return $this->runRows[$runId];
+    }
+
+    public function deleteModule(int $runId, int $moduleId, int $expectedRunVersion, string $actorUid): array {
+        if (($this->runRows[$runId]['status'] ?? '') !== 'draft'
+            || ($this->runRows[$runId]['version'] ?? 0) !== $expectedRunVersion
+            || ($this->moduleRows[$moduleId]['runId'] ?? 0) !== $runId) {
+            throw new DomainException('stale');
+        }
+        unset($this->moduleRows[$moduleId]);
+        $this->runRows[$runId]['version']++;
+        return $this->runRows[$runId];
+    }
+
+    public function deleteRun(int $runId, bool $archive, string $actorUid): array {
+        if (!isset($this->runRows[$runId])) {
+            throw new DomainException('Der BQ-Durchlauf wurde nicht gefunden.');
+        }
+        if ($archive) {
+            if (!empty($this->runRows[$runId]['deletedAt'])) {
+                return ['mode' => 'archived', 'changed' => false];
+            }
+            $this->runRows[$runId]['deletedAt'] = '2026-12-18 00:00:00';
+            $this->runRows[$runId]['version']++;
+            return ['mode' => 'archived', 'changed' => true];
+        }
+        // totale Löschung: Run + Modul-Platzierungen weg
+        unset($this->runRows[$runId]);
+        foreach ($this->moduleRows as $moduleId => $module) {
+            if (($module['runId'] ?? 0) === $runId) {
+                unset($this->moduleRows[$moduleId]);
+            }
+        }
+        return ['mode' => 'deleted', 'changed' => true];
+    }
+
+    public function runIncludingArchived(int $runId): ?array {
+        return $this->runRows[$runId] ?? null;
+    }
 }
 
 TestRunner::test('regular BQ capacity is capped at ten without a waitlist', static function (): void {
@@ -139,22 +217,22 @@ TestRunner::test('regular BQ capacity is capped at ten without a waitlist', stat
     $service = new RunService();
     $rules = new PlanningRules();
 
-    $id = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, $rules, 'hr-user');
+    $id = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, $rules, 'hr-user');
     assertSame(10, $store->runRows[$id]['capacity']);
     assertThrows(
-        static fn () => $service->createRun($store, 'Zu groß', '2026-09-11', '2026-09-21', 11, $rules, 'hr-user'),
+        static fn () => $service->createRun($store, 'Zu groß', '2026-09-11', '2026-09-18', 11, $rules, 'hr-user'),
         DomainException::class,
     );
     assertSame(1, count($store->runRows));
 });
 
-TestRunner::test('run duration counts Monday through Friday and honors the configured start weekday', static function (): void {
+TestRunner::test('Z45.1: run duration counts Monday through Saturday (Sundays excluded) and honors the configured start weekday', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
 
-    $service->createRun($store, 'BQ Freitag', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'hr-user');
+    $service->createRun($store, 'BQ Freitag', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'hr-user');
     assertThrows(
-        static fn () => $service->createRun($store, 'Falsche Dauer', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'hr-user'),
+        static fn () => $service->createRun($store, 'Falsche Dauer', '2026-09-11', '2026-09-17', 10, new PlanningRules(), 'hr-user'),
         DomainException::class,
     );
     assertThrows(
@@ -166,7 +244,7 @@ TestRunner::test('run duration counts Monday through Friday and honors the confi
 TestRunner::test('catch-up capacity belongs to a scheduled module and not to the whole run', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'hr-user');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'hr-user');
 
     $moduleId = $service->addModule(
         $store,
@@ -192,7 +270,7 @@ TestRunner::test('catch-up capacity belongs to a scheduled module and not to the
 TestRunner::test('only a complete draft can be published and rejected publication has no side effect', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'hr-user');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'hr-user');
 
     assertThrows(static fn () => $service->publish($store, $runId, 1, 'hr-user'), DomainException::class);
     assertSame(0, $store->statusWrites);
@@ -206,7 +284,7 @@ TestRunner::test('only a complete draft can be published and rejected publicatio
 TestRunner::test('a current draft module can be edited with both optimistic versions', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
     $moduleId = $service->addModule($store, $runId, 'pflege-1', 'Pflege 1', 180, '2026-09-11', '09:00', '12:00', 0, 1, 'planner');
 
     $service->updateModule(
@@ -234,9 +312,9 @@ TestRunner::test('a current draft module can be edited with both optimistic vers
 TestRunner::test('published stale and foreign module edits have no side effect', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $firstRun = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $firstRun = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
     $moduleId = $service->addModule($store, $firstRun, 'pflege-1', 'Pflege 1', 180, '2026-09-11', '09:00', '12:00', 0, 1, 'planner');
-    $secondRun = $service->createRun($store, 'BQ 10/26', '2026-10-09', '2026-10-19', 10, new PlanningRules(), 'planner');
+    $secondRun = $service->createRun($store, 'BQ 10/26', '2026-10-09', '2026-10-16', 10, new PlanningRules(), 'planner');
     $before = $store->moduleRows[$moduleId];
 
     assertThrows(
@@ -275,14 +353,14 @@ TestRunner::test('module overlap detection reports real intersections but not ad
 TestRunner::test('current draft run details can be updated without replacing the run identity', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
 
     $updated = $service->updateRun(
         $store,
         $runId,
         'BQ September 2026',
         '2026-10-09',
-        '2026-10-19',
+        '2026-10-16',
         8,
         1,
         new PlanningRules(),
@@ -299,7 +377,7 @@ TestRunner::test('current draft run details can be updated without replacing the
 TestRunner::test('run update rejects published stale and module-excluding changes without writes', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
     $service->addModule($store, $runId, 'pflege-1', 'Pflege 1', 180, '2026-09-11', '09:00', '12:00', 0, 1, 'planner');
     $before = $store->runRows[$runId];
 
@@ -310,7 +388,7 @@ TestRunner::test('run update rejects published stale and module-excluding change
     assertSame($before, $store->runRows[$runId]);
 
     assertThrows(
-        static fn () => $service->updateRun($store, $runId, 'Veraltet', '2026-09-11', '2026-09-21', 10, 1, new PlanningRules(), 'planner'),
+        static fn () => $service->updateRun($store, $runId, 'Veraltet', '2026-09-11', '2026-09-18', 10, 1, new PlanningRules(), 'planner'),
         DomainException::class,
     );
     assertSame($before, $store->runRows[$runId]);
@@ -318,7 +396,7 @@ TestRunner::test('run update rejects published stale and module-excluding change
     $store->runRows[$runId]['status'] = 'published';
     $published = $store->runRows[$runId];
     assertThrows(
-        static fn () => $service->updateRun($store, $runId, 'Publiziert', '2026-09-11', '2026-09-21', 10, 2, new PlanningRules(), 'planner'),
+        static fn () => $service->updateRun($store, $runId, 'Publiziert', '2026-09-11', '2026-09-18', 10, 2, new PlanningRules(), 'planner'),
         DomainException::class,
     );
     assertSame($published, $store->runRows[$runId]);
@@ -327,7 +405,7 @@ TestRunner::test('run update rejects published stale and module-excluding change
 TestRunner::test('draft modules move one position while preserving the complete module set', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
     $first = $service->addModule($store, $runId, 'eins', 'Eins', 60, '2026-09-11', '09:00', '10:00', 0, 1, 'planner');
     $second = $service->addModule($store, $runId, 'zwei', 'Zwei', 60, '2026-09-11', '10:00', '11:00', 0, 2, 'planner');
     $third = $service->addModule($store, $runId, 'drei', 'Drei', 60, '2026-09-11', '11:00', '12:00', 0, 3, 'planner');
@@ -341,7 +419,7 @@ TestRunner::test('draft modules move one position while preserving the complete 
 TestRunner::test('invalid stale foreign and boundary module moves have no side effect', static function (): void {
     $store = new MemoryRunStore();
     $service = new RunService();
-    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+    $runId = $service->createRun($store, 'BQ 09/26', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
     $first = $service->addModule($store, $runId, 'eins', 'Eins', 60, '2026-09-11', '09:00', '10:00', 0, 1, 'planner');
     $second = $service->addModule($store, $runId, 'zwei', 'Zwei', 60, '2026-09-11', '10:00', '11:00', 0, 2, 'planner');
     $beforeModules = $store->moduleRows;

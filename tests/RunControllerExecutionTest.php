@@ -78,11 +78,11 @@ TestRunner::test('run controller executes the complete protected draft lifecycle
     $updatedSettings = $controller->updateSettings(7, 5, 10, [1, 3, 4], ['2026-05-15']);
     assertSame(['2026-05-15'], $updatedSettings->data['data']['bridgeDays']);
 
-    $created = $controller->create('BQ Herbst', '2026-09-04', '2026-09-14', 10);
+    $created = $controller->create('BQ Herbst', '2026-09-04', '2026-09-11', 10);
     assertSame(200, $created->status);
     $runId = $created->data['data']['id'];
 
-    $updated = $controller->update($runId, 'BQ Herbst 2026', '2026-09-04', '2026-09-14', 9, 1);
+    $updated = $controller->update($runId, 'BQ Herbst 2026', '2026-09-04', '2026-09-11', 9, 1);
     assertSame(2, $updated->data['data']['version']);
 
     $snapshot = $controller->list()->data['data'][0]['modules'][0];
@@ -125,13 +125,13 @@ TestRunner::test('run controller denies mutations before execution and classifie
     );
     [$denied, $deniedDatabase] = runControllerFixture($deniedAuthorization);
     $beforeDenied = $deniedDatabase->rows;
-    $forbidden = $denied->create('Nicht erlaubt', '2026-09-04', '2026-09-14', 10);
+    $forbidden = $denied->create('Nicht erlaubt', '2026-09-04', '2026-09-11', 10);
     assertSame(403, $forbidden->status);
     assertSame($beforeDenied, $deniedDatabase->rows);
 
     [$controller, $database, $logger] = runControllerFixture();
     $beforeInvalid = $database->rows;
-    $invalid = $controller->create('Ungültig', '2026-09-04', '2026-09-14', 11);
+    $invalid = $controller->create('Ungültig', '2026-09-04', '2026-09-11', 11);
     assertSame(422, $invalid->status);
     assertSame($beforeInvalid, $database->rows);
 

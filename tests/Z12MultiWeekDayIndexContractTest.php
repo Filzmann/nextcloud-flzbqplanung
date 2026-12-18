@@ -65,7 +65,7 @@ namespace FlzBqPlanning\Tests {
         public function delete(string $key, string $actorUid): bool { return (string)$this->value['key'] === $key; }
         public function list(): array { return []; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->value; }
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['addModule', $dayIndex, $startsAt, $endsAt];
             $this->value['modules'][] = ['id' => 99, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
             $this->value['version']++;
@@ -83,7 +83,7 @@ namespace FlzBqPlanning\Tests {
             $this->value['version']++;
             return $this->value;
         }
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['updateModule', $moduleId, $dayIndex, $expectedVersion];
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');
@@ -194,7 +194,9 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z12.3 Template: eine Tabellenzeile, Kurstag day_index 1..workdayCount, Sonntag-Marker ohne day_index', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tplFull = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                // Z43: Assertions gelten fuer den Vorlagen-Planer (Tab templates); Run-Planer stehen in bq-panel-runs
+                $tpl = substr($tplFull, (int)strpos($tplFull, 'id="bq-panel-templates"'));
                 assertTrue(!str_contains($tpl, '$planerWeekCount'), 'Wochenzeilen (planerWeekCount) sind obsolet');
                 assertTrue(!str_contains($tpl, 'for ($weekRow'), 'Wochen-Schleife entfernt');
                 assertTrue(substr_count($tpl, 'data-planer-week ') === 1, 'genau eine Wochenzeile');

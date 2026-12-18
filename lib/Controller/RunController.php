@@ -12,6 +12,8 @@ use OCA\FlzBqPlanning\Repository\RunRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
+use OCA\FlzBqPlanning\Service\TemplateChoiceResolver;
+use OCA\FlzBqPlanning\Sync\IbfHtmlSanitizer;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -61,18 +63,25 @@ final class RunController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function create(string $label = '', string $startsOn = '', string $endsOn = '', int $capacity = 0): JSONResponse {
-        return $this->respond(AuthorizationService::PLANNING, fn (): array => [
-            'id' => $this->service->createRun(
-                $this->runs,
-                $label,
-                $startsOn,
-                $endsOn,
-                $capacity,
-                $this->settingsService->rules(),
-                $this->actorUid(),
-            ),
-        ]);
+    public function create(string $label = '', string $startsOn = '', string $endsOn = '', int $capacity = 0, ?string $templateKey = null): JSONResponse {
+        return $this->respond(AuthorizationService::PLANNING, function () use ($label, $startsOn, $endsOn, $capacity, $templateKey): array {
+            // Z48: optionale Vorlagen-Wahl beim Anlegen (null/'' = "Leere Vorlage",
+            // gueltiger key = Snapshot, ungueltig -> DomainException -> 422).
+            [$template, $templateEmpty] = TemplateChoiceResolver::resolve($this->curriculumTemplates, $templateKey);
+            return [
+                'id' => $this->service->createRun(
+                    $this->runs,
+                    $label,
+                    $startsOn,
+                    $endsOn,
+                    $capacity,
+                    $this->settingsService->rules(),
+                    $this->actorUid(),
+                    $template,
+                    $templateEmpty,
+                ),
+            ];
+        });
     }
 
     #[NoAdminRequired]
@@ -108,6 +117,7 @@ final class RunController extends Controller {
         string $endsAt,
         int $additionalCapacity,
         int $version,
+        ?string $lecturerId = null,
     ): JSONResponse {
         return $this->respond(AuthorizationService::PLANNING, fn (): array => [
             'id' => $this->service->addModule(
@@ -123,6 +133,7 @@ final class RunController extends Controller {
                 $version,
                 $this->actorUid(),
                 $this->dayTimes(),
+                $lecturerId,
             ),
         ]);
     }
@@ -139,6 +150,7 @@ final class RunController extends Controller {
         int $additionalCapacity,
         int $runVersion,
         int $moduleVersion,
+        ?string $lecturerId = null,
     ): JSONResponse {
         return $this->respond(AuthorizationService::PLANNING, fn (): array => $this->service->updateModule(
             $this->runs,
@@ -154,6 +166,7 @@ final class RunController extends Controller {
             $moduleVersion,
             $this->actorUid(),
             $this->dayTimes(),
+            $lecturerId,
         ));
     }
 
@@ -205,6 +218,72 @@ final class RunController extends Controller {
         });
     }
 
+    /**
+     * Z43: Curriculum-Vorlage einem Run zuweisen (Template-Picker im Run-Editor).
+     * Body: {templateKey: "<key>"} fuer eine bestehende Vorlage ODER {empty: true}
+     * fuer „Leere Vorlage“ (Snapshot mit 0 Modulen). Deny by default + PLANNING +
+     * CSRF (kein NoCSRFRequired). 422 bei unbekanntem Run/Vorlage, Versionskonflikt
+     * oder bereits zugewiesener Vorlage.
+     */
+    #[NoAdminRequired]
+    public function assignTemplate(int $id, string $templateKey = '', bool $empty = false, int $version = 0): JSONResponse {
+        return $this->respond(AuthorizationService::PLANNING, function () use ($id, $templateKey, $empty, $version): array {
+            if ($this->curriculumTemplates === null) {
+                throw new DomainException($this->t('Curriculum-Vorlagen sind nicht verfügbar.'));
+            }
+            $template = null;
+            if (!$empty) {
+                $templateKey = trim($templateKey);
+                if ($templateKey === '') {
+                    throw new DomainException($this->t('Es muss eine Vorlage gewählt oder „Leere Vorlage“ angeklickt werden.'));
+                }
+                $template = $this->curriculumTemplates->findByKey($templateKey);
+                if ($template === null) {
+                    throw new DomainException($this->t('Die gewählte Curriculum-Vorlage wurde nicht gefunden.'));
+                }
+            }
+            return ['run' => $this->service->assignTemplate($this->runs, $id, $template, $version, $this->actorUid())];
+        });
+    }
+
+    /**
+     * Z43: Run-Modul (Snapshot-Zeile) aus dem Run entfernen (Löschen mit Nachfrage
+     * im Run-Editor, analog Vorlagen-Planer). PLANNING + CSRF.
+     */
+    #[NoAdminRequired]
+    public function deleteModule(int $id, int $moduleId, int $runVersion = 0): JSONResponse {
+        return $this->respond(AuthorizationService::PLANNING, fn (): array => [
+            'run' => $this->runs->deleteModule($id, $moduleId, $runVersion, $this->actorUid()),
+        ]);
+    }
+
+    /**
+     * Z50: BQ-Durchlauf löschen. PLANNING + CSRF (kein NoCSRFRequired).
+     * Serverseitige Konsequenzunterscheidung (RunService::deleteRun): vergangener/
+     * historischer Run (endsOn < heute) => Archiv (deleted_at, Anmeldungen bleiben
+     * erhalten); zukünftiger/aktueller Run => totale Löschung. Unbekannter Run => 404.
+     */
+    #[NoAdminRequired]
+    public function delete(int $id): JSONResponse {
+        try {
+            $result = $this->authorization->execute(AuthorizationService::PLANNING, function () use ($id): array {
+                return $this->service->deleteRun($this->runs, $id, $this->actorUid());
+            });
+            return new JSONResponse(['data' => $result]);
+        } catch (AccessDeniedException $error) {
+            return new JSONResponse(['error' => $this->t($error->getMessage())], Http::STATUS_FORBIDDEN);
+        } catch (DomainException $error) {
+            $status = str_contains($error->getMessage(), 'nicht gefunden') ? Http::STATUS_NOT_FOUND : 422;
+            return new JSONResponse(['error' => $this->t($error->getMessage())], $status);
+        } catch (Throwable $error) {
+            $this->logger->error('Unexpected BQ planning failure.', [
+                'app' => Application::APP_ID,
+                'exceptionClass' => $error::class,
+            ]);
+            return new JSONResponse(['error' => $this->t('Die BQ-Planung konnte nicht verarbeitet werden.')], 500);
+        }
+    }
+
     #[NoAdminRequired]
     public function publish(int $id, int $version): JSONResponse {
         return $this->respond(AuthorizationService::PUBLISHING, fn (): array => $this->service->publish(
@@ -228,6 +307,7 @@ final class RunController extends Controller {
         int $defaultCapacity,
         array $reflectionMonthOffsets,
         array $bridgeDays = [],
+        string $mailTemplate = '',
     ): JSONResponse {
         return $this->respond(AuthorizationService::ADMIN, fn (): array => $this->settingsService->update(
             $workdayCount,
@@ -235,7 +315,19 @@ final class RunController extends Controller {
             $defaultCapacity,
             $reflectionMonthOffsets,
             $bridgeDays,
+            $mailTemplate,
         ));
+    }
+
+    /**
+     * Z63: Mail-Template allein speichern (PUT /api/settings/mail-template) —
+     * RTE-HTML wird serverseitig sanitized (IbfHtmlSanitizer), AppConfig-Schlüssel mail_template.
+     */
+    #[NoAdminRequired]
+    public function updateMailTemplate(string $mailTemplate = ''): JSONResponse {
+        return $this->respond(AuthorizationService::ADMIN, fn (): array => [
+            'mailTemplate' => $this->settingsService->updateMailTemplate(IbfHtmlSanitizer::sanitize($mailTemplate)),
+        ]);
     }
 
     private function actorUid(): string {

@@ -71,7 +71,7 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
         return $this->value;
     }
 
-    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
         $this->writes++;
         $this->value['modules'][] = ['moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
         $this->value['version']++;
@@ -84,7 +84,7 @@ final class MemoryCurriculumTemplateStore implements CurriculumTemplateStore {
         return $this->value;
     }
 
-    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
         $this->writes++;
         if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
             throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');

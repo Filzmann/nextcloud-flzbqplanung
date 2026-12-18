@@ -19,7 +19,8 @@ TestRunner::test('monthly proposal uses seven workdays from Friday and explains 
     $result = (new DateProposalService())->suggestMonthly(2026, 9, new PlanningRules(), $calendar);
 
     assertSame('2026-09-11', $result->startsOn);
-    assertSame('2026-09-21', $result->endsOn);
+    // Z45.1: Samstag 12.09. zählt als Kurstag -> 7 Tage enden am Fr 18.09.
+    assertSame('2026-09-18', $result->endsOn);
     assertSame(7, count($result->courseDays));
     assertSame('2026-09-04', $result->rejectedCandidates[0]['startsOn']);
     assertSame('2026-09-07', $result->rejectedCandidates[0]['conflicts'][0]['date']);

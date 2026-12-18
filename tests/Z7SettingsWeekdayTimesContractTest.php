@@ -44,6 +44,19 @@ namespace FlzBqPlanning\Tests {
     ): array { return []; }
 
         public function changeStatus(int $runId, string $from, string $to, int $expectedVersion, string $actorUid): array { return $this->runRows[$runId]; }
+
+        public function assignTemplate(
+            int $runId,
+            ?int $templateId,
+            int $templateVersion,
+            array $modules,
+            int $expectedVersion,
+            string $actorUid,
+        ): array { return $this->runRows[$runId]; }
+
+        public function deleteModule(int $runId, int $moduleId, int $expectedRunVersion, string $actorUid): array { return $this->runRows[$runId]; }
+        public function deleteRun(int $runId, bool $archive, string $actorUid): array { return ['mode' => $archive ? 'archived' : 'deleted', 'changed' => true]; }
+        public function runIncludingArchived(int $runId): ?array { return $this->runRows[$runId] ?? null; }
     }
 
     /**

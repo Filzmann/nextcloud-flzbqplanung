@@ -42,6 +42,16 @@ final class MemoryTeachingStore implements TeachingStore {
         $this->runRows[$runId]['version']++;
         return $this->runRows[$runId];
     }
+    public function setLeadOnModules(int $runId, int $lecturerId): int {
+        $n = 0;
+        foreach ($this->moduleRows as $id => $row) {
+            if (($row['runId'] ?? null) === $runId && ($row['lecturerMode'] ?? 'none') === 'lead') {
+                $this->moduleRows[$id]['lecturerId'] = $lecturerId;
+                $n++;
+            }
+        }
+        return $n;
+    }
 
     public function activeRequestForModule(int $moduleId): ?array {
         foreach ($this->requestRows as $request) {
@@ -74,6 +84,45 @@ final class MemoryTeachingStore implements TeachingStore {
             $this->moduleRows[$request['moduleId']]['lecturerId'] = null;
         }
         return $this->requestRows[$requestId];
+    }
+
+    public function updateLecturer(int $lecturerId, array $fields, int $expectedVersion, string $actorUid): array {
+        $row = $this->lecturerRows[$lecturerId] ?? ($this->rows[$lecturerId] ?? null);
+        if ($row === null) throw new \DomainException('unbekannte Dozentin');
+        if ((int)($row['version'] ?? 1) !== $expectedVersion) throw new \DomainException('stale');
+        foreach ($fields as $k => $v) { $row[$k] = $v; }
+        $row['version'] = (int)($row['version'] ?? 1) + 1;
+        if (isset($this->lecturerRows[$lecturerId])) { $this->lecturerRows[$lecturerId] = $row; } else { $this->rows[$lecturerId] = $row; }
+        return $row;
+    }
+    public function setRunAssignment(int $runId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+        foreach ($this->requestRows as $id => $row) {
+            if (($row['runId'] ?? null) === $runId && (int)$row['lecturerId'] === $lecturerId && ($row['moduleId'] ?? null) === null) {
+                $this->requestRows[$id]['status'] = $status;
+                $this->requestRows[$id]['comment'] = $comment;
+                $this->requestRows[$id]['version'] = ($row['version'] ?? 1) + 1;
+                return $this->requestRows[$id];
+            }
+        }
+        $id = count($this->requestRows) + 1;
+        $row = ['id' => $id, 'moduleId' => null, 'runId' => $runId, 'lecturerId' => $lecturerId, 'status' => $status, 'comment' => $comment, 'version' => 1];
+        $this->requestRows[$id] = $row;
+        return $row;
+    }
+    public function setModuleAssignment(int $moduleId, int $lecturerId, string $status, ?string $comment, string $actorUid): array {
+        foreach ($this->requestRows as $id => $row) {
+            if (($row['moduleId'] ?? null) === $moduleId && (int)$row['lecturerId'] === $lecturerId) {
+                $this->requestRows[$id]['status'] = $status;
+                $this->requestRows[$id]['comment'] = $comment;
+                $this->requestRows[$id]['version'] = ($row['version'] ?? 1) + 1;
+                return $this->requestRows[$id];
+            }
+        }
+        $id = count($this->requestRows) + 1;
+        $module = $this->moduleRows[$moduleId];
+        $row = ['id' => $id, 'moduleId' => $moduleId, 'moduleDate' => $module['date'] ?? null, 'runId' => $module['runId'], 'lecturerId' => $lecturerId, 'status' => $status, 'comment' => $comment, 'version' => 1];
+        $this->requestRows[$id] = $row;
+        return $row;
     }
 }
 

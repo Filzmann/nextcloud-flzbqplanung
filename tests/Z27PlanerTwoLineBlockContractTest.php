@@ -13,7 +13,7 @@ final class Z27PlanerTwoLineBlockContractTest {
         TestRunner::test('Z27 Template: Titel-Span und Zeit-Span getrennt, TITEL vor ZEIT in der module-line', static function (): void {
             $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
             assertTrue(
-                (bool)preg_match('/<span class="bq-planer-module-line"><span class="bq-planer-module-title">[\s\S]{0,200}?<span class="bq-planer-module-time">/', $tpl),
+                (bool)preg_match('/<span class="bq-planer-module-line"><span class="bq-planer-module-titlerow"><span class="bq-planer-module-title">[\s\S]{0,600}?<span class="bq-planer-module-time">/', $tpl),
                 'Z27: Template muss TITEL-Span vor ZEIT-Span in .bq-planer-module-line rendern'
             );
             assertTrue(
@@ -48,7 +48,7 @@ final class Z27PlanerTwoLineBlockContractTest {
 
         TestRunner::test('Z27 JS: buildPlanerChip baut Titel vor Zeit; minBlockHeight 52; Ghost-Zeit vollstaendig', static function (): void {
             $js = (string)file_get_contents(dirname(__DIR__) . '/js/main.js');
-            assertTrue((bool)preg_match('/line\.append\(title, timeLabel\)/', $js), 'Z27: buildPlanerChip muss line.append(title, timeLabel) bauen');
+            assertTrue((bool)preg_match('/line\.append\(titleRow, timeLabel\)/', $js), 'Z27: buildPlanerChip muss line.append(titleRow, timeLabel) bauen');
             assertTrue((bool)preg_match('/minBlockHeight = 52/', $js), 'Z27: minBlockHeight muss 52 sein');
             assertTrue((bool)preg_match('/ghost\.textContent = timeLabelText\(snapped/', $js), 'Z27: Ghost muss die vollstaendige Vorsichts-Zeit zeigen');
         });

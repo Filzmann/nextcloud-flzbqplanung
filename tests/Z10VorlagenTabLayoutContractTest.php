@@ -33,9 +33,9 @@ namespace FlzBqPlanning\Tests {
         }
         public function list(): array { return [$this->value]; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { $this->value['title'] = $title; $this->value['modules'] = $modules; $this->value['version']++; return $this->value; }
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array { return $this->value; }
         public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->value; }
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array { return $this->value; }
         public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             if ((int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');

@@ -50,7 +50,7 @@ final class Z18PlanerBlockTitleContractTest {
         TestRunner::test('Z18 JS: buildPlanerChip baut die Textzeile; applyServerModule aktualisiert Titel + Zeit', static function (): void {
             $js = (string)file_get_contents(dirname(__DIR__) . '/js/main.js');
             assertTrue(str_contains($js, 'bq-planer-module-line'), 'Z18: buildPlanerChip baut keine bq-planer-module-line');
-            assertTrue((bool)preg_match('/line\.append\(title, timeLabel\)/', $js), 'Z27: buildPlanerChip baut TITEL vor ZEIT (line.append(title, timeLabel) — zwei Zeilen)');
+            assertTrue((bool)preg_match('/line\.append\(titleRow, timeLabel\)/', $js), 'Z27: buildPlanerChip baut TITEL vor ZEIT (line.append(titleRow, timeLabel) — zwei Zeilen)');
             assertTrue((bool)preg_match('/serverModule\.title !== undefined/', $js), 'Z18: applyServerModule uebernimmt den Titel nicht aus der Server-Antwort');
             assertTrue((bool)preg_match('/titleEl\.textContent =/', $js), 'Z18: applyServerModule aktualisiert das Titel-Element nicht');
         });

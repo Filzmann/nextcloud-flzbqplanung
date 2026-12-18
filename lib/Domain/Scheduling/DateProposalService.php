@@ -55,7 +55,9 @@ final class DateProposalService {
         $days = [];
         $date = $start;
         while (count($days) < $count) {
-            if ((int)$date->format('N') <= 5) {
+            // Z45.1: Samstage zählen als Kurstage, nur Sonntage werden übersprungen
+            // (konsistent mit Vorlagen-Planer Z11/Z12/Z14 und RunService::courseDate).
+            if ((int)$date->format('N') !== 7) {
                 $days[] = $date;
             }
             $date = $date->modify('+1 day');

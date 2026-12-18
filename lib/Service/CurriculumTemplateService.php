@@ -6,13 +6,17 @@ namespace OCA\FlzBqPlanning\Service;
 
 use DomainException;
 use OCA\FlzBqPlanning\Contract\CurriculumTemplateStore;
+use OCA\FlzBqPlanning\Contract\TeachingStore;
 
 final class CurriculumTemplateService {
     public const DEFAULT_DAY_START = '08:00';
     public const DEFAULT_DAY_END = '16:00';
     public const DEFAULT_WORKDAY_COUNT = 7;
 
-    public function __construct(private readonly ?PlanningSettingsService $settings = null) {
+    public function __construct(
+        private readonly ?PlanningSettingsService $settings = null,
+        private readonly ?TeachingStore $teaching = null,
+    ) {
     }
 
     /** Typische BQ-Kursdauer in Tagen (aus den Planungs-Settings, Default 7). */
@@ -231,6 +235,37 @@ final class CurriculumTemplateService {
     }
 
     /**
+     * Z46: Dozentinnen-Auswahl als einzelnes Dropdown. Zulaessig: '' (keine,
+     * lecturer_mode='none'), 'lead' (Sammel-Marker "Verantwortliche PFK",
+     * lecturer_mode='lead' — keine konkrete Person auf Vorlagen-Ebene) oder die
+     * id einer AKTIVEN EXTERNEN Dozentin (lecturer_mode='external'). Freitext und
+     * interne PFK-ids werden abgelehnt.
+     *
+     * @return array{0:string,1:?int,2:?string} [lecturerMode, lecturerId, lecturerExternal]
+     */
+    private function normalizeLecturer(mixed $lecturerId): array {
+        $raw = is_scalar($lecturerId) ? trim((string)$lecturerId) : '';
+        if ($raw === '') {
+            return ['none', null, null];
+        }
+        if ($raw === 'lead') {
+            return ['lead', null, null];
+        }
+        $id = filter_var($raw, FILTER_VALIDATE_INT);
+        if ($id === false || $id <= 0) {
+            throw new DomainException('Die Dozentinnen-Auswahl ist ungültig.');
+        }
+        $id = (int)$id;
+        if ($this->teaching !== null) {
+            $lecturer = $this->teaching->lecturer($id);
+            if (($lecturer['kind'] ?? '') !== 'external' || !($lecturer['active'] ?? false)) {
+                throw new DomainException('Nur externe Dozentinnen oder die verantwortliche PFK sind wählbar.');
+            }
+        }
+        return ['external', $id, null];
+    }
+
+    /**
      * Vorlagen-Planer "Neu": Modul anlegen (Titel, Dauer, Farbe, optionaler
      * Wochentag). Modulschlüssel wird aus dem Titel generiert, wenn leer.
      *
@@ -265,7 +300,8 @@ final class CurriculumTemplateService {
         } elseif (preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $moduleKey) !== 1 || in_array($moduleKey, $existingKeys, true)) {
             throw new DomainException('Der Modulschlüssel ist ungültig oder bereits vergeben.');
         }
-        return $store->addModule($moduleKey, $title, $minutes, $color, $dayIndex, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey);
+        [$lecturerMode, $lecturerId, $lecturerExternal] = $this->normalizeLecturer($data['lecturerId'] ?? null);
+        return $store->addModule($moduleKey, $title, $minutes, $color, $dayIndex, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey, $lecturerId, $lecturerExternal, $lecturerMode);
     }
 
     /**
@@ -352,7 +388,8 @@ final class CurriculumTemplateService {
         // erhalten; in den Pool (kein Wochentag) wandert das Modul ohne Zeit.
         $rawStart = $dayIndex === null ? null : (array_key_exists('startsAt', $data) ? $data['startsAt'] : ($existing['startsAt'] ?? null));
         $slot = $this->moduleSlot($dayIndex, $rawStart, $minutes, $dayTimes);
-        return $store->updateModule($moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey);
+        [$lecturerMode, $lecturerId, $lecturerExternal] = $this->normalizeLecturer($data['lecturerId'] ?? null);
+        return $store->updateModule($moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $actorUid, $slot['startsAt'], $slot['endsAt'], $templateKey, $lecturerId, $lecturerExternal, $lecturerMode);
     }
 
     /**

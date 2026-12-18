@@ -114,6 +114,19 @@ namespace FlzBqPlanning\Tests {
             $this->runRows[$runId] = $run;
             return $run;
         }
+
+        public function assignTemplate(
+            int $runId,
+            ?int $templateId,
+            int $templateVersion,
+            array $modules,
+            int $expectedVersion,
+            string $actorUid,
+        ): array { return $this->runRows[$runId]; }
+
+        public function deleteModule(int $runId, int $moduleId, int $expectedRunVersion, string $actorUid): array { return $this->runRows[$runId]; }
+        public function deleteRun(int $runId, bool $archive, string $actorUid): array { return ['mode' => $archive ? 'archived' : 'deleted', 'changed' => true]; }
+        public function runIncludingArchived(int $runId): ?array { return $this->runRows[$runId] ?? null; }
     }
 
     /**

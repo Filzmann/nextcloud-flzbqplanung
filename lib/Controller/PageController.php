@@ -12,6 +12,7 @@ use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\IbfSyncService;
+use OCA\FlzBqPlanning\Service\LecturerOverviewService;
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -32,6 +33,7 @@ final class PageController extends Controller {
         private AuthorizationService $authorization,
         private TemporaryAdminAccessManager $temporaryAdminAccess,
         private IbfSyncService $ibfSync,
+        private LecturerOverviewService $lecturerOverview,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -75,12 +77,32 @@ final class PageController extends Controller {
         }
         if ($capabilities['admin']) {
             $allowed[] = 'settings';
+            // Z63: eigener Tab „Mailvorlagen“ (RTE für das Anfrage-Mail-Template)
+            $allowed[] = 'mailtemplates';
         }
         $requested = (string)$this->request->getParam('tab', '');
         if (in_array($requested, $allowed, true)) {
             return $requested;
         }
+        // Z40: Default-Tab ist immer „Durchläufe“, sobald Run-Zugriff besteht —
+        // auch wenn weitere Tabs verfügbar wären. ?tab= bleibt für Direktlinks.
+        if (in_array('runs', $allowed, true)) {
+            return 'runs';
+        }
         return $allowed[0] ?? 'runs';
+    }
+
+    /**
+     * Z41: Planungsjahr aus ?year=<jjjj> (validiert 2000-2200), Default aktuelles
+     * Jahr. Wird als currentYear an das Template gegeben, damit die Jahrestabelle
+     * nach einem Reload im gewählten Jahr bleibt.
+     */
+    private function requestedYear(): int {
+        $year = (int)$this->request->getParam('year', 0);
+        if ($year >= 2000 && $year <= 2200) {
+            return $year;
+        }
+        return (int)gmdate('Y');
     }
 
     #[NoCSRFRequired]
@@ -100,13 +122,21 @@ final class PageController extends Controller {
             'pfkPool' => false,
         ];
         $hasRunAccess = $hasBqAccess && $this->authorization->hasRunAccess();
+        $lecturers = $capabilities['teaching']
+            ? $this->teaching->lecturers()
+            : ($capabilities['pfkPool'] ? $this->teaching->lecturers('internal') : []);
+        $teachingRequests = $capabilities['teaching'] ? $this->teaching->requests() : [];
         $runs = $hasRunAccess ? array_map(function (array $run): array {
                 $run['modules'] = $this->runs->modules((int)$run['id']);
                 $run['moduleConflicts'] = $this->runService->moduleConflicts($run['modules']);
+                // Z43: Run ohne Vorlagen-Wahl -> Template-Picker im Run-Editor anzeigen
+                $run['needsTemplate'] = (int)($run['templateAssigned'] ?? 0) !== 1;
                 return $run;
             }, $this->runs->runs()) : [];
         return new TemplateResponse(Application::APP_ID, 'index', [
             'runs' => $runs,
+            // Z43: Vorlagen-Picker im Run-Editor — verfügbare Curriculum-Vorlagen
+            'templateChoices' => $capabilities['planning'] ? $this->curriculumTemplates->list() : [],
             // Z17: Vorlagen-Dropdown — angezeigte Vorlage per GET-Param ?template=<key>
             // (gegen die Liste validiert, Fallback zentrale Vorlage).
             'curriculumTemplate' => $capabilities['planning'] ? $this->selectedTemplate() : null,
@@ -117,10 +147,10 @@ final class PageController extends Controller {
                 ? $this->curriculumTemplates->poolModules((int)($this->selectedTemplate()['id'] ?? 0))
                 : [],
             'settings' => $capabilities['admin'] || $capabilities['planning'] ? $this->settingsService->current() : [],
-            'lecturers' => $capabilities['teaching']
-                ? $this->teaching->lecturers()
-                : ($capabilities['pfkPool'] ? $this->teaching->lecturers('internal') : []),
-            'teachingRequests' => $capabilities['teaching'] ? $this->teaching->requests() : [],
+            'lecturers' => $lecturers,
+            'teachingRequests' => $teachingRequests,
+            // Z53: Übersicht pro Dozentin/PFK mit BQ-Status (geplant/angefragt/bestätigt)
+            'lecturerOverview' => $this->lecturerOverview->build($lecturers, $runs, $teachingRequests),
             'capabilities' => $capabilities,
             'canManageAdminAccess' => $canManageAdminAccess,
             'showMissingAdminGrant' => $showMissingAdminGrant,
@@ -128,6 +158,11 @@ final class PageController extends Controller {
             'hasBqAccess' => $hasBqAccess,
             // Z29: aktiver Tab per ?tab=<name> steuerbar
             'activeTab' => $this->activeTab($capabilities, $hasRunAccess),
+            // Z37: Default-Planungsjahr = aktuelles Jahr (serverseitig aus Datum)
+            // Z41: explizites ?year=<jjjj> (validiert 2000-2200) wird als Planungsjahr
+            // uebernommen, damit Reloads (z. B. nach „Vorschlag uebernehmen“) im
+            // gewaehlten Jahr bleiben und die Jahrestabelle nicht zurueckspringt.
+            'currentYear' => $this->requestedYear(),
             'hasRunAccess' => $hasRunAccess,
             'ibfFortbildungen' => $capabilities['planning'] ? $this->ibfSync->listFortbildungen() : [],
             'ibfAnmeldungen' => $capabilities['planning'] ? $this->ibfSync->listAnmeldungen() : [],

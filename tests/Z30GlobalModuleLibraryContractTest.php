@@ -74,7 +74,7 @@ namespace FlzBqPlanning\Tests {
 
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->templates['central']; }
 
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $gid = $this->nextGlobalId++;
             $this->globalModules[$gid] = ['id' => $gid, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color];
             $key = $templateKey ?? 'central';
@@ -94,7 +94,7 @@ namespace FlzBqPlanning\Tests {
             return $this->templates[$key];
         }
 
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $key = $templateKey ?? 'central';
             if (isset($this->globalModules[$moduleId])) {
                 $this->globalModules[$moduleId]['title'] = $title;

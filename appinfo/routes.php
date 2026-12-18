@@ -8,13 +8,19 @@ return [
         ['name' => 'run#list', 'url' => '/api/runs', 'verb' => 'GET'],
         ['name' => 'run#create', 'url' => '/api/runs', 'verb' => 'POST'],
         ['name' => 'run#update', 'url' => '/api/runs/{id}', 'verb' => 'PUT'],
+        // Z50: Durchlauf löschen (DELETE, CSRF aktiv; historisch = Archiv, Zukunft = total)
+        ['name' => 'run#delete', 'url' => '/api/runs/{id}', 'verb' => 'DELETE'],
         ['name' => 'run#addModule', 'url' => '/api/runs/{id}/modules', 'verb' => 'POST'],
         ['name' => 'run#updateModule', 'url' => '/api/runs/{id}/modules/{moduleId}', 'verb' => 'PUT'],
         ['name' => 'run#moveModule', 'url' => '/api/runs/{id}/modules/reorder', 'verb' => 'POST'],
         ['name' => 'run#placeModule', 'url' => '/api/runs/{id}/modules/{moduleId}/place', 'verb' => 'PUT'],
+        // Z43: Template-Picker — Vorlage zuweisen bzw. „Leere Vorlage“; Run-Modul löschen
+        ['name' => 'run#assignTemplate', 'url' => '/api/runs/{id}/template', 'verb' => 'POST'],
+        ['name' => 'run#deleteModule', 'url' => '/api/runs/{id}/modules/{moduleId}', 'verb' => 'DELETE'],
         ['name' => 'run#publish', 'url' => '/api/runs/{id}/publish', 'verb' => 'POST'],
         ['name' => 'run#settings', 'url' => '/api/settings', 'verb' => 'GET'],
         ['name' => 'run#updateSettings', 'url' => '/api/settings', 'verb' => 'PUT'],
+        ['name' => 'run#updateMailTemplate', 'url' => '/api/settings/mail-template', 'verb' => 'PUT'],
         ['name' => 'curriculumTemplate#current', 'url' => '/api/curriculum-template', 'verb' => 'GET'],
         ['name' => 'curriculumTemplate#save', 'url' => '/api/curriculum-template', 'verb' => 'PUT'],
         // Vorlagen-Planer (Wochenplaner): CSRF-geschützt, Planungs-Capability serverseitig.
@@ -36,10 +42,15 @@ return [
         ['name' => 'teaching#createLecturer', 'url' => '/api/lecturers', 'verb' => 'POST'],
         ['name' => 'teaching#internalPfkMembers', 'url' => '/api/internal-pfk-members', 'verb' => 'GET'],
         ['name' => 'teaching#updateLecturerStatus', 'url' => '/api/lecturers/{id}/status', 'verb' => 'POST'],
+        ['name' => 'teaching#updateLecturer', 'url' => '/api/lecturers/{id}', 'verb' => 'POST'],
         ['name' => 'teaching#requests', 'url' => '/api/teaching-requests', 'verb' => 'GET'],
         ['name' => 'teaching#setLead', 'url' => '/api/runs/{id}/lead-lecturer', 'verb' => 'POST'],
         ['name' => 'teaching#createRequest', 'url' => '/api/modules/{id}/teaching-requests', 'verb' => 'POST'],
         ['name' => 'teaching#transitionRequest', 'url' => '/api/teaching-requests/{id}/transition', 'verb' => 'POST'],
+        ['name' => 'teaching#setAssignment', 'url' => '/api/runs/{id}/assignment', 'verb' => 'POST'],
+        ['name' => 'teaching#setModuleAssignment', 'url' => '/api/runs/{id}/modules/{moduleId}/assignment', 'verb' => 'POST'],
+        ['name' => 'teaching#setModuleAssignments', 'url' => '/api/runs/{id}/modules/assignment', 'verb' => 'POST'],
+        ['name' => 'teaching#mailPreview', 'url' => '/api/mail-preview', 'verb' => 'POST'],
         // IBF-WP-Sync (Vertrag ibf-wp-sync-v1): Webhook/Health sind Maschinen-Endpunkte
         // mit HMAC-Signatur statt CSRF (dokumentierte Ausnahme im Controller).
         ['name' => 'ibfWebhook#webhook', 'url' => '/api/ibf-sync/webhook', 'verb' => 'POST'],

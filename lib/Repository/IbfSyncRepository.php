@@ -14,7 +14,7 @@ use OCP\IDBConnection;
  * select-then-write; SQL ausschließlich über QueryBuilder mit gebundenen
  * Parametern.
  */
-final class IbfSyncRepository {
+class IbfSyncRepository {
     public function __construct(private IDBConnection $db, private ITimeFactory $clock) {
     }
 
@@ -344,6 +344,26 @@ final class IbfSyncRepository {
             ->where($qb->expr()->eq('wp_anmeldung_id', $qb->createNamedParameter($wpAnmeldungId, IQueryBuilder::PARAM_INT)))
             ->executeStatement();
         return true;
+    }
+
+    /**
+     * Z45.3: Anzahl aktiver Anmeldungen zu einer Fortbildung anhand ihres Titels
+     * (Run-Label "BQ JJJJ-MM" wird als Fortbildungstitel synchronisiert).
+     * Stornierte/abgelehnte Anmeldungen zaehlen nicht.
+     */
+    public function countAnmeldungenByTitle(string $fortbildungTitle): int {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select($qb->func()->count('*', 'cnt'))
+            ->from('flz_bq_ibf_anmeldungen', 'a')
+            ->innerJoin('a', 'flz_bq_ibf_fortbildungen', 'f', $qb->expr()->eq('f.id', 'a.fortbildung_id'))
+            ->where($qb->expr()->eq('f.title', $qb->createNamedParameter($fortbildungTitle)))
+            ->andWhere($qb->expr()->notIn('a.status', $qb->createNamedParameter(['storniert', 'abgelehnt'], IQueryBuilder::PARAM_STR_ARRAY)))
+            ->executeQuery();
+        try {
+            return (int)$result->fetchOne();
+        } finally {
+            $result->closeCursor();
+        }
     }
 
     /** @return list<array<string, mixed>> */

@@ -42,7 +42,7 @@ namespace FlzBqPlanning\Tests {
         public function list(): array { return [$this->value]; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { $this->value['modules'] = $modules; $this->value['version']++; return $this->value; }
 
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['addModule', $moduleKey, $dayIndex, $startsAt, $endsAt];
             $id = count($this->value['modules']) + 6;
             $this->value['modules'][] = ['id' => $id, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'startsAt' => $startsAt, 'endsAt' => $endsAt, 'position' => $id];
@@ -63,7 +63,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['updateModule', $moduleId, $dayIndex, $startsAt, $endsAt];
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new ConflictException('version_conflict');

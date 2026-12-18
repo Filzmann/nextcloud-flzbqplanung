@@ -45,13 +45,16 @@ namespace FlzBqPlanning\Tests {
 
             TestRunner::test('Z14.2 Template baut die Folge algorithmisch ab startWeekday (Sonntag-Skip, Marker ohne day_index)', static function (): void {
                 $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                // Z43: Wochenzeilen-Assertion gilt fuer den Vorlagen-Planer (Tab templates);
+                // Run-Planer (bq-panel-runs) duerfen eine zusaetzliche Woche rendern
+                $tplTemplates = substr($tpl, (int)strpos($tpl, 'id="bq-panel-templates"'));
                 assertTrue(str_contains($tpl, 'while ($planerIdx < $planerWorkdayCount)'), 'Folgen-Algorithmus fehlt');
                 assertTrue(str_contains($tpl, 'if ($planerWd === 7)'), 'Sonntag-Skip fehlt');
                 assertTrue(str_contains($tpl, "['weekday' => 7, 'dayIndex' => null]"), 'Sonntag-Marker ohne day_index fehlt');
                 assertTrue(str_contains($tpl, '$planerIdx++;'), 'day_index zaehlt nur buchbare Tage');
                 assertTrue(!str_contains($tpl, 'Kurstage 1-%s ab %s (Sonntage ausgeschlossen)'), 'Z35: Hinweistext mit Sonntag-Hinweis muss entfallen sein');
                 assertTrue(str_contains($tpl, '$disabled = !$inSpan || $isSunday;'), 'Sonntag-Marker disabled');
-                assertTrue(substr_count($tpl, 'data-planer-week ') === 1, 'genau eine Tabellenzeile (keine Wochenzeilen mehr)');
+                assertTrue(substr_count($tplTemplates, 'data-planer-week ') === 1, 'genau eine Tabellenzeile im Vorlagen-Planer (keine Wochenzeilen mehr)');
             });
 
             TestRunner::test('Z14.3 Repository: courseDaySequence + weekday<->day_index inkl. Sonntag-Skip (workdayCount=10, startWeekday=5)', static function (): void {

@@ -205,6 +205,16 @@
     margin-top: 28px;
 }
 
+/* Z39: integrierte Jahresübersicht — Durchlauf-Liste + Jahrestabelle in einer Sektion */
+.bq-year-overview {
+    margin-top: 0;
+}
+
+.bq-year-table-title {
+    margin: 20px 0 8px;
+    font-size: 1em;
+}
+
 /* Planungsbereich unter der zentralen Durchlauf-Uebersicht */
 .bq-planning {
     margin-top: 28px;
@@ -260,6 +270,12 @@
     padding: 8px;
     border-bottom: 1px solid var(--color-border);
     text-align: start;
+}
+
+/* Z58: Dozentinnen-Übersicht — alle Zellen oben ausrichten (mehrzeilige Zuordnungs-Zellen) */
+.bq-lecturers-table th,
+.bq-lecturers-table td {
+    vertical-align: top;
 }
 
 .bq-module-form {
@@ -824,6 +840,9 @@
 .bq-planer-chevron-down { border-top: 7px solid currentColor; }
 /* Z27: ZWEI Textzeilen im Block — Zeile 1 TITEL (einzeilig, Ellipsis erlaubt, nie Breite 0),
    Zeile 2 ZEIT „HH:MM–HH:MM · N Min.“ (nowrap, vollstaendig lesbar, nie abgeschnitten). */
+/* Z45.2: Titel-Zeile teilt sich Titel- und Dozentinnen-Label (eine Zeile, Ellipsis) */
+.bq-planer-module-titlerow { display: flex; align-items: baseline; min-width: 0; overflow: hidden; }
+.bq-planer-module-titlerow .bq-planer-module-title { flex: 1 1 auto; min-width: 0; }
 .bq-planer-block .bq-planer-module-line {
     display: flex;
     flex-direction: column;
@@ -840,6 +859,9 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+/* Z45.2: kleines Dozentinnen-Label im Modul-Block/Pool-Chip (dezenter Hinweis) */
+.bq-planer-module-lecturer { font-size: 0.72em; opacity: 0.75; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; margin-left: 2px; }
+.bq-planer-module-lecturer[hidden] { display: none; }
 .bq-planer-block .bq-planer-module-time {
     display: block;
     white-space: nowrap;   /* Z27: Zeit wird nie per Ellipsis abgeschnitten */
@@ -940,6 +962,18 @@
 .bq-planer-day-sunday .bq-planer-day-canvas {
     min-height: 120px;
 }
+/* Z51: Samstags-Spalten in beiden Planern (Vorlagen + Run-Editor) dezent farblich
+   abgesetzt — helle Amber-Tönung; Sonntag bleibt dünn/grau (Regel oben). */
+.bq-planer-day-head.bq-planer-day-saturday {
+    background: #f8ecd2;
+}
+.bq-planer-day.bq-planer-day-saturday {
+    background: #fdf6e7;
+    border-color: #e8d9b0;
+}
+.bq-planer-day-saturday .bq-planer-day-canvas {
+    background-color: rgba(233, 167, 0, 0.07);
+}
 .bq-planer-day-canvas.bq-planer-drop-hover {
     outline: 2px dashed var(--color-primary, #2271b1);
     outline-offset: -2px;
@@ -1019,3 +1053,82 @@
 .bq-run-planer-grid { display: grid; gap: 6px; width: max-content; min-width: 100%; }
 .bq-run-day { min-height: 120px; border: 1px solid var(--color-border, #ddd); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 4px; }
 .bq-run-day .bq-planer-block { position: static; height: auto; min-height: 44px; }
+
+/* Z37: Overlays (Modal-Dialoge) */
+.bq-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 1000; overflow-y: auto; }
+.bq-overlay[hidden] { display: none; }
+.bq-overlay-dialog { background: var(--color-main-background, #fff); border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.3); padding: 16px 20px; max-width: 1100px; width: 100%; position: relative; }
+.bq-overlay-close { position: absolute; top: 8px; right: 10px; border: none; background: none; font-size: 20px; cursor: pointer; padding: 4px 8px; }
+.bq-overlay-close:focus-visible { outline: 2px solid var(--color-primary, #0082c9); }
+/* Z47: kompakte Kopfzeile des Run-Editors — Schliessen-Button + Haupt-PFK-Form nebeneinander */
+.bq-run-overlay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-right: 36px; margin-bottom: 4px; }
+.bq-run-overlay-head .bq-overlay-close { position: static; order: 2; margin-left: auto; }
+.bq-run-lead-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.bq-run-lead-head label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.bq-run-lead-current { color: var(--color-text-maxcontrast, #767676); font-size: 0.9em; }
+.bq-run-lead-static { margin: 0; color: var(--color-text-maxcontrast, #767676); }
+.bq-planning-actions { display: flex; gap: 8px; }
+
+/* Z45.3: Status in der Jahrestabelle nur als dezenter Nebenhinweis */
+.bq-year-minor-note { opacity: 0.75; font-size: 0.9em; }
+
+/* Z54: Zuordnung Dozentin×BQ in der Dozentinnen-Übersicht (Status-Select + Kommentar + Mailto) */
+.bq-assignment {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+}
+.bq-assignment-label {
+    font-weight: 600;
+    margin-right: 2px;
+}
+.bq-assignment select,
+.bq-assignment input[type="text"] {
+    max-width: 180px;
+}
+.bq-assignment-mail {
+    min-width: 28px;
+    padding: 2px 6px;
+}
+
+/* Z56/Z57: Info-Button (ⓘ) neben dem Namen in der Dozentinnen-Übersicht — oeffnet Info-Overlay */
+.bq-lecturer-cell {
+    position: relative;
+}
+.bq-lecturer-info {
+    min-width: 24px;
+    padding: 0 4px;
+    margin-left: 4px;
+    border-radius: 50%;
+    cursor: help;
+}
+/* Z57: Info/Details laufen als echtes Overlay (bq-overlay), kein Tooltip-Span mehr */
+.bq-lecturer-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 0 0 12px;
+}
+.bq-lecturer-details dt {
+    font-weight: 600;
+}
+.bq-lecturer-details dd {
+    margin: 0;
+}
+.bq-lecturer-kind-toggle {
+    display: flex;
+    gap: 16px;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+}
+.bq-lecturer-kind-toggle legend {
+    float: left;
+    margin-right: 12px;
+}
+.bq-lecturer-info:focus-visible {
+    outline: 2px solid var(--color-primary-element, #0073e6);
+    outline-offset: 1px;
+}

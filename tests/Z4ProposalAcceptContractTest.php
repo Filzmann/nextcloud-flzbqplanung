@@ -34,20 +34,21 @@ namespace FlzBqPlanning\Tests {
             TestRunner::test('RunService createRun generiert die Bezeichnung serverseitig (Uebergabe-Label wird ignoriert)', static function (): void {
                 $store = new ProposalControllerRunStore();
                 $service = new RunService();
-                $id = $service->createRun($store, 'Manuell XYZ', '2026-09-11', '2026-09-21', 10, new PlanningRules(), 'planner');
+                $id = $service->createRun($store, 'Manuell XYZ', '2026-09-11', '2026-09-18', 10, new PlanningRules(), 'planner');
                 assertSame('BQ 2026-09', $store->runRows[$id]['label'], 'Label kommt aus dem Startdatum, nicht aus dem Request');
-                $id2 = $service->createRun($store, '', '2026-09-11', '2026-09-21', 8, new PlanningRules(), 'planner');
+                $id2 = $service->createRun($store, '', '2026-09-11', '2026-09-18', 8, new PlanningRules(), 'planner');
                 assertSame('BQ 2026-09-2', $store->runRows[$id2]['label'], 'Kollision wird hochgezaehlt');
             });
 
             TestRunner::test('acceptProposal legt Run mit Vorschlags-Daten an und ist idempotent (kein Doppel-Anlegen)', static function (): void {
                 $store = new ProposalControllerRunStore();
                 $service = new RunService();
-                $proposal = ['startsOn' => '2026-09-04', 'endsOn' => '2026-09-14', 'courseDays' => [], 'rejectedCandidates' => []];
+                // Z45.1: 7 Kurstage ab Fr 04.09. enden am Fr 11.09. (Sa 05.09. zählt, So 06./13. nicht)
+                $proposal = ['startsOn' => '2026-09-04', 'endsOn' => '2026-09-11', 'courseDays' => [], 'rejectedCandidates' => []];
                 $first = $service->acceptProposal($store, $proposal, 10, new PlanningRules(), 'planner');
                 assertTrue($first['created']);
                 assertSame('2026-09-04', $first['run']['startsOn'], 'Startdatum des Vorschlags');
-                assertSame('2026-09-14', $first['run']['endsOn']);
+                assertSame('2026-09-11', $first['run']['endsOn']);
                 assertSame(10, $first['run']['capacity'], 'Kapazitaet aus den Settings');
                 assertSame('BQ 2026-09', $first['run']['label'], 'auto-generierte Bezeichnung');
                 $second = $service->acceptProposal($store, $proposal, 10, new PlanningRules(), 'planner');
@@ -73,7 +74,7 @@ namespace FlzBqPlanning\Tests {
                 $created = $controller->accept(2026, 9);
                 assertSame(201, $created->status, 'erstes Anlegen -> 201');
                 assertSame('2026-09-04', $created->data['data']['run']['startsOn']);
-                assertSame('2026-09-14', $created->data['data']['run']['endsOn']);
+                assertSame('2026-09-11', $created->data['data']['run']['endsOn']);
                 assertSame('BQ 2026-09', $created->data['data']['run']['label']);
                 assertTrue($created->data['data']['created']);
 

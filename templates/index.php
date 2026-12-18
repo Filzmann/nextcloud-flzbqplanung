@@ -55,7 +55,7 @@ $planerGridColumns = '52px ' . implode(' ', array_map(
     $planerColumns
 ));
 $lecturers = is_array($_['lecturers'] ?? null) ? $_['lecturers'] : [];
-$teachingRequests = is_array($_['teachingRequests'] ?? null) ? $_['teachingRequests'] : [];
+// Z61: $_['teachingRequests'] wird im Template nicht mehr gerendert (Sektion „Externe Anfragen“ entfernt) — die Übersicht nutzt lecturerOverview
 $capabilities = is_array($_['capabilities'] ?? null) ? $_['capabilities'] : ['admin' => false, 'planning' => false, 'teaching' => false, 'publishing' => false, 'pfkPool' => false];
 $curriculumTemplate = is_array($_['curriculumTemplate'] ?? null) ? $_['curriculumTemplate'] : null;
 $curriculumTemplates = is_array($_['curriculumTemplates'] ?? null) ? $_['curriculumTemplates'] : [];
@@ -121,13 +121,36 @@ $internalLecturers = array_values(array_filter($lecturers, static fn (array $lec
 $externalLecturers = array_values(array_filter($lecturers, static fn (array $lecturer): bool => ($lecturer['kind'] ?? '') === 'external' && ($lecturer['active'] ?? false)));
 $lecturersById = [];
 foreach ($lecturers as $lecturer) $lecturersById[(int)$lecturer['id']] = $lecturer;
-$moduleLabels = [];
-foreach ($runs as $run) {
-    foreach (($run['modules'] ?? []) as $module) $moduleLabels[(int)$module['id']] = (string)$run['label'] . ' · ' . (string)$module['title'];
+// Z53: Übersicht pro Dozentin/PFK (geplant/angefragt/bestätigt) nach id
+$lecturerOverviewById = [];
+foreach ((is_array($_['lecturerOverview'] ?? null) ? $_['lecturerOverview'] : []) as $ovRow) {
+    $lecturerOverviewById[(int)($ovRow['lecturer']['id'] ?? 0)] = $ovRow;
 }
 $lecturerLabel = static fn (array $lecturer): string => ($lecturer['kind'] ?? '') === 'internal'
     ? (string)($lecturer['nextcloudUid'] ?? '')
     : (string)($lecturer['displayName'] ?? '');
+// Z45.2/Z46: Anzeige-Label der Dozentin eines Moduls — Marker 'lead' (Verantwortliche PFK),
+// sonst Dozentin ueber lecturerId ODER Legacy-Freitext lecturerExternal
+$moduleLecturerLabel = static function (array $module) use ($lecturersById, $lecturerLabel, $l): string {
+    if (($module['lecturerMode'] ?? '') === 'lead') {
+        // Z46: Run-Ebene loest den lead-Marker auf die Haupt-PFK auf (lecturerId gesetzt) —
+        // dann deren Namen anzeigen; Vorlagen-Ebene (lecturerId null) zeigt den Sammel-Marker.
+        $leadId = (int)($module['lecturerId'] ?? 0);
+        if ($leadId > 0 && isset($lecturersById[$leadId])) {
+            return $lecturerLabel($lecturersById[$leadId]);
+        }
+        return $l->t('Verantwortliche PFK');
+    }
+    $id = (int)($module['lecturerId'] ?? 0);
+    if ($id > 0 && isset($lecturersById[$id])) {
+        return $lecturerLabel($lecturersById[$id]);
+    }
+    $ext = trim((string)($module['lecturerExternal'] ?? ''));
+    return $ext;
+};
+// Z45.2: id=>Label-Map fuer JS (Chip-Labels ohne Reload)
+$lecturerLabelMap = [];
+foreach ($lecturersById as $lid => $lecturer) { $lecturerLabelMap[(string)$lid] = $lecturerLabel($lecturer); }
 $weekdayNames = [1 => $l->t('Montag'), 2 => $l->t('Dienstag'), 3 => $l->t('Mittwoch'), 4 => $l->t('Donnerstag'), 5 => $l->t('Freitag'), 6 => $l->t('Samstag')];
 $statusNames = [
     'draft' => $l->t('Entwurf'),
@@ -137,7 +160,7 @@ $statusNames = [
     'completed' => $l->t('Abgeschlossen'),
     'cancelled' => $l->t('Abgesagt'),
 ];
-$requestStatusNames = ['requested' => $l->t('Angefragt'), 'confirmed' => $l->t('Zugesagt'), 'declined' => $l->t('Abgelehnt'), 'cancelled' => $l->t('Abgesagt')];
+// Z61: Status-Namen-Map der entfernten Sektion „Externe Anfragen“ entfernt
 // Belegte Monate ("JJJJ-MM" aus dem Run-Startdatum) fuer die UI-Markierung der Vorschlaege.
 $runsMonths = [];
 foreach ($runs as $run) {
@@ -146,7 +169,7 @@ foreach ($runs as $run) {
 }
 $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UNICODE);
 ?>
-<main id="flzbqplanung-app" class="bq-app" aria-labelledby="bq-page-title">
+<main id="flzbqplanung-app" class="bq-app" aria-labelledby="bq-page-title" data-lecturer-labels='<?php p((string)json_encode($lecturerLabelMap)); ?>'>
     <div class="orgsuite-host" data-orgsuite data-suite="flz" data-current-app="flzbqplanung"></div>
     <header class="bq-hero">
         <p class="bq-eyebrow">Basisqualifizierung</p>
@@ -171,6 +194,8 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?><button type="button" id="bq-tab-lecturers" class="bq-tab" role="tab" aria-controls="bq-panel-lecturers" aria-selected="<?php p($activeTab === 'lecturers' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'lecturers' ? '0' : '-1'); ?>" data-tab-target="bq-panel-lecturers">Dozentinnen</button><?php endif; ?>
         <?php if ($capabilities['planning']): ?><button type="button" id="bq-tab-ibf" class="bq-tab" role="tab" aria-controls="bq-panel-ibf" aria-selected="<?php p($activeTab === 'ibf' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'ibf' ? '0' : '-1'); ?>" data-tab-target="bq-panel-ibf"><?php p($l->t('IBF-Fortbildungen')); ?></button><?php endif; ?>
         <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-settings" class="bq-tab" role="tab" aria-controls="bq-panel-settings" aria-selected="<?php p($activeTab === 'settings' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'settings' ? '0' : '-1'); ?>" data-tab-target="bq-panel-settings">Einstellungen</button><?php endif; ?>
+        <?php /* Z63: eigener Tab „Mailvorlagen“ mit breitem RTE für das Anfrage-Mail-Template */ ?>
+        <?php if ($capabilities['admin']): ?><button type="button" id="bq-tab-mailtemplates" class="bq-tab" role="tab" aria-controls="bq-panel-mailtemplates" aria-selected="<?php p($activeTab === 'mailtemplates' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'mailtemplates' ? '0' : '-1'); ?>" data-tab-target="bq-panel-mailtemplates"><?php p($l->t('Mailvorlagen')); ?></button><?php endif; ?>
     </nav>
 
     <?php if ($capabilities['planning']): ?>
@@ -352,15 +377,33 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             </label>
             <label><?php p($l->t('Standardkapazität')); ?><input name="defaultCapacity" type="number" min="1" max="10" required value="<?php p((string)($settings['defaultCapacity'] ?? 10)); ?>">
             </label>
+
             <label>Praxisreflexionen nach Monaten
                 <input name="reflectionMonthOffsets" inputmode="numeric" required value="<?php p(implode(',', $settings['reflectionMonthOffsets'] ?? [1, 3, 4])); ?>">
             </label>
             <label><?php p($l->t('Brückentage')); ?><input name="bridgeDays" inputmode="numeric" value="<?php p(implode(',', $settings['bridgeDays'] ?? [])); ?>" placeholder="2026-05-15,2026-12-24">
                 <small>Kommagetrennte Daten im Format JJJJ-MM-TT.</small>
             </label>
+            <?php /* Z63: Mail-Template wandert in den eigenen Tab „Mailvorlagen“ (breiter RTE) */ ?>
             <button type="submit" class="primary"><?php p($l->t('Regeln speichern')); ?></button>
         </form>
         </section>
+    </section>
+    <?php endif; ?>
+
+    <?php /* Z63: Tab „Mailvorlagen“ — breiter RTE (contenteditable wie IBF-Kurzbeschreibung), serverseitig sanitized */ ?>
+    <?php if ($capabilities['admin']): ?>
+    <section id="bq-panel-mailtemplates" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-mailtemplates"<?php if ($activeTab !== 'mailtemplates'): ?> hidden<?php endif; ?>>
+        <form class="bq-card bq-form" data-endpoint="/api/settings/mail-template" data-method="PUT" data-mail-template-form>
+            <h2><?php p($l->t('Mailvorlagen')); ?></h2>
+            <div class="bq-ibf-field-full">
+                <label for="bq-mail-template-rte"><?php p($l->t('Mail-Template für Anfragen')); ?></label>
+                <div id="bq-mail-template-rte" class="bq-ibf-rte bq-mail-rte" data-mail-rte contenteditable="true" role="textbox" aria-multiline="true" aria-label="<?php p($l->t('Mail-Template für Anfragen')); ?>"><?php echo (string)($settings['mailTemplate'] ?? ''); ?></div>
+                <input type="hidden" name="mailTemplate" value="<?php p((string)($settings['mailTemplate'] ?? '')); ?>">
+                <small><?php p($l->t('Platzhalter: {dozentin}, {dozentinEmail}, {bq}, {termine}, {kontakt}, {verantwortlichePfk}.')); ?></small>
+            </div>
+            <button type="submit" class="primary"><?php p($l->t('Mailvorlage speichern')); ?></button>
+        </form>
     </section>
     <?php endif; ?>
 
@@ -370,41 +413,67 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <input type="hidden" id="bq-runs-months" value="<?php p($runsMonthsJson); ?>">
         <?php endif; ?>
 
-        <?php /* Zentrale Ansicht: Uebersicht der aktuellen BQ-Durchlaeufe (Default) */ ?>
-    <section class="bq-runs" aria-labelledby="bq-runs-title">
-        <h2 id="bq-runs-title"><?php p($l->t('BQ-Durchläufe')); ?></h2>
+        <?php /* Z39: Zentrale Ansicht „Jahresübersicht" — Durchlauf-Liste und Jahrestabelle in EINER Sektion */ ?>
+    <section class="bq-year-overview" id="bq-year-overview" aria-labelledby="bq-year-overview-title">
+        <h2 id="bq-year-overview-title"><?php p($l->t('Jahresübersicht')); ?></h2>
         <?php if ($runs === []): ?>
             <p class="bq-empty"><?php p($l->t('Noch keine Durchläufe angelegt.')); ?></p>
         <?php endif; ?>
+        <?php /* Z40: Run-Karten entfernt — die Jahrestabelle ist die einzige Darstellung der Durchläufe.
+               Edit/Löschen nur ueber die Run-Zeile in der Tabelle (data-run-edit, JS-gerendert);
+               die Run-Overlays (Z37) hängen zentral pro Run an diesem Container. */ ?>
+        <?php /* Z42: Container selbst NICHT hidden — sonst bleibt das Overlay trotz hidden=false unsichtbar. Jedes Overlay traegt sein eigenes hidden. */ ?>
+        <div class="bq-run-overlays">
         <?php foreach ($runs as $run): ?>
-            <?php
-                $scheduledModules = 0;
-                foreach (($run['modules'] ?? []) as $module) {
-                    if (($module['scheduleStatus'] ?? '') !== 'unscheduled') $scheduledModules++;
-                }
-                $conflictingModuleIds = [];
-                foreach (($run['moduleConflicts'] ?? []) as $conflict) {
-                    $conflictingModuleIds[(int)$conflict['firstModuleId']] = true;
-                    $conflictingModuleIds[(int)$conflict['secondModuleId']] = true;
-                }
-            ?>
-            <article class="bq-run">
-                <header>
-                    <div>
-                        <h3><?php p((string)$run['label']); ?></h3>
-                        <p><?php p($flzDatumDe((string)$run['startsOn'])); ?> bis <?php p($flzDatumDe((string)$run['endsOn'])); ?> · <?php p((string)$run['capacity']); ?><?php p($l->t('/10 reguläre Plätze')); ?></p>
-                        <p><?php p($l->t('Modul-Fortschritt: %s von %s terminiert', [$scheduledModules, count($run['modules'] ?? [])])); ?></p>
-                        <p>Haupt-PFK: <?php
-                            $lead = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null;
-                            p($lead === null ? 'noch nicht festgelegt' : $lecturerLabel($lead));
-                        ?></p>
-                    </div>
-                    <span class="bq-badge"><?php p($statusNames[(string)$run['status']] ?? (string)$run['status']); ?></span>
-                </header>
-
                 <?php if (($run['status'] ?? '') === 'draft' && $capabilities['planning']): ?>
-                    <details class="bq-module-editor">
-                        <summary><?php p($l->t('Durchlauf bearbeiten')); ?></summary>
+                <div class="bq-overlay" data-run-overlay="<?php p((string)$run['id']); ?>" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Durchlauf bearbeiten')); ?>" hidden data-run-end="<?php p((string)$run['endsOn']); ?>">
+                    <div class="bq-overlay-dialog">
+                    <div class="bq-run-overlay-head">
+                    <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+                    <?php /* Z50: Lösch-Button für den Durchlauf (Nachfrage mit Konsequenztext je nach Zeitraum) */ ?>
+                    <button type="button" class="bq-ibf-icon-btn bq-ibf-icon-btn-danger bq-run-delete" data-run-delete="<?php p((string)$run['id']); ?>" data-run-label="<?php p((string)$run['label']); ?>" aria-label="<?php p($l->t('Durchlauf löschen')); ?>" title="<?php p($l->t('Durchlauf löschen')); ?>"><span class="icon icon-delete" aria-hidden="true"></span></button>
+                    <?php /* Z47: Haupt-PFK als kompakte Zeile in der Kopfzeile des Run-Editors (Z45.4 bleibt erhalten) */ ?>
+                    <?php if (($run['status'] ?? '') === 'draft' && $capabilities['teaching'] && $internalLecturers !== []): ?>
+                    <form class="bq-inline-form bq-run-lead-head" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/lead-lecturer" data-method="POST" data-run-lead-form="<?php p((string)$run['id']); ?>">
+                        <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
+                        <label><?php p($l->t('Verantwortliche PFK')); ?>
+                            <select name="lecturerId" required data-run-lead-select="<?php p((string)$run['id']); ?>">
+                                <?php foreach ($internalLecturers as $lecturer): ?>
+                                    <option value="<?php p((string)$lecturer['id']); ?>"<?php if ((int)($run['leadLecturerId'] ?? 0) === (int)$lecturer['id']): ?> selected<?php endif; ?>><?php p($lecturerLabel($lecturer)); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <button type="submit"><?php p($l->t('Verantwortliche PFK festlegen')); ?></button>
+                        <span class="bq-run-lead-current" data-run-lead-current="<?php p((string)$run['id']); ?>"><?php p($l->t('Aktuell:')); ?> <?php $curLead = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null; p($curLead === null ? $l->t('noch nicht festgelegt') : $lecturerLabel($curLead)); ?></span>
+                    </form>
+                    <?php else: ?>
+                    <p class="bq-run-lead-static"><?php p($l->t('Verantwortliche PFK')); ?>: <?php
+                        $lead = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null;
+                        p($lead === null ? $l->t('noch nicht festgelegt') : $lecturerLabel($lead));
+                    ?></p>
+                    <?php endif; ?>
+                    </div>
+                    <p><?php p($flzDatumDe((string)$run['startsOn'])); ?> bis <?php p($flzDatumDe((string)$run['endsOn'])); ?> · <?php p((string)$run['capacity']); ?><?php p($l->t('/10 reguläre Plätze')); ?></p>
+                    <?php /* Z43: Run ohne zugewiesene Curriculum-Vorlage -> zuerst Template-Picker anzeigen */ ?>
+                    <?php if (($run['needsTemplate'] ?? false) && ($capabilities['planning'] ?? false)): ?>
+                    <div class="bq-run-template-picker" data-run-template-picker="<?php p((string)$run['id']); ?>" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Curriculum-Vorlage wählen')); ?>">
+                        <h3><?php p($l->t('Curriculum-Vorlage wählen')); ?></h3>
+                        <p><?php p($l->t('Diesem BQ-Durchlauf ist noch keine Curriculum-Vorlage zugeordnet. Bitte wählen Sie eine bestehende Vorlage (deren Module als Snapshot übernommen werden) oder „Leere Vorlage“.')); ?></p>
+                        <label><?php p($l->t('Vorlage')); ?>
+                            <select data-run-template-select="<?php p((string)$run['id']); ?>" data-version="<?php p((string)$run['version']); ?>">
+                                <?php foreach (($templateChoices ?? []) as $choice): ?>
+                                <option value="<?php p((string)$choice['key']); ?>"><?php p((string)$choice['title']); ?> (<?php p($l->t('Version %s', [(string)$choice['version']])); ?>, <?php p($l->t('%s Module', [(string)$choice['moduleCount']])); ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <p class="bq-inline-actions">
+                            <button type="button" class="primary" data-run-template-choose="<?php p((string)$run['id']); ?>"><?php p($l->t('Vorlage übernehmen')); ?></button>
+                            <button type="button" data-run-template-empty="<?php p((string)$run['id']); ?>"><?php p($l->t('Leere Vorlage')); ?></button>
+                        </p>
+                        <p role="status" aria-live="polite" data-run-template-status="<?php p((string)$run['id']); ?>"></p>
+                    </div>
+                    <?php endif; ?>
+                    <div data-run-editor="<?php p((string)$run['id']); ?>"<?php if (($run['needsTemplate'] ?? false) && ($capabilities['planning'] ?? false)): ?> hidden<?php endif; ?>>
                         <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>" data-method="PUT">
                             <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
                             <label>Bezeichnung <input name="label" maxlength="128" required value="<?php p((string)$run['label']); ?>"></label>
@@ -414,16 +483,22 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             <button type="submit"><?php p($l->t('Durchlauf speichern')); ?></button>
                         </form>
                         <?php
-                        // Z36.2: Run-Curriculum-Editor — Kurstag-Folge ab Run-Beginn
-                        // (Sonntage zaehlen nicht als Kurstag), day_index 1..N.
-                        $runCourseDays = [];
+                        // Z36.2/Z51: Run-Curriculum-Editor — Kurstag-Folge ab Run-Beginn,
+                        // day_index 1..N; SONNTAGE als dünne Marker dazwischen (dayIndex null,
+                        // 44px, disabled) — identisch zum Vorlagen-Planer (Z11/Z14).
+                        $runColumns = [];
                         try {
                             $runCursor = new DateTimeImmutable((string)$run['startsOn']);
                             $runEndDate = new DateTimeImmutable((string)$run['endsOn']);
-                            while ($runCursor <= $runEndDate && count($runCourseDays) < 30) {
-                                if ((int)$runCursor->format('N') !== 7) {
-                                    $runCourseDays[] = [
-                                        'dayIndex' => count($runCourseDays) + 1,
+                            $runIdx = 0;
+                            while ($runCursor <= $runEndDate && $runIdx < $planerWorkdayCount && count($runColumns) < 40) {
+                                if ((int)$runCursor->format('N') === 7) {
+                                    // Z51: Sonntag zaehlt nicht als Kurstag — reiner Marker
+                                    $runColumns[] = ['weekday' => 7, 'dayIndex' => null, 'date' => $runCursor->format('Y-m-d')];
+                                } else {
+                                    $runIdx++;
+                                    $runColumns[] = [
+                                        'dayIndex' => $runIdx,
                                         'date' => $runCursor->format('Y-m-d'),
                                         'weekday' => (int)$runCursor->format('N'),
                                     ];
@@ -431,163 +506,156 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                                 $runCursor = $runCursor->modify('+1 day');
                             }
                         } catch (Throwable) {
-                            $runCourseDays = [];
+                            $runColumns = [];
                         }
                         $runDayStart = (string)($planerDayTimes['start'] ?? '08:00');
                         $runDayEnd = (string)($planerDayTimes['end'] ?? '16:00');
                         ?>
-                        <div class="bq-run-planer" data-run-planer="<?php p((string)$run['id']); ?>" data-run-version="<?php p((string)$run['version']); ?>" data-day-start="<?php p($runDayStart); ?>" data-day-end="<?php p($runDayEnd); ?>">
-                            <div class="bq-planer-pool bq-run-pool" data-run-zone data-day-index="">
-                                <span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span>
-                                <?php foreach (($run['modules'] ?? []) as $poolModule): ?><?php if (($poolModule['dayIndex'] ?? null) === null): ?>
-                                    <div class="bq-planer-module" draggable="true" tabindex="0" role="button" data-run-module data-module-id="<?php p((string)$poolModule['id']); ?>" data-day-index="" data-starts-at="<?php p((string)($poolModule['startsAt'] ?? '')); ?>" data-module-version="<?php p((string)$poolModule['version']); ?>" data-minutes="<?php p((string)$poolModule['minutes']); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
-                                        <span class="bq-planer-module-title"><?php p((string)$poolModule['title']); ?></span>
-                                        <span class="bq-planer-module-time"><?php p((string)$poolModule['minutes']); ?> <?php p($l->t('Min.')); ?></span>
+                        <?php
+                        // Z43: Run-Editor nutzt DENSELBEN Planer wie der Vorlagen-Tab — gleiche
+                        // Klassen (bq-planer-*) und gleiche JS-Hooks (data-planer-*); der Run-
+                        // Scope traegt zusaetzlich data-run-planer="<id>"/data-run-version.
+                        $runPoolModules = array_values(array_filter($run['modules'] ?? [], static fn ($m) => ($m['dayIndex'] ?? null) === null));
+                        // Z51: Grid wie im Vorlagen-Planer — Sonntag-Marker schmal (44px)
+                        $runGridColumns = '52px ' . implode(' ', array_map(static fn (array $c): string => $c['dayIndex'] === null ? '44px' : '140px', $runColumns));
+                        $runWorkdayCount = max(1, count(array_filter($runColumns, static fn (array $c): bool => $c['dayIndex'] !== null)));
+                        ?>
+                        <div class="bq-planer bq-run-planer" data-planer data-run-planer="<?php p((string)$run['id']); ?>" data-run-version="<?php p((string)$run['version']); ?>" data-run-start="<?php p((string)($run['startsOn'] ?? '')); ?>">
+                            <div class="bq-planer-side">
+                                <button type="button" data-planer-new class="button bq-planer-new-btn"><?php p($l->t('Neues Modul')); ?></button>
+                                <details class="bq-planer-pool" data-planer-pool data-planer-zone data-day-index="" open aria-expanded="true">
+                                    <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span> <span class="bq-planer-pool-count" data-planer-pool-count><?php p((string)count($runPoolModules)); ?></span></summary>
+                                    <?php foreach ($runPoolModules as $poolModule): ?>
+                                    <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)$poolModule['id']); ?>" data-day-index="" data-starts-at="" data-module-version="<?php p((string)($poolModule['version'] ?? 0)); ?>" data-date="<?php p((string)($poolModule['date'] ?? '')); ?>" data-additional-capacity="<?php p((string)($poolModule['additionalCapacity'] ?? 0)); ?>" data-color="<?php p((string)($poolModule['color'] ?? '')); ?>" data-title="<?php p((string)$poolModule['title']); ?>" data-minutes="<?php p((string)$poolModule['minutes']); ?>" data-lecturer-mode="<?php p((string)($poolModule['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($poolModule['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($poolModule['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                                        <span class="bq-planer-chip" data-planer-chip<?php if (($poolModule['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$poolModule['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
+                                        <span class="bq-planer-module-title"><?php p((string)$poolModule['title']); ?> (<?php p((string)$poolModule['minutes']); ?> <?php p($l->t('Min.')); ?>)</span><?php if (($lbl = $moduleLecturerLabel($poolModule)) !== ''): ?><span class="bq-planer-module-lecturer" data-planer-lecturer><?php p($lbl); ?></span><?php endif; ?>
+                                        <button type="button" class="bq-ibf-icon-btn" data-planer-edit aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
                                     </div>
-                                <?php endif; ?><?php endforeach; ?>
+                                    <?php endforeach; ?>
+                                </details>
                             </div>
-                            <div class="bq-run-scroll" tabindex="0" role="region" aria-label="<?php p($l->t('Kurstage des Durchlaufs horizontal scrollen')); ?>">
-                                <div class="bq-run-planer-grid" style="grid-template-columns: repeat(<?php p((string)max(1, count($runCourseDays))); ?>, minmax(140px, 1fr));">
-                                    <?php foreach ($runCourseDays as $courseDay): ?>
-                                        <div class="bq-planer-day-canvas bq-run-day" data-run-zone data-day-index="<?php p((string)$courseDay['dayIndex']); ?>" data-day-start="<?php p($runDayStart); ?>" data-day-end="<?php p($runDayEnd); ?>">
-                                            <div class="bq-planer-day-head"><h3><?php p($l->t($weekdayNames[$courseDay['weekday']] ?? '')); ?>, <?php p($flzDatumDe($courseDay['date'])); ?></h3><span class="bq-planer-day-index"><?php p($l->t('Tag %s', [(string)$courseDay['dayIndex']])); ?></span></div>
-                                            <?php foreach (($run['modules'] ?? []) as $planModule): ?><?php if ((int)($planModule['dayIndex'] ?? 0) === $courseDay['dayIndex']): ?>
-                                                <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" role="button" data-run-module data-module-id="<?php p((string)$planModule['id']); ?>" data-day-index="<?php p((string)$courseDay['dayIndex']); ?>" data-starts-at="<?php p((string)($planModule['startsAt'] ?? '')); ?>" data-module-version="<?php p((string)$planModule['version']); ?>" data-minutes="<?php p((string)$planModule['minutes']); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
-                                                    <span class="bq-planer-module-title"><?php p((string)$planModule['title']); ?></span>
-                                                    <span class="bq-planer-module-time"><?php p((string)($planModule['startsAt'] ?? '')); ?>–<?php p((string)($planModule['endsAt'] ?? '')); ?> · <?php p((string)$planModule['minutes']); ?> <?php p($l->t('Min.')); ?></span>
-                                                </div>
-                                            <?php endif; ?><?php endforeach; ?>
+                            <div class="bq-planer-scroll" tabindex="0" role="region" aria-label="<?php p($l->t('Kurstage des Durchlaufs horizontal scrollen')); ?>" data-workday-count="<?php p((string)$runWorkdayCount); ?>">
+                                <div class="bq-planer-week" data-planer-week data-range-start="<?php p((string)$planerRangeStart); ?>" data-range-end="<?php p((string)$planerRangeEnd); ?>" data-px-per-min="<?php p((string)$planerPxPerMin); ?>" style="grid-template-columns: <?php p($runGridColumns); ?>; width: max-content; min-width: 100%;">
+                                    <div class="bq-planer-week-head">
+                                        <div class="bq-planer-head-axis" aria-hidden="true"></div>
+                                        <?php foreach ($runColumns as $runCol): ?>
+                                        <?php
+                                        $runWd = $runCol['weekday'];
+                                        $runDayIndex = $runCol['dayIndex']; // null = Sonntag-Marker
+                                        $runInSpan = $runDayIndex !== null;
+                                        $runIsSunday = $runWd === 7;
+                                        $runIsSaturday = $runWd === 6;
+                                        ?>
+                                        <div class="bq-planer-day-head<?php if ($runInSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($runIsSunday): ?> bq-planer-day-sunday<?php endif; ?><?php if ($runIsSaturday): ?> bq-planer-day-saturday<?php endif; ?>"<?php if ($runIsSaturday): ?> data-day="sat"<?php endif; ?>>
+                                            <h3><?php p($l->t($planerWeekdays[$runWd] ?? ($weekdayNames[$runWd] ?? ''))); ?>, <?php p($flzDatumDe($runCol['date'])); ?></h3><?php if ($runInSpan): ?><span class="bq-planer-day-index"><?php p($l->t('Tag %s', [(string)$runDayIndex])); ?></span><?php endif; ?>
                                         </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="bq-planer-time-axis" aria-hidden="true">
+                                        <?php foreach ($planerHourTicks as $hour): ?>
+                                        <?php $hourTopPct = $planerHourTickCount > 1 ? round((($hour - $planerRangeStart) / 60) / ($planerHourTickCount - 1) * 1000) / 10 : 0; ?>
+                                        <span class="bq-planer-hour-label" style="top: <?php p((string)$hourTopPct); ?>%"><?php p($planerClockOf($hour)); ?></span>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <?php foreach ($runColumns as $runCol): ?>
+                                    <?php
+                                    $runWd = $runCol['weekday'];
+                                    $runDayIndex = $runCol['dayIndex']; // null = Sonntag-Marker (kein Kurstag, nicht belegbar)
+                                    $runInSpan = $runDayIndex !== null;
+                                    $runIsSunday = $runWd === 7;
+                                    $runIsSaturday = $runWd === 6;
+                                    $runDisabled = !$runInSpan;
+                                    ?>
+                                    <div class="bq-planer-day<?php if ($runInSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($runIsSunday): ?> bq-planer-day-sunday<?php endif; ?><?php if ($runIsSaturday): ?> bq-planer-day-saturday<?php endif; ?>"<?php if ($runIsSaturday): ?> data-day="sat"<?php endif; ?>>
+                                        <div class="bq-planer-day-canvas" data-planer-zone data-day-index="<?php p((string)($runInSpan ? $runDayIndex : '')); ?>" data-weekday="<?php p((string)$runWd); ?>"<?php if ($runIsSaturday): ?> data-day="sat"<?php endif; ?> data-day-start="<?php p((string)$planerDayStartMin); ?>" data-day-end="<?php p((string)$planerDayEndMin); ?>"<?php if ($runInSpan): ?> data-in-span="1"<?php endif; ?><?php if ($runDisabled): ?> data-planer-disabled="1" aria-disabled="true"<?php endif; ?>>
+                                        <?php
+                                        $runColModules = array_values(array_filter($run['modules'] ?? [], static fn ($m) => $runInSpan && (int)($m['dayIndex'] ?? 0) === (int)$runDayIndex));
+                                        usort($runColModules, static function ($a, $b) use ($planerMinutesOf) {
+                                            return ($planerMinutesOf($a['startsAt'] ?? null) ?? PHP_INT_MAX) <=> ($planerMinutesOf($b['startsAt'] ?? null) ?? PHP_INT_MAX);
+                                        });
+                                        foreach ($runColModules as $planModule): ?><?php
+                                            $blockStart = $planerMinutesOf($planModule['startsAt'] ?? null) ?? $planerDayStartMin;
+                                            $blockMinutes = max(1, (int)($planModule['minutes'] ?? 0));
+                                        ?>
+                                            <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)$planModule['id']); ?>" data-day-index="<?php p((string)$runDayIndex); ?>" data-starts-at="<?php p((string)($planModule['startsAt'] ?? '')); ?>" data-module-version="<?php p((string)($planModule['version'] ?? 0)); ?>" data-date="<?php p((string)($planModule['date'] ?? '')); ?>" data-additional-capacity="<?php p((string)($planModule['additionalCapacity'] ?? 0)); ?>" data-color="<?php p((string)($planModule['color'] ?? '')); ?>" data-title="<?php p((string)$planModule['title']); ?>" data-minutes="<?php p((string)$blockMinutes); ?>" data-lecturer-mode="<?php p((string)($planModule['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($planModule['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($planModule['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                                                <button type="button" class="bq-planer-time-btn bq-planer-time-btn-up" data-planer-earlier draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten früher')); ?>" title="<?php p($l->t('Startzeit 15 Minuten früher')); ?>"><span class="bq-planer-chevron bq-planer-chevron-up" aria-hidden="true"></span></button>
+                                                <span class="bq-planer-chip" data-planer-chip<?php if (($planModule['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$planModule['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
+                                                <span class="bq-planer-module-line"><span class="bq-planer-module-titlerow"><span class="bq-planer-module-title"><?php p((string)$planModule['title']); ?></span><?php if (($lbl = $moduleLecturerLabel($planModule)) !== ''): ?><span class="bq-planer-module-lecturer" data-planer-lecturer><?php p($lbl); ?></span><?php endif; ?></span><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . '–' . $planerClockOf($blockStart + $blockMinutes) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span></span>
+                                                <button type="button" class="bq-ibf-icon-btn" data-planer-edit draggable="false" aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
+                                                <button type="button" class="bq-planer-time-btn bq-planer-time-btn-down" data-planer-later draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten später')); ?>" title="<?php p($l->t('Startzeit 15 Minuten später')); ?>"><span class="bq-planer-chevron bq-planer-chevron-down" aria-hidden="true"></span></button>
+                                            </div>
+                                        <?php endforeach; ?>
+                                        </div>
+                                    </div>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>
-                    </details>
+                        <div class="bq-run-planer-dialog" data-planer-dialog role="dialog" aria-modal="true" aria-labelledby="bq-run-planer-dialog-title-<?php p((string)$run['id']); ?>" hidden>
+                            <form class="bq-card bq-form" data-planer-form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules" data-method="POST">
+                                <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
+                                <h3 id="bq-run-planer-dialog-title-<?php p((string)$run['id']); ?>"><?php p($l->t('Neues Modul')); ?></h3>
+                                <p><label><?php p($l->t('Modultitel')); ?></label>
+                                <input type="text" name="title" required maxlength="128"></p>
+                                <p><label><?php p($l->t('Dauer in Minuten')); ?></label>
+                                <input type="number" name="minutes" min="1" max="600" required value="45"></p>
+                                <p><label><?php p($l->t('Farbe')); ?></label>
+                                <input type="color" name="color" value="#4a90d9"></p>
+                                <?php /* Z46: eine Dozentinnen-Auswahl — 'lead' = Haupt-PFK des Runs, sonst aktive externe Dozentinnen; kein Freitext mehr */ ?>
+                                <p><label for="bq-run-planer-lecturer-<?php p((string)$run['id']); ?>"><?php p($l->t('Dozentin')); ?></label>
+                                <select id="bq-run-planer-lecturer-<?php p((string)$run['id']); ?>" name="lecturerId" data-planer-lecturer-select>
+                                    <option value=""><?php p($l->t('Keine Dozentin')); ?></option>
+                                    <option value="lead"><?php p($l->t('Verantwortliche PFK')); ?><?php $runLeadLecturer = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null; if ($runLeadLecturer !== null): ?> (<?php p($lecturerLabel($runLeadLecturer)); ?>)<?php endif; ?></option>
+                                    <?php foreach ($externalLecturers as $lecturer): ?><option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option><?php endforeach; ?>
+                                </select></p>
+                                <p class="bq-inline-actions">
+                                    <button type="submit" class="primary"><?php p($l->t('Modul anlegen')); ?></button>
+                                    <button type="button" data-planer-dialog-close><?php p($l->t('Abbrechen')); ?></button>
+                                    <button type="button" class="bq-ibf-icon-btn" data-planer-module-delete hidden aria-label="<?php p($l->t('Modul löschen')); ?>" title="<?php p($l->t('Modul löschen')); ?>"><span class="icon icon-delete" aria-hidden="true"></span></button>
+                                </p>
+                                <p role="status" aria-live="polite" data-planer-dialog-status></p>
+                            </form>
+                        </div>
+
                 <?php endif; ?>
 
-                <div class="bq-table-wrap">
-                    <table>
-                        <thead><tr><th><?php p($l->t('Modul')); ?></th><th><?php p($l->t('Termin')); ?></th><th>Dauer</th><th><?php p($l->t('Dozentin')); ?></th><th><?php p($l->t('Nachholplätze')); ?></th><th><?php p($l->t('Status')); ?></th></tr></thead>
-                        <tbody>
-                        <?php foreach (($run['modules'] ?? []) as $moduleIndex => $module): ?>
-                            <tr>
-                                <td><?php p((string)$module['title']); ?></td>
-                                <td><?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?><span class="bq-state"><?php p($l->t('Noch nicht terminiert')); ?></span><?php else: ?><?php p((string)$module['date']); ?>, <?php p((string)$module['startsAt']); ?>–<?php p((string)$module['endsAt']); ?><?php endif; ?></td>
-                                <td><?php p((string)$module['minutes']); ?><?php p($l->t('Minuten')); ?></td>
-                                <td><?php
-                                    $moduleLecturer = $lecturersById[(int)($module['lecturerId'] ?? 0)] ?? $lead;
-                                    p($moduleLecturer === null ? 'Haupt-PFK offen' : $lecturerLabel($moduleLecturer));
-                                ?></td>
-                                <td><?php p((string)$module['additionalCapacity']); ?></td>
-                                <td>
-                                    <?php if (($module['scheduleStatus'] ?? '') === 'unscheduled'): ?><?php p($l->t('Termin offen')); ?><?php elseif (isset($conflictingModuleIds[(int)$module['id']])): ?><span class="bq-conflict"><?php p($l->t('Terminüberschneidung')); ?></span><?php else: ?><?php p($l->t('Keine Überschneidung')); ?><?php endif; ?>
-                                    <?php if (($run['status'] ?? '') === 'draft' && $capabilities['planning']): ?>
-                                        <div class="bq-inline-actions" aria-label="Reihenfolge von <?php p((string)$module['title']); ?> ändern">
-                                            <?php foreach (['up' => 'Nach oben', 'down' => 'Nach unten'] as $direction => $directionLabel): ?>
-                                                <?php $atBoundary = ($direction === 'up' && $moduleIndex === 0) || ($direction === 'down' && $moduleIndex === count($run['modules']) - 1); ?>
-                                                <?php if (!$atBoundary): ?>
-                                                    <form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules/reorder" data-method="POST">
-                                                        <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
-                                                        <input name="moduleId" type="hidden" value="<?php p((string)$module['id']); ?>">
-                                                        <input name="direction" type="hidden" value="<?php p($direction); ?>">
-                                                        <button type="submit"><?php p($directionLabel); ?></button>
-                                                    </form>
-                                                <?php endif; ?>
-                                            <?php endforeach; ?>
-                                        </div>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-
-                <?php if (($run['status'] ?? '') === 'draft'): ?>
-                    <?php if ($capabilities['planning']): ?>
-                    <?php foreach (($run['modules'] ?? []) as $module): ?>
-                        <details class="bq-module-editor">
-                            <summary><?php p($l->t('Modul bearbeiten:')); ?><?php p((string)$module['title']); ?></summary>
-                            <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules/<?php p((string)$module['id']); ?>" data-method="PUT">
-                                <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
-                                <input name="moduleVersion" type="hidden" value="<?php p((string)$module['version']); ?>">
-                                <label><?php p($l->t('Titel')); ?><input name="title" maxlength="128" required value="<?php p((string)$module['title']); ?>"></label>
-                                <label><?php p($l->t('Datum')); ?><input name="date" type="date" required placeholder="tt.mm.jjjj" value="<?php p((string)$module['date']); ?>"></label>
-                                <label>Beginn <input name="startsAt" type="time" required value="<?php p((string)$module['startsAt']); ?>"></label>
-                                <label>Ende <input name="endsAt" type="time" required value="<?php p((string)$module['endsAt']); ?>"></label>
-                                <label><?php p($l->t('Minuten')); ?><input name="minutes" type="number" min="1" max="600" required value="<?php p((string)$module['minutes']); ?>"></label>
-                                <label><?php p($l->t('Nachholplätze')); ?><input name="additionalCapacity" type="number" min="0" max="10" required value="<?php p((string)$module['additionalCapacity']); ?>"></label>
-                                <button type="submit"><?php p($l->t('Änderungen speichern')); ?></button>
-                            </form>
-                        </details>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
-                    <?php if ($capabilities['teaching'] && $internalLecturers !== []): ?>
-                        <form class="bq-inline-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/lead-lecturer" data-method="POST">
-                            <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
-                            <label>Haupt-PFK
-                                <select name="lecturerId" required>
-                                    <?php foreach ($internalLecturers as $lecturer): ?>
-                                        <option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </label>
-                            <button type="submit">Haupt-PFK festlegen</button>
-                        </form>
-                    <?php endif; ?>
-                    <?php if ($capabilities['planning']): ?>
-                    <form class="bq-module-form" data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules" data-method="POST">
-                        <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
-                        <label><?php p($l->t('Modulschlüssel')); ?><input name="moduleKey" pattern="[a-z0-9][a-z0-9-]{0,63}" required placeholder="pflege-1"></label>
-                        <label><?php p($l->t('Titel')); ?><input name="title" maxlength="128" required placeholder="Pflege 1"></label>
-                        <label><?php p($l->t('Datum')); ?><input name="date" type="date" required placeholder="tt.mm.jjjj"></label>
-                        <label>Beginn <input name="startsAt" type="time" required></label>
-                        <label>Ende <input name="endsAt" type="time" required></label>
-                        <label><?php p($l->t('Minuten')); ?><input name="minutes" type="number" min="1" max="600" required></label>
-                        <label><?php p($l->t('Nachholplätze')); ?><input name="additionalCapacity" type="number" min="0" max="10" value="0" required></label>
-                        <button type="submit"><?php p($l->t('Modul hinzufügen')); ?></button>
-                    </form>
-                    <?php endif; ?>
-                    <?php if ($capabilities['teaching'] && $externalLecturers !== []): ?>
-                        <?php foreach (($run['modules'] ?? []) as $module): ?>
-                            <form class="bq-inline-form" data-endpoint="/api/modules/<?php p((string)$module['id']); ?>/teaching-requests" data-method="POST">
-                                <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
-                                <input name="moduleVersion" type="hidden" value="<?php p((string)$module['version']); ?>">
-                                <label><?php p($l->t('Externe Dozentin für')); ?><?php p((string)$module['title']); ?>
-                                    <select name="lecturerId" required>
-                                        <?php foreach ($externalLecturers as $lecturer): ?>
-                                            <option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </label>
-                                <button type="submit">Externe Anfrage erfassen</button>
-                            </form>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    <?php if ($capabilities['publishing']): ?>
+                <?php /* Z47: Legacy-Modul-Tabelle, "Modul bearbeiten"-Karten, Modul-hinzufügen- und teaching-requests-Formulare entfernt — Modul-Bearbeitung ausschliesslich ueber den Planer (Z43) */ ?>
+                <?php if (($run['status'] ?? '') === 'draft' && $capabilities['publishing']): ?>
                     <form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/publish" data-method="POST">
                         <input name="version" type="hidden" value="<?php p((string)$run['version']); ?>">
                         <button type="submit" class="primary"><?php p($l->t('Terminplanung veröffentlichen')); ?></button>
                     </form>
-                    <?php endif; ?>
                 <?php endif; ?>
-            </article>
+                    </div><!-- /data-run-editor -->
+                </div>
+                </div><!-- Z44: schliesst das Run-Overlay (data-run-overlay) — sonst landet die Jahrestabelle im hidden Overlay -->
         <?php endforeach; ?>
-    </section>
+        </div>
 
         <?php if ($capabilities['planning']): ?>
 
-
-        <section class="bq-planning" aria-labelledby="bq-planning-title">
-            <h2 id="bq-planning-title"><?php p($l->t('Planung')); ?></h2>
-            <p><?php p($l->t('Jahresprüfung ist nur für Jahre sinnvoll, in denen noch nicht alle BQ-Durchläufe angelegt sind.')); ?></p>
-        <section class="bq-grid" aria-label="<?php p($l->t('Neuen BQ-Durchlauf vorbereiten')); ?>">
+        <p class="bq-planning-actions">
+                <button type="button" class="button" data-open-overlay="bq-create-overlay"><?php p($l->t('Neuen Durchlauf anlegen')); ?></button>
+                <button type="button" class="button" data-open-overlay="bq-info-overlay"><?php p($l->t('Weitere Informationen')); ?></button>
+            </p>
+        <div class="bq-overlay" data-overlay="bq-create-overlay" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Neuen Durchlauf anlegen')); ?>" hidden>
+            <div class="bq-overlay-dialog">
+            <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
         <form class="bq-card bq-form" data-endpoint="/api/runs" data-method="POST" id="bq-run-create-form">
             <h2><?php p($l->t('Durchlauf anlegen')); ?></h2>
             <p class="bq-hint"><?php p($l->t('Bezeichnung wird automatisch vergeben (Schema: BQ JJJJ-MM).')); ?></p>
             <?php /* Z36.1: Terminvorschlag direkt im Anlageformular — Monat + Button zusammen */ ?>
             <label><?php p($l->t('Planungsmonat')); ?>
                 <input name="proposalMonth" type="month">
+            </label>
+            <?php /* Z48: Vorlagen-Wahl direkt im Anlageformular (Z43-Muster, leer = value="") */ ?>
+            <label><?php p($l->t('Vorlage')); ?>
+                <select name="templateKey" data-create-template-select>
+                    <?php foreach (($templateChoices ?? []) as $choice): ?>
+                    <option value="<?php p((string)$choice['key']); ?>"><?php p((string)$choice['title']); ?> (<?php p($l->t('Version %s', [(string)$choice['version']])); ?>, <?php p($l->t('%s Module', [(string)$choice['moduleCount']])); ?>)</option>
+                    <?php endforeach; ?>
+                    <option value=""><?php p($l->t('Leere Vorlage')); ?></option>
+                </select>
             </label>
             <button type="button" data-proposal-create><?php p($l->t('Terminvorschlag prüfen und anlegen')); ?></button>
             <p id="bq-proposal-result" role="status" aria-live="polite"></p>
@@ -602,27 +670,56 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
             </label>
             <button type="submit" class="primary"><?php p($l->t('Entwurf anlegen')); ?></button>
         </form>
-        </section>
+            </div>
+        </div>
 
-        <section class="bq-runs" aria-labelledby="bq-year-proposal-title">
-            <h2 id="bq-year-proposal-title">Jahresvorschau</h2>
-            <form class="bq-inline-form" data-year-proposal-form>
-                <label>Planungsjahr
-                    <input name="proposalYear" type="number" min="2000" max="2200" required value="<?php p(date('Y')); ?>">
+        <?php /* Z48: Vorlagen-Auswahl vor dem Uebernehmen eines Vorschlags (Jahrestabelle) — Z43-Muster */ ?>
+        <?php if ($capabilities['planning']): ?>
+        <div class="bq-overlay" data-accept-template-overlay role="dialog" aria-modal="true" aria-label="<?php p($l->t('Vorlage für neuen Durchlauf wählen')); ?>" hidden>
+            <div class="bq-overlay-dialog">
+            <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+            <h2><?php p($l->t('Vorlage für neuen Durchlauf wählen')); ?></h2>
+            <p class="bq-hint" data-accept-template-month></p>
+            <label><?php p($l->t('Vorlage')); ?>
+                <select name="templateKey" data-accept-template-select>
+                    <?php foreach (($templateChoices ?? []) as $choice): ?>
+                    <option value="<?php p((string)$choice['key']); ?>"><?php p((string)$choice['title']); ?> (<?php p($l->t('Version %s', [(string)$choice['version']])); ?>, <?php p($l->t('%s Module', [(string)$choice['moduleCount']])); ?>)</option>
+                    <?php endforeach; ?>
+                    <option value=""><?php p($l->t('Leere Vorlage')); ?></option>
+                </select>
+            </label>
+            <p class="bq-inline-actions">
+                <?php /* Z49: Annehmen (primary) sendet accept mit templateKey; Abbrechen/ESC/x schliessen ohne Request */ ?>
+                <button type="button" class="primary" data-accept-confirm><?php p($l->t('Annehmen')); ?></button>
+                <button type="button" data-accept-cancel><?php p($l->t('Abbrechen')); ?></button>
+            </p>
+            <p role="status" aria-live="polite" data-accept-template-status></p>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <h3 class="bq-year-table-title"><?php p($l->t('Jahrestabelle')); ?></h3>
+            <form class="bq-inline-form" id="bq-year-proposal-form" data-year-proposal-form>
+                <button type="button" data-year-prev aria-label="<?php p($l->t('Vorheriges Jahr')); ?>" title="<?php p($l->t('Vorheriges Jahr')); ?>">‹</button>
+                <label><?php p($l->t('Planungsjahr')); ?>
+                    <input name="proposalYear" type="number" min="2000" max="2200" required value="<?php p((string)($_['currentYear'] ?? date('Y'))); ?>">
                 </label>
+                <button type="button" data-year-next aria-label="<?php p($l->t('Nächstes Jahr')); ?>" title="<?php p($l->t('Nächstes Jahr')); ?>">›</button>
                 <button type="submit"><?php p($l->t('Jahr vollständig prüfen')); ?></button>
             </form>
             <p id="bq-year-proposal-status" role="status" aria-live="polite"><?php p($l->t('Noch keine Jahresvorschau erstellt.')); ?></p>
             <div class="bq-table-wrap">
                 <table>
-                    <thead><tr><th><?php p($l->t('Monat')); ?></th><th>Vorschlag</th><th><?php p($l->t('Konflikte/Status')); ?></th></tr></thead>
+                    <thead><tr><th><?php p($l->t('Monat')); ?></th><th>Vorschlag</th><th><?php p($l->t('Teilnehmer')); ?></th><th><?php p($l->t('Konflikte/Status')); ?></th></tr></thead>
                     <tbody id="bq-year-proposal-rows"></tbody>
                 </table>
             </div>
-        </section>
-        </section>
+    </section>
         <?php endif; ?>
 
+    <div class="bq-overlay" data-overlay="bq-info-overlay" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Weitere Informationen')); ?>" hidden>
+        <div class="bq-overlay-dialog">
+        <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
     <section class="bq-notice" aria-labelledby="bq-recruitment-title">
         <h2 id="bq-recruitment-title">Teilnehmerinnen aus Recruitment</h2>
         <p><?php p($l->t('Maximal zehn reguläre Plätze, keine Warteliste. Das Personalreferat ordnet Bewerberinnen in Filzmann Recruitment zu und kann sie zwischen früheren und späteren BQs umbuchen.')); ?></p>
@@ -633,6 +730,8 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
         <h2 id="bq-calendar-title">Kalenderstatus</h2>
         <p><?php p($l->t('Automatische Vorschläge werden erst als konfliktfrei bezeichnet, wenn eine vollständige Ferien-, Feiertags- und Sperrtagsquelle vorliegt.')); ?></p>
     </section>
+        </div>
+    </div>
     </section>
     <?php endif; ?>
 
@@ -674,9 +773,9 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <details class="bq-planer-pool" data-planer-zone data-day-index="" data-planer-pool open aria-expanded="true">
                     <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span> <span class="bq-planer-pool-count" data-planer-pool-count><?php p((string)count($poolModules ?? [])); ?></span></summary>
                     <?php foreach (($poolModules ?? []) as $module): ?><?php if (($module['id'] ?? 0) > 0): ?>
-                    <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-global-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-day-index="" data-starts-at="" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)($module['minutes'] ?? 0)); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                    <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-global-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-day-index="" data-starts-at="" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)($module['minutes'] ?? 0)); ?>" data-lecturer-mode="<?php p((string)($module['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($module['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($module['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
                         <span class="bq-planer-chip" data-planer-chip<?php if (($module['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$module['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
-                        <span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?> (<?php p((string)($module['minutes'] ?? 0)); ?> <?php p($l->t('Min.')); ?>)</span>
+                        <span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?> (<?php p((string)($module['minutes'] ?? 0)); ?> <?php p($l->t('Min.')); ?>)</span><?php if (($lbl = $moduleLecturerLabel($module)) !== ''): ?><span class="bq-planer-module-lecturer" data-planer-lecturer><?php p($lbl); ?></span><?php endif; ?>
                         <button type="button" class="bq-ibf-icon-btn" data-planer-edit aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
                     </div>
                     <?php endif; ?><?php endforeach; ?>
@@ -695,8 +794,9 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     $dayIndex = $col['dayIndex']; // null = Sonntag-Marker (kein Kurstag)
                     $inSpan = $dayIndex !== null;
                     $isSunday = $wdNum === 7;
+                    $isSaturday = $wdNum === 6; // Z51: Samstag farblich abgesetzt
                     ?>
-                        <div class="bq-planer-day-head<?php if ($inSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($isSunday): ?> bq-planer-day-sunday<?php endif; ?>">
+                        <div class="bq-planer-day-head<?php if ($inSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($isSunday): ?> bq-planer-day-sunday<?php endif; ?><?php if ($isSaturday): ?> bq-planer-day-saturday<?php endif; ?>"<?php if ($isSaturday): ?> data-day="sat"<?php endif; ?>>
                             <h3><?php p($l->t($wdName)); ?></h3><?php if ($inSpan): ?><span class="bq-planer-day-index"><?php p($l->t('Tag %s', [(string)$dayIndex])); ?></span><?php endif; ?>
                         </div>
                 <?php endforeach; ?>
@@ -717,10 +817,11 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                     $dayIndex = $col['dayIndex'];
                     $inSpan = $dayIndex !== null;
                     $isSunday = $wdNum === 7;
+                    $isSaturday = $wdNum === 6; // Z51: Samstag farblich abgesetzt
                     $disabled = !$inSpan || $isSunday;
                     ?>
-                    <div class="bq-planer-day<?php if ($inSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($isSunday): ?> bq-planer-day-sunday<?php endif; ?>">
-                        <div class="bq-planer-day-canvas" data-planer-zone data-day-index="<?php p((string)($inSpan ? $dayIndex : '')); ?>" data-weekday="<?php p((string)$wdNum); ?>" data-day-start="<?php p((string)$dayStart); ?>" data-day-end="<?php p((string)$dayEnd); ?>"<?php if ($inSpan): ?> data-in-span="1"<?php endif; ?><?php if ($disabled): ?> data-planer-disabled="1" aria-disabled="true"<?php endif; ?>>
+                    <div class="bq-planer-day<?php if ($inSpan): ?> bq-planer-day-span<?php endif; ?><?php if ($isSunday): ?> bq-planer-day-sunday<?php endif; ?><?php if ($isSaturday): ?> bq-planer-day-saturday<?php endif; ?>"<?php if ($isSaturday): ?> data-day="sat"<?php endif; ?>>
+                        <div class="bq-planer-day-canvas" data-planer-zone data-day-index="<?php p((string)($inSpan ? $dayIndex : '')); ?>" data-weekday="<?php p((string)$wdNum); ?>"<?php if ($isSaturday): ?> data-day="sat"<?php endif; ?> data-day-start="<?php p((string)$dayStart); ?>" data-day-end="<?php p((string)$dayEnd); ?>"<?php if ($inSpan): ?> data-in-span="1"<?php endif; ?><?php if ($disabled): ?> data-planer-disabled="1" aria-disabled="true"<?php endif; ?>>
                         <?php
                         // Z16: kompakte, nicht-lineare Anordnung — Bloecke eines Kurstags
                         // werden nach Startzeit sortiert kompakt gestapelt (flzcalendar-artig).
@@ -734,10 +835,10 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                             $blockStart = $planerMinutesOf($module['startsAt'] ?? null) ?? $dayStart;
                             $blockMinutes = max(1, (int)($module['minutes'] ?? 0));
                         ?>
-                        <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['id'] ?? 0)); ?>" data-global-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-day-index="<?php p((string)$dayIndex); ?>" data-starts-at="<?php p((string)($module['startsAt'] ?? '')); ?>" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)$blockMinutes); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
+                        <div class="bq-planer-module bq-planer-block" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['id'] ?? 0)); ?>" data-global-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-day-index="<?php p((string)$dayIndex); ?>" data-starts-at="<?php p((string)($module['startsAt'] ?? '')); ?>" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)$blockMinutes); ?>" data-lecturer-mode="<?php p((string)($module['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($module['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($module['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
                             <button type="button" class="bq-planer-time-btn bq-planer-time-btn-up" data-planer-earlier draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten früher')); ?>" title="<?php p($l->t('Startzeit 15 Minuten früher')); ?>"><span class="bq-planer-chevron bq-planer-chevron-up" aria-hidden="true"></span></button>
                             <span class="bq-planer-chip" data-planer-chip<?php if (($module['color'] ?? '') !== ''): ?> style="background-color: <?php p((string)$module['color']); ?>;"<?php endif; ?> aria-hidden="true"></span>
-                            <span class="bq-planer-module-line"><span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . '–' . $planerClockOf($blockStart + $blockMinutes) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span></span>
+                            <span class="bq-planer-module-line"><span class="bq-planer-module-titlerow"><span class="bq-planer-module-title"><?php p((string)($module['title'] ?? '')); ?></span><?php if (($lbl = $moduleLecturerLabel($module)) !== ''): ?><span class="bq-planer-module-lecturer" data-planer-lecturer><?php p($lbl); ?></span><?php endif; ?></span><span class="bq-planer-module-time"><?php p($planerClockOf($blockStart) . '–' . $planerClockOf($blockStart + $blockMinutes) . ' · ' . $blockMinutes . ' ' . $l->t('Min.')); ?></span></span>
                             <button type="button" class="bq-ibf-icon-btn" data-planer-edit draggable="false" aria-label="<?php p($l->t('Modul bearbeiten')); ?>" title="<?php p($l->t('Modul bearbeiten')); ?>"><span class="icon icon-edit" aria-hidden="true"></span></button>
                             <button type="button" class="bq-planer-time-btn bq-planer-time-btn-down" data-planer-later draggable="false" aria-label="<?php p($l->t('Startzeit 15 Minuten später')); ?>" title="<?php p($l->t('Startzeit 15 Minuten später')); ?>"><span class="bq-planer-chevron bq-planer-chevron-down" aria-hidden="true"></span></button>
                         </div>
@@ -758,6 +859,13 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
                 <input type="number" id="bq-planer-new-minutes" name="minutes" min="1" max="600" required value="45"></p>
                 <p><label for="bq-planer-new-color"><?php p($l->t('Farbe')); ?></label>
                 <input type="color" id="bq-planer-new-color" name="color" value="#4a90d9"></p>
+                <?php /* Z46: eine Dozentinnen-Auswahl — 'lead' = zentrale verantwortliche PFK, sonst aktive externe Dozentinnen; kein Freitext mehr */ ?>
+                <p><label for="bq-planer-new-lecturer"><?php p($l->t('Dozentin')); ?></label>
+                <select id="bq-planer-new-lecturer" name="lecturerId" data-planer-lecturer-select>
+                    <option value=""><?php p($l->t('Keine Dozentin')); ?></option>
+                    <option value="lead"><?php p($l->t('Verantwortliche PFK')); ?></option>
+                    <?php foreach ($externalLecturers as $lecturer): ?><option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option><?php endforeach; ?>
+                </select></p>
                 <p><label for="bq-planer-new-day-index"><?php p($l->t('Kurstag (optional)')); ?></label>
                 <select id="bq-planer-new-day-index" name="dayIndex">
                     <option value="" selected><?php p($l->t('Keiner (Pool)')); ?></option>
@@ -776,116 +884,157 @@ $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UN
 
     <?php if ($capabilities['teaching'] || $capabilities['pfkPool']): ?>
     <section id="bq-panel-lecturers" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-lecturers"<?php if ($activeTab !== 'lecturers'): ?> hidden<?php endif; ?>>
-        <section class="bq-runs" aria-labelledby="bq-assignments-title">
-            <h2 id="bq-assignments-title"><?php p($l->t('Dozentinnen-Zuordnungen')); ?></h2>
-            <p><?php p($l->t('Welche Dozentin ist welchem Durchlauf und Modul zugeordnet; Haupt-PFK je Durchlauf.')); ?></p>
-            <?php if ($runs === []): ?>
-            <p class="bq-empty"><?php p($l->t('Noch keine Durchläufe vorhanden.')); ?></p>
-            <?php else: ?>
-            <div class="bq-table-wrap" tabindex="0" role="region" aria-label="<?php p($l->t('Dozentinnen-Zuordnungen')); ?>">
-            <table id="bq-lecturer-assignments">
-                <thead><tr><th scope="col"><?php p($l->t('Durchlauf')); ?></th><th scope="col"><?php p($l->t('Haupt-PFK')); ?></th><th scope="col"><?php p($l->t('Modul')); ?></th><th scope="col"><?php p($l->t('Dozentin')); ?></th></tr></thead>
-                <tbody>
-                <?php foreach ($runs as $assignRun): ?>
-                    <?php $assignLead = $lecturersById[(int)($assignRun['leadLecturerId'] ?? 0)] ?? null; ?>
-                    <?php foreach (($assignRun['modules'] ?? []) as $assignModule): ?>
-                    <tr>
-                        <td><?php p((string)$assignRun['label']); ?></td>
-                        <td><?php p($assignLead === null ? $l->t('noch nicht festgelegt') : $lecturerLabel($assignLead)); ?></td>
-                        <td><?php p((string)$assignModule['title']); ?></td>
-                        <td><?php $assignModuleLecturer = $lecturersById[(int)($assignModule['lecturerId'] ?? 0)] ?? $assignLead; p($assignModuleLecturer === null ? $l->t('Haupt-PFK offen') : $lecturerLabel($assignModuleLecturer)); ?></td>
-                    </tr>
-                    <?php endforeach; ?>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-            </div>
-            <?php endif; ?>
-        </section>
+        <?php /* Z53: keine Zuordnungstabelle mehr — Zuordnung passiert ausschließlich in den Modulen (Z46) */ ?>
         <section class="bq-runs" aria-labelledby="bq-lecturers-title">
             <h2 id="bq-lecturers-title">Dozentinnenpool</h2>
-            <div class="bq-grid">
+            <?php if ($capabilities['pfkPool'] || $capabilities['teaching']): ?>
+            <?php /* Z57: statt zweier Aufnahme-Karten EIN Button + Overlay mit Umschalter */ ?>
+            <p><button type="button" class="primary" data-open-overlay="lecturer-new"><?php p($l->t('Neu PFK / Extern')); ?></button></p>
+            <div class="bq-overlay" data-overlay="lecturer-new" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Neu PFK / Extern')); ?>" hidden>
+                <div class="bq-overlay-dialog">
+                <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+                <h2><?php p($l->t('Neu PFK / Extern')); ?></h2>
+                <?php $bothLecturerKinds = (bool)($capabilities['pfkPool'] && $capabilities['teaching']); ?>
+                <?php if ($bothLecturerKinds): ?>
+                <fieldset class="bq-lecturer-kind-toggle">
+                    <legend><?php p($l->t('Art der Dozentin')); ?></legend>
+                    <label><input type="radio" name="lecturerNewKind" value="internal" data-lecturer-new-kind="internal" checked> <?php p($l->t('Interne PFK')); ?></label>
+                    <label><input type="radio" name="lecturerNewKind" value="external" data-lecturer-new-kind="external"> <?php p($l->t('Externe Dozentin')); ?></label>
+                </fieldset>
+                <?php endif; ?>
                 <?php if ($capabilities['pfkPool']): ?>
+                <div data-lecturer-new-panel="internal">
                 <form class="bq-card bq-form" data-endpoint="/api/lecturers" data-method="POST">
-                    <h3>Interne PFK aufnehmen</h3>
+                    <h3><?php p($l->t('Interne PFK aufnehmen')); ?></h3>
                     <input name="kind" type="hidden" value="internal">
                     <input name="displayName" type="hidden" value="">
                     <input name="email" type="hidden" value="">
-                    <label>PFK suchen <input name="nextcloudUid" maxlength="64" required autocomplete="off" list="bq-pfk-candidates" data-pfk-search data-pfk-options="bq-pfk-candidates" data-pfk-status="bq-pfk-search-status" placeholder="Name oder Nextcloud-UID"></label>
+                    <label><?php p($l->t('PFK suchen')); ?> <input name="nextcloudUid" maxlength="64" required autocomplete="off" list="bq-pfk-candidates" data-pfk-search data-pfk-options="bq-pfk-candidates" data-pfk-status="bq-pfk-search-status" placeholder="<?php p($l->t('Name oder Nextcloud-UID')); ?>"></label>
                     <datalist id="bq-pfk-candidates"></datalist>
                     <p id="bq-pfk-search-status" role="status" aria-live="polite"><?php p($l->t('Die Auswahl ist auf vorhandene Mitglieder der Organigrammrolle Pflegefachkräfte begrenzt.')); ?></p>
-                    <button type="submit">PFK aufnehmen</button>
+                    <button type="submit"><?php p($l->t('PFK aufnehmen')); ?></button>
                 </form>
+                </div>
                 <?php endif; ?>
                 <?php if ($capabilities['teaching']): ?>
+                <div data-lecturer-new-panel="external"<?php if ($bothLecturerKinds): ?> hidden<?php endif; ?>>
                 <form class="bq-card bq-form" data-endpoint="/api/lecturers" data-method="POST">
                     <h3><?php p($l->t('Externe Dozentin aufnehmen')); ?></h3>
                     <input name="kind" type="hidden" value="external">
                     <input name="nextcloudUid" type="hidden" value="">
-                    <label>Name <input name="displayName" maxlength="128" required></label>
-                    <label>E-Mail <input name="email" type="email" maxlength="254" required></label>
+                    <label><?php p($l->t('Name')); ?> <input name="displayName" maxlength="128" required></label>
+                    <label><?php p($l->t('E-Mail')); ?> <input name="email" type="email" maxlength="254" required></label>
+                    <?php /* Z56: Telefonnummer (optional, externes Format großzügig) */ ?>
+                    <label><?php p($l->t('Telefonnummer')); ?> <input name="phone" type="tel" maxlength="64" placeholder="+49 30 123456"></label>
                     <button type="submit"><?php p($l->t('Dozentin aufnehmen')); ?></button>
                 </form>
+                </div>
                 <?php endif; ?>
+                </div>
             </div>
+            <?php endif; ?>
             <?php if ($lecturers === []): ?><p class="bq-empty"><?php p($l->t('Noch keine Dozentinnen im Pool.')); ?></p><?php endif; ?>
             <?php if ($lecturers !== []): ?>
-                <div class="bq-table-wrap"><table>
+                <?php /* Z63: Mail-Template liegt im Tab „Mailvorlagen“ (RTE); Z59: de-DE-Datumsformat (d.m.Y) für sichtbare Modul-Termine */ ?>
+                <?php $fmtDateDe = static fn (string $iso): string => (($dt = \DateTimeImmutable::createFromFormat('Y-m-d', substr($iso, 0, 10))) !== false ? $dt->format('d.m.Y') : $iso); ?>
+                <div class="bq-table-wrap"><table class="bq-lecturers-table">
                     <caption><?php p($l->t('Dozentinnenstatus. Aktiv bedeutet für neue Zuordnungen auswählbar; inaktiv bewahrt bestehende Planungsbezüge, verhindert aber neue Zuordnungen.')); ?></caption>
-                    <thead><tr><th>Typ</th><th>Referenz</th><th>Kontakt</th><th><?php p($l->t('Status')); ?></th></tr></thead>
-                    <tbody><?php foreach ($lecturers as $lecturer): ?><tr>
-                        <td><?php p(($lecturer['kind'] ?? '') === 'internal' ? 'Interne PFK' : 'Extern'); ?></td>
-                        <td><?php p($lecturerLabel($lecturer)); ?></td>
-                        <td><?php p((string)($lecturer['email'] ?? '–')); ?></td>
-                        <td>
-                            <?php $canChangeLecturer = ($lecturer['kind'] ?? '') === 'internal' ? $capabilities['pfkPool'] : $capabilities['teaching']; ?>
-                            <?php if ($canChangeLecturer): ?>
-                            <form class="bq-inline-form" data-endpoint="/api/lecturers/<?php p((string)$lecturer['id']); ?>/status" data-method="POST">
-                                <input name="version" type="hidden" value="<?php p((string)$lecturer['version']); ?>">
-                                <label><span class="bq-visually-hidden"><?php p($l->t('Dozentinnenstatus für')); ?><?php p($lecturerLabel($lecturer)); ?></span>
-                                    <select name="targetStatus">
-                                        <option value="active" <?php if ($lecturer['active'] ?? false): ?>selected<?php endif; ?>>Aktiv</option>
-                                        <option value="inactive" <?php if (!($lecturer['active'] ?? false)): ?>selected<?php endif; ?>>Inaktiv</option>
-                                    </select>
-                                </label>
-                                <button type="submit"><?php p($l->t('Status speichern')); ?></button>
-                            </form>
-                            <?php else: ?><?php p(($lecturer['active'] ?? false) ? 'Aktiv' : 'Inaktiv'); ?><?php endif; ?>
-                        </td>
+                    <?php /* Z58/Z60: nur Name(+Info)/Typ/Referenz/Zuordnung — Kontakt/Angefragt/Bestätigt/Bearbeiten sind über die Overlays (Z57/Z60) erreichbar */ ?>
+                    <thead><tr><th><?php p($l->t('Name')); ?></th><th><?php p($l->t('Typ')); ?></th><th><?php p($l->t('Referenz')); ?></th><?php /* Z55: keine Geplant-Spalte mehr — Status läuft über die Zuordnungs-Spalte (Z54) */ ?><th><?php p($l->t('Zuordnung')); ?></th></tr></thead>
+                    <tbody><?php foreach ($lecturers as $lecturer): ?><?php $ov = $lecturerOverviewById[(int)$lecturer['id']] ?? null; ?><tr data-lecturer-overview="<?php p((string)$lecturer['id']); ?>" data-lecturer-name="<?php p($lecturerLabel($lecturer)); ?>" data-lecturer-email="<?php p((string)($lecturer['email'] ?? '')); ?>" data-lecturer-phone="<?php p((string)($lecturer['phone'] ?? '')); ?>">
+                        <?php /* Z57/Z58: Namensspalte nur Name + Info-Button; Details (Typ/Referenz/Kontakt/Telefon/Zuordnungen) als echtes Overlay nach der Tabelle */ ?>
+                        <td class="bq-lecturer-cell"><?php p($lecturerLabel($lecturer)); ?><button type="button" class="bq-lecturer-info" data-lecturer-info="<?php p((string)$lecturer['id']); ?>" data-open-overlay="lecturer-info-<?php p((string)$lecturer['id']); ?>" aria-haspopup="dialog" aria-label="<?php p($l->t('Info')); ?>: <?php p($lecturerLabel($lecturer)); ?>" title="<?php p($l->t('Info')); ?>">ⓘ</button></td>
+                        <td><?php if (($lecturer['kind'] ?? '') === 'internal'): ?><?php p($l->t('Interne PFK')); ?><?php elseif (($ov['hausintern'] ?? false)): ?><?php p($l->t('Extern (hausintern)')); ?><?php else: ?><?php p($l->t('Extern')); ?><?php endif; ?></td>
+                        <td><?php p((string)($lecturer['nextcloudUid'] ?? '') !== '' ? (string)$lecturer['nextcloudUid'] : '–'); ?></td>
+                        <?php /* Z59: Zuordnung pro konkretem Modul inkl. Termin (geplant/angefragt/eingebucht + Kommentar + Anfrage-Mail); Legacy-Run-Level-Zeilen (runLevel) bleiben als „gesamter Durchlauf“ sichtbar */ ?>
+                        <td data-assignments><?php if ($capabilities['teaching']): ?><?php foreach ($runs as $run): ?><?php $runAssignments = (array)($ov['assignments'] ?? []); ?><?php $leadId = (int)($run['leadLecturerId'] ?? 0); ?><?php $rowsToRender = []; ?><?php foreach (($run['modules'] ?? []) as $module): ?><?php if (($module['date'] ?? '') === '') { continue; } ?><?php $asg = null; foreach ($runAssignments as $a) { if (($a['moduleId'] ?? null) !== null && (int)$a['moduleId'] === (int)$module['id']) { $asg = $a; break; } } ?><?php /* Z62: pro Modul nur 1 Dozentin — Zeile nur rendern, wenn DIESE Dozentin zugeordnet ist (lecturerId, lead+Run-PFK oder bestehende Zuordnung); sonst continue */ ?><?php $assignedToThis = $asg !== null || (int)($module['lecturerId'] ?? 0) === (int)$lecturer['id'] || ((string)($module['lecturerMode'] ?? '') === 'lead' && (int)($run['leadLecturerId'] ?? 0) === (int)$lecturer['id']); ?><?php if (!$assignedToThis) { continue; } ?><?php $rowsToRender[] = ['module' => $module, 'asg' => $asg, 'runLevel' => false]; ?><?php endforeach; ?><?php $asgRun = null; foreach ($runAssignments as $a) { if ((int)($a['runId'] ?? 0) === (int)$run['id'] && ($a['moduleId'] ?? null) === null && ($a['runLevel'] ?? false)) { $asgRun = $a; break; } } ?><?php if ($asgRun !== null) { $rowsToRender[] = ['module' => null, 'asg' => $asgRun, 'runLevel' => true]; } ?><?php foreach ($rowsToRender as $rowInfo): ?><?php $module = $rowInfo['module']; $asg = $rowInfo['asg']; $runLevel = $rowInfo['runLevel']; ?><?php $rowLabel = $runLevel ? ((string)$run['label'] . ' (' . $l->t('gesamter Durchlauf') . ')') : ((string)$run['label'] . ' · ' . (string)$module['title'] . ' — ' . $fmtDateDe((string)$module['date']) . ', ' . substr((string)$module['startsAt'], 0, 5) . '–' . substr((string)$module['endsAt'], 0, 5)); ?><div class="bq-assignment" data-assignment-row data-assignment-run="<?php p((string)$run['id']); ?>"<?php if (!$runLevel): ?> data-assignment-module="<?php p((string)$module['id']); ?>" data-module-title="<?php p((string)$module['title']); ?>" data-module-date="<?php p((string)$module['date']); ?>" data-module-start="<?php p(substr((string)$module['startsAt'], 0, 5)); ?>" data-module-end="<?php p(substr((string)$module['endsAt'], 0, 5)); ?>"<?php else: ?> data-assignment-runlevel="1"<?php endif; ?> data-run-label="<?php p((string)$run['label']); ?>" data-run-start="<?php p((string)$run['startsOn']); ?>" data-run-end="<?php p((string)$run['endsOn']); ?>" data-lead-label="<?php p($leadId > 0 && isset($lecturersById[$leadId]) ? $lecturerLabel($lecturersById[$leadId]) : ''); ?>">
+                            <?php /* Z63: Mehrfachauswahl — Checkbox pro Modul-Zeile, eine Anfrage fasst mehrere Module zusammen */ ?>
+                            <?php if (!$runLevel): ?><input type="checkbox" data-assignment-select value="<?php p((string)$module['id']); ?>" aria-label="<?php p($l->t('Modul für die Anfrage auswählen')); ?>: <?php p($rowLabel); ?>"><?php endif; ?>
+                            <span class="bq-assignment-label"><?php p($rowLabel); ?></span>
+                            <select data-assignment-status aria-label="<?php p($l->t('Zuordnungsstatus für')); ?> <?php p($rowLabel); ?>">
+                                <option value="planned" <?php if (($asg['status'] ?? 'planned') === 'planned'): ?>selected<?php endif; ?>><?php p($l->t('Geplant')); ?></option>
+                                <option value="requested" <?php if (($asg['status'] ?? '') === 'requested'): ?>selected<?php endif; ?>><?php p($l->t('Angefragt')); ?></option>
+                                <option value="confirmed" <?php if (($asg['status'] ?? '') === 'confirmed'): ?>selected<?php endif; ?>><?php p($l->t('Eingebucht')); ?></option>
+                            </select>
+                            <input type="text" data-assignment-comment maxlength="500" value="<?php p((string)($asg['comment'] ?? '')); ?>" placeholder="<?php p($l->t('Kommentar')); ?>" aria-label="<?php p($l->t('Kommentar für')); ?> <?php p($rowLabel); ?>">
+                            <button type="button" class="bq-assignment-mail" data-assignment-mail aria-label="<?php p($l->t('Anfragen')); ?>: <?php p($lecturerLabel($lecturer)); ?>" title="<?php p($l->t('Anfragen')); ?>">✉</button>
+                        </div><?php endforeach; ?><?php endforeach; ?><?php else: ?><?php p(implode(', ', array_map(static fn (array $run): string => (string)$run['label'], $runs)) ?: '–'); ?><?php endif; ?></td>
                     </tr><?php endforeach; ?></tbody>
                 </table></div>
+                <?php /* Z57: Info- und Edit-Overlays pro Dozentin — echte Overlays (role=dialog) NACH der Tabelle, damit kein hidden-Ancestor greift (vgl. Z42) */ ?>
+                <?php foreach ($lecturers as $lecturer): ?><?php $ov = $lecturerOverviewById[(int)$lecturer['id']] ?? null; ?><?php $canChangeLecturer = ($lecturer['kind'] ?? '') === 'internal' ? $capabilities['pfkPool'] : $capabilities['teaching']; ?>
+                <div class="bq-overlay" data-overlay="lecturer-info-<?php p((string)$lecturer['id']); ?>" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Info')); ?>: <?php p($lecturerLabel($lecturer)); ?>" hidden>
+                    <div class="bq-overlay-dialog">
+                    <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+                    <h2><?php p($lecturerLabel($lecturer)); ?></h2>
+                    <dl class="bq-lecturer-details">
+                        <dt><?php p($l->t('Typ')); ?></dt><dd><?php if (($lecturer['kind'] ?? '') === 'internal'): ?><?php p($l->t('Interne PFK')); ?><?php elseif (($ov['hausintern'] ?? false)): ?><?php p($l->t('Extern (hausintern)')); ?><?php else: ?><?php p($l->t('Extern')); ?><?php endif; ?></dd>
+                        <dt><?php p($l->t('Referenz')); ?></dt><dd><?php p((string)($lecturer['nextcloudUid'] ?? '–')); ?></dd>
+                        <dt><?php p($l->t('Kontakt')); ?></dt><dd><?php p((string)($lecturer['email'] ?? '–')); ?></dd>
+                        <dt><?php p($l->t('Telefon')); ?></dt><dd><?php p((string)($lecturer['phone'] ?? '') !== '' ? (string)$lecturer['phone'] : '–'); ?></dd>
+                        <dt><?php p($l->t('Status')); ?></dt><dd><?php p(($lecturer['active'] ?? false) ? $l->t('Aktiv') : $l->t('Inaktiv')); ?></dd>
+                        <dt><?php p($l->t('Angefragt')); ?></dt><dd><?php p(implode(', ', (array)($ov['requested'] ?? [])) ?: '–'); ?></dd>
+                        <dt><?php p($l->t('Bestätigt')); ?></dt><dd><?php p(implode(', ', (array)($ov['confirmed'] ?? [])) ?: '–'); ?></dd>
+                    </dl>
+                    <?php /* Z60: Bearbeiten-Button wandert vom Tabellen-Body ins Info-Overlay — Klick wechselt zum Edit-Overlay */ ?>
+                    <?php if ($canChangeLecturer): ?>
+                    <button type="button" data-open-overlay="lecturer-edit-<?php p((string)$lecturer['id']); ?>"><?php p($l->t('Bearbeiten')); ?></button>
+                    <?php endif; ?>
+                    </div>
+                </div>
+                <div class="bq-overlay" data-overlay="lecturer-edit-<?php p((string)$lecturer['id']); ?>" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Bearbeiten')); ?>: <?php p($lecturerLabel($lecturer)); ?>" hidden>
+                    <div class="bq-overlay-dialog">
+                    <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+                    <h2><?php p($l->t('Bearbeiten')); ?>: <?php p($lecturerLabel($lecturer)); ?></h2>
+                    <dl class="bq-lecturer-details">
+                        <dt><?php p($l->t('Typ')); ?></dt><dd><?php if (($lecturer['kind'] ?? '') === 'internal'): ?><?php p($l->t('Interne PFK')); ?><?php elseif (($ov['hausintern'] ?? false)): ?><?php p($l->t('Extern (hausintern)')); ?><?php else: ?><?php p($l->t('Extern')); ?><?php endif; ?></dd>
+                        <dt><?php p($l->t('Referenz')); ?></dt><dd><?php p((string)($lecturer['nextcloudUid'] ?? '–')); ?></dd>
+                        <dt><?php p($l->t('Status')); ?></dt><dd><?php p(($lecturer['active'] ?? false) ? $l->t('Aktiv') : $l->t('Inaktiv')); ?></dd>
+                    </dl>
+                    <?php if ($canChangeLecturer): ?>
+                    <form class="bq-inline-form" data-endpoint="/api/lecturers/<?php p((string)$lecturer['id']); ?>/status" data-method="POST">
+                        <input name="version" type="hidden" value="<?php p((string)$lecturer['version']); ?>">
+                        <label><?php p($l->t('Status')); ?>
+                            <select name="targetStatus">
+                                <option value="active" <?php if ($lecturer['active'] ?? false): ?>selected<?php endif; ?>><?php p($l->t('Aktiv')); ?></option>
+                                <option value="inactive" <?php if (!($lecturer['active'] ?? false)): ?>selected<?php endif; ?>><?php p($l->t('Inaktiv')); ?></option>
+                            </select>
+                        </label>
+                        <button type="submit"><?php p($l->t('Status speichern')); ?></button>
+                    </form>
+                    <?php /* Z56: Edit-Formular (Name/E-Mail/Telefon) — POST /api/lecturers/<id> */ ?>
+                    <form class="bq-inline-form" data-endpoint="/api/lecturers/<?php p((string)$lecturer['id']); ?>" data-method="POST">
+                        <input name="version" type="hidden" value="<?php p((string)$lecturer['version']); ?>">
+                        <label><?php p($l->t('Name')); ?><input name="displayName" maxlength="128" value="<?php p((string)($lecturer['displayName'] ?? '')); ?>" <?php if (($lecturer['kind'] ?? '') === 'internal'): ?>readonly<?php endif; ?>></label>
+                        <label><?php p($l->t('E-Mail')); ?><input name="email" type="email" maxlength="254" value="<?php p((string)($lecturer['email'] ?? '')); ?>" <?php if (($lecturer['kind'] ?? '') === 'internal'): ?>readonly<?php endif; ?>></label>
+                        <?php if (($lecturer['kind'] ?? '') === 'external'): ?>
+                        <label><?php p($l->t('Telefonnummer')); ?><input name="phone" type="tel" maxlength="64" value="<?php p((string)($lecturer['phone'] ?? '')); ?>" placeholder="+49 30 123456"></label>
+                        <?php endif; ?>
+                        <button type="submit"><?php p($l->t('Bearbeiten')); ?></button>
+                    </form>
+                    <?php else: ?>
+                    <p><?php p($l->t('Kontakt')); ?>: <?php p((string)($lecturer['email'] ?? '–')); ?><?php if ((string)($lecturer['phone'] ?? '') !== ''): ?> · <?php p($l->t('Telefon')); ?>: <?php p((string)$lecturer['phone']); ?><?php endif; ?></p>
+                    <?php endif; ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             <?php endif; ?>
         </section>
 
-        <?php if ($capabilities['teaching']): ?>
-        <section class="bq-runs" aria-labelledby="bq-requests-title">
-            <h2 id="bq-requests-title">Externe Anfragen</h2>
-            <?php if ($teachingRequests === []): ?><p class="bq-empty"><?php p($l->t('Noch keine externen Dozentinnen angefragt.')); ?></p><?php endif; ?>
-            <?php foreach ($teachingRequests as $request): ?>
-                <?php $requestLecturer = $lecturersById[(int)$request['lecturerId']] ?? null; ?>
-                <article class="bq-request">
-                    <p><strong><?php p($moduleLabels[(int)$request['moduleId']] ?? 'Unbekanntes Modul'); ?></strong> · <?php p($requestLecturer === null ? 'Unbekannte Dozentin' : $lecturerLabel($requestLecturer)); ?> · <?php p($requestStatusNames[(string)$request['status']] ?? (string)$request['status']); ?></p>
-                    <?php if (($request['status'] ?? '') === 'requested'): ?>
-                        <div class="bq-inline-actions">
-                            <?php foreach (['confirmed' => 'Zusage erfassen', 'declined' => 'Ablehnung erfassen', 'cancelled' => 'Anfrage absagen'] as $target => $label): ?>
-                                <form data-endpoint="/api/teaching-requests/<?php p((string)$request['id']); ?>/transition" data-method="POST">
-                                    <input name="targetStatus" type="hidden" value="<?php p($target); ?>">
-                                    <input name="version" type="hidden" value="<?php p((string)$request['version']); ?>">
-                                    <button type="submit"><?php p($label); ?></button>
-                                </form>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php elseif (($request['status'] ?? '') === 'confirmed'): ?>
-                        <form data-endpoint="/api/teaching-requests/<?php p((string)$request['id']); ?>/transition" data-method="POST">
-                            <input name="targetStatus" type="hidden" value="cancelled">
-                            <input name="version" type="hidden" value="<?php p((string)$request['version']); ?>">
-                            <button type="submit">Zusage absagen</button>
-                        </form>
-                    <?php endif; ?>
-                </article>
-            <?php endforeach; ?>
-        </section>
-        <?php endif; ?>
+        <?php /* Z63: Compose-Overlay — Mail als änderbare Copy-Vorlage (editierbarer Text) + optional mailto: */ ?>
+        <div class="bq-overlay" data-overlay="mail-compose" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Anfrage verfassen')); ?>" hidden>
+            <div class="bq-overlay-dialog">
+                <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
+                <h2><?php p($l->t('Anfrage verfassen')); ?></h2>
+                <label><?php p($l->t('Betreff')); ?><input type="text" data-mail-compose-subject maxlength="255"></label>
+                <label class="bq-ibf-field-full"><?php p($l->t('Nachricht')); ?><textarea data-mail-compose-text rows="12" style="width:100%"></textarea></label>
+                <div class="bq-inline-actions">
+                    <button type="button" class="primary" data-mail-compose-send><?php p($l->t('Als E-Mail öffnen')); ?></button>
+                </div>
+            </div>
+        </div>
+
+        <?php /* Z61: Sektion „Externe Anfragen“ entfernt — Status/Aktionen (angefragt/eingebucht) laufen über die Zuordnungs-Spalte der Übersicht (Z54/Z59); serverseitige Transition-Endpunkte bleiben erhalten */ ?>
     </section>
     <?php endif; ?>
     <?php endif; ?>

@@ -37,6 +37,8 @@ final class PlanningSettingsService {
                 'trim',
                 explode(',', $this->config->getValueString(Application::APP_ID, 'bridge_days', '')),
             ))),
+            // Z54: Mail-Template für Dozentinnen-Anfragen (Platzhalter {dozentin} {dozentinEmail} {bq} {termine} {kontakt} {verantwortlichePfk})
+            'mailTemplate' => $this->config->getValueString(Application::APP_ID, 'mail_template', ''),
         ];
     }
 
@@ -59,6 +61,7 @@ final class PlanningSettingsService {
         int $defaultCapacity,
         array $reflectionMonthOffsets,
         array $bridgeDays = [],
+        string $mailTemplate = '',
     ): array {
         $rules = new PlanningRules($workdayCount, $startWeekday, $reflectionMonthOffsets);
         $bridgeDays = $this->normalizeBridgeDays($bridgeDays);
@@ -75,7 +78,23 @@ final class PlanningSettingsService {
             implode(',', $rules->reflectionMonthOffsets),
         );
         $this->config->setValueString(Application::APP_ID, 'bridge_days', implode(',', $bridgeDays));
+        // Z54: Mail-Template für Dozentinnen-Anfragen (leer = Default-Vorlagetext clientseitig)
+        $this->config->setValueString(Application::APP_ID, 'mail_template', $mailTemplate);
         return $this->current();
+    }
+
+    /**
+     * Z63: Mail-Template allein aktualisieren (neuer Tab „Mailvorlagen“, RTE) —
+     * schreibt denselben AppConfig-Schlüssel mail_template. Input ist bereits sanitized.
+     */
+    /** Z63: gespeichertes Mail-Template aus AppConfig (Fallback fuer leere Preview-Requests). */
+    public function getMailTemplate(): string {
+        return $this->config->getValueString(Application::APP_ID, 'mail_template', '');
+    }
+
+    public function updateMailTemplate(string $mailTemplate): string {
+        $this->config->setValueString(Application::APP_ID, 'mail_template', $mailTemplate);
+        return $this->config->getValueString(Application::APP_ID, 'mail_template', '');
     }
 
     /** @param array<array-key,mixed> $dates

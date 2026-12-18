@@ -12,7 +12,10 @@ use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CalendarProposalService;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
+use OCA\FlzBqPlanning\Repository\IbfSyncRepository;
+use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
 use OCA\FlzBqPlanning\Service\RunService;
+use OCA\FlzBqPlanning\Service\TemplateChoiceResolver;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -32,7 +35,9 @@ final class ProposalController extends Controller {
         private LoggerInterface $logger,
         private RunService $runService,
         private RunStore $runStore,
-        private ?IL10N $l10n = null
+        private ?IL10N $l10n = null,
+        private ?IbfSyncRepository $ibfSync = null,
+        private ?CurriculumTemplateRepository $curriculumTemplates = null,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -77,9 +82,9 @@ final class ProposalController extends Controller {
      * Antwort enthaelt den (neuen oder vorhandenen) Run.
      */
     #[NoAdminRequired]
-    public function accept(int $year, int $month): JSONResponse {
+    public function accept(int $year, int $month, ?string $templateKey = null): JSONResponse {
         try {
-            $data = $this->authorization->execute(AuthorizationService::PLANNING, function () use ($year, $month): array {
+            $data = $this->authorization->execute(AuthorizationService::PLANNING, function () use ($year, $month, $templateKey): array {
                 $settings = $this->settings->current();
                 $rules = $this->settings->rules();
                 $result = $this->proposals->suggest($year, $month, $rules, $settings['bridgeDays']);
@@ -87,12 +92,17 @@ final class ProposalController extends Controller {
                 if ($proposal === null) {
                     throw new DomainException((string)($result['calendar']['message'] ?? 'Es ist kein automatischer Vorschlag verfügbar.'));
                 }
+                // Z48: optionale Vorlagen-Wahl beim Uebernehmen (null/'' = "Leere Vorlage",
+                // key = Snapshot, ungueltig -> DomainException -> 422).
+                [$template, $templateEmpty] = TemplateChoiceResolver::resolve($this->curriculumTemplates, $templateKey);
                 $accepted = $this->runService->acceptProposal(
                     $this->runStore,
                     $proposal,
                     (int)$settings['defaultCapacity'],
                     $rules,
                     $this->authorization->actorUid(),
+                    $template,
+                    $templateEmpty,
                 );
                 return [
                     'run' => $accepted['run'],
@@ -133,6 +143,19 @@ final class ProposalController extends Controller {
                 foreach ($months as $index => $month) {
                     $key = sprintf('%04d-%02d', $year, (int)$month['month']);
                     $months[$index]['runExists'] = isset($monthsWithRuns[$key]);
+                    // Z38: Jahrestabelle zeigt vorhandene Durchlaeufe als Run-Zeile
+                    // (Titel/Zeitraum/Status/Plätze/Run-ID + Edit-Verknuepfung).
+                    $run = $this->runService->runForMonth($this->runStore, $year, (int)$month['month']);
+                    $months[$index]['run'] = $run === null ? null : [
+                        'id' => (int)$run['id'],
+                        'label' => (string)$run['label'],
+                        'startsOn' => (string)$run['startsOn'],
+                        'endsOn' => (string)$run['endsOn'],
+                        'capacity' => (int)$run['capacity'],
+                        'status' => (string)$run['status'],
+                        // Z45.3: Teilnehmerzahl (aktive IBF-Anmeldungen zur BQ-Fortbildung)
+                        'participants' => $this->ibfSync?->countAnmeldungenByTitle((string)$run['label']) ?? 0,
+                    ];
                 }
                 return $months;
             })]);

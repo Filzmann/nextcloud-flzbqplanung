@@ -66,7 +66,8 @@ namespace FlzBqPlanning\Tests {
         assertSame(4, $updated['startWeekday']);
         assertSame(9, $updated['defaultCapacity']);
         assertSame(['2026-01-02', '2026-05-15'], $updated['bridgeDays']);
-        assertSame(5, $config->writes);
+        // Z54: mail_template ist der 6. Schreibzugriff
+        assertSame(6, $config->writes);
 
         $writes = $config->writes;
         assertThrows(

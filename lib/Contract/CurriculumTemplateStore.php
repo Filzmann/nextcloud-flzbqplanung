@@ -36,7 +36,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array;
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array;
 
     /**
      * Modul einem konkreten Kurstag zuordnen (dayIndex 1..workdayCount ab
@@ -58,7 +58,7 @@ interface CurriculumTemplateStore {
      *
      * @return array<string,mixed>
      */
-    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array;
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array;
 
     /**
      * Nur die Bezeichnung der zentralen Vorlage umbenennen (Module bleiben

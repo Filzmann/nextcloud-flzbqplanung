@@ -29,7 +29,7 @@ final class Z23DateFormatDeContractTest {
         TestRunner::test('Z23 Template: alle type="date"-Inputs mit Platzhalter tt.mm.jjjj', static function (): void {
             $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
             preg_match_all('/<input[^>]*type="date"[^>]*>/', $tpl, $m);
-            assertTrue(count($m[0]) >= 7, 'Z23: mindestens 7 date-Inputs erwartet, gefunden ' . count($m[0]));
+            assertTrue(count($m[0]) >= 5, 'Z23: mindestens 5 date-Inputs erwartet (Z47: Legacy-Run-Formulare entfernt), gefunden ' . count($m[0]));
             foreach ($m[0] as $tag) {
                 assertTrue(str_contains($tag, 'placeholder="tt.mm.jjjj"'), 'Z23: date-Input ohne Platzhalter tt.mm.jjjj: ' . substr($tag, 0, 120));
             }

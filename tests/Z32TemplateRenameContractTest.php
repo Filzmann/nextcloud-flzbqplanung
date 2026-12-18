@@ -29,9 +29,9 @@ namespace FlzBqPlanning\Tests {
         public function create(string $key, string $title, string $actorUid): array { $t = ['id' => 99, 'key' => $key, 'title' => $title, 'version' => 1, 'dayTimes' => ['start' => '08:00', 'end' => '16:00'], 'modules' => []]; $this->templates[$key] = $t; return $t; }
         public function delete(string $key, string $actorUid): bool { unset($this->templates[$key]); return true; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->current(); }
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->findByKey($templateKey ?? 'central'); }
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array { return $this->findByKey($templateKey ?? 'central'); }
         public function moveModule(int $moduleId, ?int $dayIndex, ?int $beforeModuleId, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->findByKey($templateKey ?? 'central'); }
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array { return $this->findByKey($templateKey ?? 'central'); }
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array { return $this->findByKey($templateKey ?? 'central'); }
 
         public function saveTitle(string $title, int $expectedVersion, string $actorUid, ?string $templateKey = null): array {
             $key = trim((string)$templateKey) === '' ? 'central' : trim((string)$templateKey);

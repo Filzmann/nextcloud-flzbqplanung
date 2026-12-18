@@ -130,6 +130,7 @@ namespace FlzBqPlanning\Tests {
                 new \OCA\FlzBqPlanning\Repository\IbfSyncRepository($database, $clock),
                 $logger,
             ),
+            new \OCA\FlzBqPlanning\Service\LecturerOverviewService(),
         );
     }
 

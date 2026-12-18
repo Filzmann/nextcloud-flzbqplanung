@@ -17,8 +17,9 @@ assert.match(template, /max="10"/)
 assert.match(template, /keine Warteliste/i)
 assert.match(template, /Nachholplätze/)
 assert.match(template, /Dozentinnenpool/)
-assert.match(template, /Haupt-PFK/)
-assert.match(template, /Externe Anfrage erfassen/)
+assert.match(template, /Verantwortliche PFK/)
+assert.doesNotMatch(template.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), /Haupt-PFK/, "Z52: keine sichtbaren Haupt-PFK-Rohtexte mehr im Template")
+assert.doesNotMatch(template, /Externe Anfrage erfassen/, 'Z47: Legacy teaching-requests-Formular im Run-Editor entfernt')
 assert.match(template, /targetStatus/)
 assert.doesNotMatch(template, /data-proposal-form/, 'Z36.1: standalone Monats-Panel darf nicht mehr existieren')
 assert.match(template, /<form[^>]*data-endpoint="\/api\/runs"[^>]*>[\s\S]*?name="proposalMonth"[\s\S]*?data-proposal-create/, 'Z36.1: Monat-Feld + Vorschlag-Button muessen im Anlageformular stehen')
@@ -38,8 +39,8 @@ assert.match(template, /id="bq-year-proposal-rows"/)
 assert.match(template, /Konflikte\/Status/)
 assert.match(template, /Modul bearbeiten/)
 assert.match(template, /Durchlauf bearbeiten/)
-assert.match(template, /Nach oben/)
-assert.match(template, /Nach unten/)
+assert.doesNotMatch(template, /Nach oben/, 'Z47: Legacy-Nach-oben-Button (Run-Modultabelle) entfernt')
+assert.doesNotMatch(template, /Nach unten/, 'Z47: Legacy-Nach-unten-Button (Run-Modultabelle) entfernt')
 for (const roleField of ['planningRoles[]', 'teachingRoles[]', 'publishingRoles[]', 'pfkPoolRoles[]']) {
     assert.equal(adminTemplate.includes(roleField), true)
     assert.equal(template.includes(roleField), false)
@@ -62,7 +63,7 @@ assert.doesNotMatch(template, /name="moduleMinutes\[\]"/, 'Legacy-Modultabelle (
 assert.doesNotMatch(template, /id="bq-curriculum-module-template"/, 'Legacy-Modul-<template> muss entfernt sein')
 assert.doesNotMatch(template, /data-add-curriculum-module/, 'Legacy "Modul hinzufügen"-Button muss entfernt sein')
 assert.doesNotMatch(template, /id="bq-curriculum-template-modules"/, 'Legacy-Modultabelle muss entfernt sein')
-assert.match(template, /Noch nicht terminiert/)
+assert.doesNotMatch(template, /Noch nicht terminiert/, 'Z47: Legacy-Statustext der Run-Modultabelle entfernt')
 assert.match(template, /\$capabilities\['planning'\]/)
 assert.match(template, /\$capabilities\['teaching'\]/)
 assert.match(template, /\$capabilities\['publishing'\]/)
@@ -70,8 +71,8 @@ assert.match(template, /\$capabilities\['pfkPool'\]/)
 assert.match(template, /\$capabilities\['admin'\]/)
 assert.match(template, /\$hasRunAccess/)
 assert.match(template, /if \(\$hasRunAccess\)/)
-assert.match(template, /Terminüberschneidung/)
-assert.match(template, /\/api\/runs\/<\?php p\(\(string\)\$run\['id'\]\); \?>\/modules\/<\?php p\(\(string\)\$module\['id'\]\); \?>/)
+assert.doesNotMatch(template, /Terminüberschneidung/, 'Z47: Legacy-Konflikttext der Run-Modultabelle entfernt')
+assert.doesNotMatch(template, /\/api\/runs\/<\?php p\(\(string\)\$run\['id'\]\); \?>\/modules\/<\?php p\(\(string\)\$module\['id'\]\); \?>/, 'Z47: Legacy-Modul-Edit-Formular (PUT pro Modul) entfernt — Planer-Edit-Dialog bleibt')
 assert.match(template, /name="bridgeDays"/)
 assert.match(template, /role="tablist"/)
 for (const tab of ['runs', 'lecturers', 'settings']) {
@@ -262,12 +263,63 @@ const planerPoolEl = {
 let planerNewListener = null
 let planerCloseListener = null
 let planerSubmitListener = null
-const planerDialog = { hidden: true }
 const planerDialogStatus = { textContent: '' }
+// Z49: Stubs fuer das Accept-Vorlagen-Overlay (muessen VOR dem main.js-Import existieren)
+const acceptOverlayStub = { dataset: {}, hidden: true }
+const acceptSelectStub = { value: 'central' }
+const acceptStatusStub = { textContent: '' }
+const acceptMonthStub = { textContent: '' }
+// Z57: Stubs fuer die Dozentinnen-Overlays (Neu/Edit/Info) — muessen VOR dem main.js-Import existieren
+const lecturerNewPanels = {
+    internal: { dataset: { lecturerNewPanel: 'internal' }, hidden: false },
+    external: { dataset: { lecturerNewPanel: 'external' }, hidden: true },
+}
+const lecturerNewOverlayStub = {
+    dataset: { overlay: 'lecturer-new' },
+    hidden: true,
+    parentElement: null,
+    querySelector() { return null },
+    querySelectorAll(sel) { return sel === '[data-lecturer-new-panel]' ? Object.values(lecturerNewPanels) : [] },
+}
+const lecturerEditOverlayStub = { dataset: { overlay: 'lecturer-edit-2' }, hidden: true, parentElement: null, querySelector() { return null } }
+const lecturerInfoOverlayStub = { dataset: { overlay: 'lecturer-info-2' }, hidden: true, parentElement: null, querySelector() { return null } }
+// Z63: Compose-Overlay fuer die Anfrage-Mail (serverseitig gerendertes Template, editierbar)
+const mailComposeSubjectStub = { value: '', focus() { this.focused = true } }
+const mailComposeTextStub = { value: '' }
+const mailComposeOverlayStub = {
+    dataset: { overlay: 'mail-compose', mailTo: '' },
+    hidden: true,
+    parentElement: null,
+    hasAttribute() { return false },
+    querySelector(sel) {
+        if (sel === '[data-mail-compose-subject]') return mailComposeSubjectStub
+        if (sel === '[data-mail-compose-text]') return mailComposeTextStub
+        if (sel === 'button, input, select, textarea, [tabindex]') return mailComposeSubjectStub
+        return null
+    },
+}
+const acceptConfirmListeners = []
+const acceptCancelListeners = []
+const acceptConfirmStub = { dataset: { acceptConfirm: '' }, disabled: false, addEventListener: (t, cb) => acceptConfirmListeners.push(cb), focus() { acceptConfirmStub.focused = true } }
+const acceptCancelStub = { dataset: { acceptCancel: '' }, addEventListener: (t, cb) => acceptCancelListeners.push(cb) }
+
+const planerDialog = {
+    hidden: true,
+    closest() { return null }, // Z43: Vorlagen-Dialog liegt nicht in [data-run-editor]
+    querySelector(sel) {
+        if (sel === '[data-planer-form]') return planerForm
+        if (sel === '[data-planer-dialog-status]') return planerDialogStatus
+        if (sel === 'h3') return planerDialogTitle
+        return null
+    },
+}
 const planerNewBtn = { addEventListener(type, callback) { planerNewListener = callback } }
 const planerDialogCloseBtn = { addEventListener(type, callback) { planerCloseListener = callback } }
 let planerModuleDeleteListener = null
-const planerModuleDeleteBtn = { addEventListener(type, callback) { if (type === 'click') planerModuleDeleteListener = callback } }
+const planerModuleDeleteBtn = {
+    addEventListener(type, callback) { if (type === 'click') planerModuleDeleteListener = callback },
+    closest(sel) { return sel === '[data-planer-form]' ? planerForm : (sel === '[data-planer-dialog]' ? planerDialog : null) }, // Z43
+}
 const planerForm = {
     dataset: { endpoint: '/api/curriculum-template/modules', method: 'POST' },
     fields: {
@@ -286,9 +338,12 @@ const planerForm = {
     addEventListener(type, callback) { planerSubmitListener = callback },
     matches(sel) { return sel.includes('data-endpoint') },
     hasAttribute(attr) { return attr === 'data-planer-form' },
+    closest(sel) { return sel === '[data-planer-dialog]' ? planerDialog : null }, // Z43: Form gehoert zum Vorlagen-Dialog
     querySelector(sel) {
         const m = /^\[name="(.+)"\]$/.exec(sel)
-        return m ? (this.fields[m[1]] || null) : null
+        if (m) return this.fields[m[1]] || null
+        if (sel === '[data-planer-module-delete]') return planerModuleDeleteBtn
+        return null
     },
 }
 const templateSelectEl = {
@@ -311,6 +366,22 @@ const templateDeleteBtnEl = {
     addEventListener(type, callback) { (this.listeners[type] = this.listeners[type] || []).push(callback) },
     fire(type) { (this.listeners[type] || []).forEach(cb => cb({ target: this })) },
 }
+// Z43: Vorlagen-Planer-Scope (kein data-run-planer) als eigenes Stub-Element
+const templatePlanerEl = {
+    dataset: {},
+    querySelector(sel) {
+        if (sel === '.bq-planer-scroll') return planerScroll
+        if (sel === '[data-planer-week]') return planerWeeks[0]
+        if (sel === '[data-planer-zone]') return planerZones[0]
+        if (sel === '[data-planer-pool-count]') return poolCountEl
+        return null
+    },
+    querySelectorAll(sel) {
+        if (sel === '[data-planer-zone]') return planerZones
+        return []
+    },
+    closest() { return null },
+}
 const app = {
     dataset: {},
     children: [],
@@ -326,6 +397,15 @@ const app = {
         if (selector === '[data-planer-module]') return planerZones.flatMap(z => z.children)
         if (selector === '[data-planer-day-time="start"]') return [planerDayTimeStart]
         if (selector === '[data-planer-day-time="end"]') return [planerDayTimeEnd]
+        // Z43: scope-bezogene Selektoren (alle Planer-Scopes)
+        if (selector === '[data-planer]') return [templatePlanerEl]
+        if (selector === '[data-planer-pool]') return [planerPoolEl]
+        if (selector === '[data-planer-dialog]') return [planerDialog]
+        if (selector === '[data-planer-form]') return [planerForm]
+        if (selector === '[data-planer-new]') return [planerNewBtn]
+        if (selector === '[data-planer-dialog-close]') return [planerDialogCloseBtn]
+        if (selector === '[data-planer-form] [data-planer-module-delete]') return [planerModuleDeleteBtn]
+        if (selector === '[data-planer-form] [name="color"]') return [planerForm.fields.color]
         return []
     },
     querySelector(selector) {
@@ -336,6 +416,7 @@ const app = {
         if (selector === '[data-planer-day-time="end"]') return planerDayTimeEnd
         if (selector === '[data-planer-pool]') return planerPoolEl
         if (selector === '[data-planer-dialog]') return planerDialog
+        if (selector === '#bq-planer-dialog') return planerDialog // Z43: Vorlagen-Dialog
         if (selector === '[data-planer-form]') return planerForm
         if (selector === '[data-planer-dialog-status]') return planerDialogStatus
         if (selector === '[data-planer-new]') return planerNewBtn
@@ -343,6 +424,21 @@ const app = {
         if (selector === '[data-planer-module-delete]') return planerModuleDeleteBtn
         if (selector === '#bq-planer-dialog-title') return planerDialogTitle
         if (selector === 'form[data-curriculum-template-form] input[name="expectedVersion"]') return curriculumVersionInput
+        if (selector === '[data-accept-template-overlay]') return acceptOverlayStub
+        if (selector === '[data-accept-template-select]') return acceptSelectStub
+        if (selector === '[data-accept-confirm]') return acceptConfirmStub
+        if (selector === '[data-accept-cancel]') return acceptCancelStub
+        if (selector === '[data-accept-template-status]') return acceptStatusStub
+        if (selector === '[data-accept-template-month]') return acceptMonthStub
+        if (selector === '.bq-overlay:not([hidden])') {
+            for (const o of [lecturerNewOverlayStub, lecturerEditOverlayStub, lecturerInfoOverlayStub, mailComposeOverlayStub]) if (!o.hidden) return o
+            if (!acceptOverlayStub.hidden) return acceptOverlayStub
+            return null
+        }
+        if (selector === '[data-overlay="lecturer-new"]') return lecturerNewOverlayStub
+        if (selector === '[data-overlay="lecturer-edit-2"]') return lecturerEditOverlayStub
+        if (selector === '[data-overlay="lecturer-info-2"]') return lecturerInfoOverlayStub
+        if (selector === '[data-overlay="mail-compose"]') return mailComposeOverlayStub
         if (selector === '[data-template-select]') return templateSelectEl
         if (selector === '[data-templates-bar]') return templatesBarEl
         if (selector === '[data-template-delete]') return templateDeleteBtnEl
@@ -640,9 +736,10 @@ assert.equal(requests[requests.length - 1].url, '/nextcloud/apps/flzbqplanung/ap
 assert.equal(yearProposalRows.children.length, 2)
 assert.equal(yearProposalRows.children[0].children[0].textContent, 'Januar')
 assert.equal(yearProposalRows.children[0].children[1].textContent, '02.01.2026 bis 12.01.2026', 'Z23: Jahresvorschau muss de-DE-Format zeigen')
-assert.match(yearProposalRows.children[0].children[2].textContent, /keine verworfenen Starttermine/i)
+assert.match(yearProposalRows.children[0].children[3].textContent, /keine verworfenen Starttermine/i)
+assert.equal(yearProposalRows.children[0].children[2].textContent, '—', 'Z45.3: Nicht-Run-Zeile zeigt Teilnehmer-Spalte als —')
 assert.equal(yearProposalRows.children[1].children[1].textContent, 'Kein automatischer Vorschlag')
-assert.equal(yearProposalRows.children[1].children[2].textContent, 'Kein konfliktfreier Termin.')
+assert.equal(yearProposalRows.children[1].children[3].textContent, 'Kein konfliktfreier Termin.')
 globalThis.fetch = async () => { throw new Error('Jahresvorschau offline') }
 await fire('submit', { target: yearForm, preventDefault() {} })
 assert.equal(yearProposalStatus.textContent, 'Jahresvorschau offline')
@@ -1337,17 +1434,18 @@ assert.ok(template.indexOf('id="bq-tab-runs"') < template.indexOf('id="bq-tab-te
 assert.ok(template.indexOf('id="bq-tab-templates"') < template.indexOf('id="bq-tab-lecturers"'), 'Tab-Reihenfolge: Vorlagen vor Dozentinnen')
 // Default: Durchlaeufe-Tab ausgewaehlt, Runs-Panel ohne hidden, Uebersicht vor Planungsformularen
 assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden/)
-assert.ok(template.indexOf('id="bq-runs-title"') < template.indexOf('data-proposal-create'), 'Z36.1: Uebersicht der Durchlaeufe steht vor dem Anlageformular')
-assert.ok(template.indexOf('id="bq-runs-title"') > template.indexOf('id="bq-panel-runs"'), 'Uebersicht liegt im Runs-Panel')
+assert.ok(template.indexOf('id="bq-year-overview"') < template.indexOf('data-proposal-create'), 'Z39: Jahresübersicht steht vor dem Anlageformular')
+assert.ok(template.indexOf('id="bq-year-overview"') > template.indexOf('id="bq-panel-runs"'), 'Jahresübersicht liegt im Runs-Panel')
+assert.ok(!template.includes('id="bq-runs-title"'), 'Z39: getrennter Abschnitt „BQ-Durchläufe“ entfernt (eine integrierte Sektion)')
 // Curriculum-Vorlage ausschliesslich im Vorlagen-Panel mit Uebersicht aller Vorlagen
 assert.ok(template.indexOf('data-curriculum-template-form') > template.indexOf('id="bq-panel-templates"'), 'Curriculum-Formular im Vorlagen-Panel')
 assert.ok(template.indexOf('data-curriculum-template-form') < template.indexOf('id="bq-panel-lecturers"'), 'Curriculum-Formular nicht mehr im Runs-Panel')
 assert.doesNotMatch(template, /id="bq-templates-list"/, 'Z17: Vorlagen-Tabelle darf nicht mehr gerendert werden (Dropdown statt Tabelle)')
 assert.match(template, /id="bq-template-select"/, 'Z17: Vorlagen-Dropdown (bq-template-select) fehlt')
 assert.match(template, /data-runs-months=/)
-// Dozentinnen-Zuordnungen im Dozentinnen-Tab
-assert.match(template, /id="bq-lecturer-assignments"/)
-assert.ok(template.indexOf('id="bq-lecturer-assignments"') > template.indexOf('id="bq-panel-lecturers"'), 'Zuordnungen im Lecturers-Panel')
+// Z53: keine Zuordnungstabelle mehr — Dozentinnen-Uebersicht mit BQ-Status im Dozentinnen-Tab
+assert.doesNotMatch(template, /id="bq-lecturer-assignments"/, "Z53: Zuordnungstabelle entfernt")
+assert.ok(template.indexOf("data-lecturer-overview") > template.indexOf('id="bq-panel-lecturers"'), "Z53: Dozentinnen-Uebersicht im Lecturers-Panel")
 
 // Verhalten: Monat mit vorhandenem BQ-Durchlauf -> Accept-Button disabled + Tooltip
 // (Smoke-Importe haben globalThis.FormData/document ueberschrieben — main.js-Mocks wiederherstellen)
@@ -1432,7 +1530,8 @@ const septAccept = septCell.children.find(c => c.dataset && c.dataset.yearAccept
 assert.ok(septAccept, 'Accept-Button in Jahresansicht vorhanden')
 assert.equal(septAccept.disabled, true, 'Jahres-Accept disabled bei runExists')
 assert.match(septAccept.title, /bereits ein BQ-Durchlauf/, 'Tooltip in Jahresansicht')
-assert.match(yearProposalRows.children[0].children[2].textContent, /vorhanden/, 'Statustext nennt vorhandenen Durchlauf')
+assert.match(yearProposalRows.children[0].children[3].textContent, /vorhanden/, 'Statustext nennt vorhandenen Durchlauf')
+assert.equal(yearProposalRows.children[0].children[2].textContent, '—', 'Z45.3: Zeile ohne Run zeigt Teilnehmer-Spalte als —')
 const octCell = yearProposalRows.children[1].children[1]
 const octAccept = octCell.children.find(c => c.dataset && c.dataset.yearAccept !== undefined)
 assert.equal(octAccept.disabled, false, 'Jahres-Accept enabled bei freiem Monat')
@@ -1471,7 +1570,7 @@ if (typeof globalThis.document.createElement !== 'function') {
 // Template-/CSS-/Script-Vertraege
 assert.match(template, /data-planer-zone data-day-index="<\?php p\(\(string\)\(\$inSpan \? \$dayIndex : ''\)\); \?>" data-weekday=/, 'Tages-Spalten (serverseitig gerendert, day_index) fehlen')
 assert.match(template, /data-planer-pool|data-planer-zone data-day-index=""/, 'Modul-Pool fehlt')
-assert.match(template, /data-planer-dialog[^>]*role="dialog" aria-modal="true"/, 'Neu-Dialog fehlt oder ohne ARIA')
+assert.match(template, /data-planer-dialog[\s\S]{0,200}?role="dialog" aria-modal="true"/, 'Neu-Dialog fehlt oder ohne ARIA')
 assert.match(template, /data-planer-new/, 'Neu-Button fehlt')
 assert.match(template, /data-planer-module/, 'Planer-Chips fehlen')
 assert.match(template, /data-planer-chip/, 'Farb-Badge fehlt')
@@ -1748,10 +1847,13 @@ console.log('Z7/Z11 zentrale Tageszeiten (PUT day-times) JS contracts passed')
 // (a) Template-Struktur
 assert.match(template, /id="bq-template-title-form"/, 'Vorlagenname-Form oben fehlt')
 assert.ok(template.indexOf('id="bq-template-title-form"') > template.indexOf('id="bq-panel-templates"'), 'Titelfeld muss im Vorlagen-Panel stehen')
-assert.ok(template.indexOf('id="bq-template-title-form"') < template.indexOf('data-planer-week'), 'Titelfeld muss vor dem Planer stehen')
+// Z43: Run-Planer (bq-panel-runs) enthalten ebenfalls data-planer-week — Assertions scoping auf das Vorlagen-Panel
+const templatePanel = template.slice(template.indexOf('id="bq-panel-templates"'))
+assert.ok(template.indexOf('id="bq-template-title-form"') < template.indexOf('data-planer-week') || templatePanel.indexOf('id="bq-template-title-form"') < templatePanel.indexOf('data-planer-week'), 'Titelfeld muss vor dem Planer stehen')
+assert.ok(templatePanel.indexOf('id="bq-template-title-form"') < templatePanel.indexOf('data-planer-week'), 'Titelfeld muss im Vorlagen-Panel vor dem Planer stehen')
 assert.match(template, /class="bq-planer-scroll"[^>]*tabindex="0"[^>]*role="region"/, 'Scroll-Wrapper (tabindex/role=region) fehlt')
-assert.ok(template.indexOf('class="bq-planer-scroll"') < template.indexOf('data-planer-week'), 'Scroll-Wrapper muss die Wochentabelle umschliessen')
-assert.ok(template.indexOf('data-planer-week') < template.indexOf('class="bq-planer-scroll"') + template.slice(template.indexOf('class="bq-planer-scroll"')).indexOf('</div>'), 'Wochentabelle nicht innerhalb des Scroll-Wrappers')
+assert.ok(templatePanel.indexOf('class="bq-planer-scroll"') < templatePanel.indexOf('data-planer-week'), 'Scroll-Wrapper muss die Wochentabelle umschliessen')
+assert.ok(templatePanel.indexOf('data-planer-week') < templatePanel.indexOf('class="bq-planer-scroll"') + templatePanel.slice(templatePanel.indexOf('class="bq-planer-scroll"')).indexOf('</div>'), 'Wochentabelle nicht innerhalb des Scroll-Wrappers')
 assert.match(template, /<details class="bq-planer-pool"[^>]*data-planer-pool[^>]*>\s*<summary>/, 'Modul-Pool als details/summary fehlt')
 // (b) CSS: horizontal nur im inneren Wrapper, sticky Zeitachse, sichtbarer Fokus
 assert.match(css, /\.bq-planer-scroll\s*\{[^}]*overflow-x:\s*auto/, 'Scroll-Wrapper ohne overflow-x:auto')
@@ -1815,7 +1917,7 @@ console.log('Z11 zyklische Spalten ab startWeekday JS contracts passed')
 /* ---------- Z12/Z14: Eine Tabellenzeile + day_index (Kurstag 1..workdayCount), Sonntage als Marker ---------- */
 // (a) Template: keine Wochenzeilen mehr, Span ueber alle Kurstage, Sonntag-Marker ohne day_index
 assert.doesNotMatch(template, /planerWeekCount|weekRow/, 'Z14: Wochenzeilen (weekRow/planerWeekCount) sind obsolet')
-assert.equal((template.match(/data-planer-week /g) || []).length, 1, 'Z14: genau eine Tabellenzeile')
+assert.equal((templatePanel.match(/data-planer-week /g) || []).length, 1, 'Z14: genau eine Tabellenzeile im Vorlagen-Panel (Run-Planer zaehlen nicht)')
 assert.match(template, /\$inSpan = \$dayIndex !== null;/, 'Z14: Span-Markierung deckt alle Kurstage ab (Marker ausgenommen)')
 assert.match(template, /data-workday-count="<\?php p\(\(string\)\$planerWorkdayCount\); \?>"/, 'Z12: workdayCount am Scroll-Wrapper fehlt')
 assert.doesNotMatch(template, /Kurstage 1-%s ab %s \(Sonntage ausgeschlossen\)/, 'Z35: Hinweistext Kurstage (Sonntage ausgeschlossen) muss entfallen sein')
@@ -1826,7 +1928,7 @@ assert.match(template, /data-planer-module[\s\S]*?data-day-index=/, 'Z12: Modul-
 assert.match(script, /querySelector\('\.bq-planer-scroll'\)/, 'Z12: main.js liest den Scroll-Wrapper nicht')
 assert.match(script, /dataset\.workdayCount/, 'Z12: main.js liest workdayCount nicht')
 assert.match(script, /querySelectorAll\('\[data-planer-week\]'\)/, 'Z12: main.js liest die Wochenzeilen nicht')
-assert.match(script, /zoneOf = \(dayIndex\) => planerZones\.find\(zone => String\(zone\.dataset\.dayIndex/, 'Z12: zoneOf arbeitet nicht mit dayIndex')
+assert.match(script, /zoneOf = \(dayIndex, scope\) => zonesOfScope\(scope\)\.find\(zone => String\(zone\.dataset\.dayIndex/, 'Z12: zoneOf arbeitet nicht mit dayIndex (Z43: scope-bezogen)')
 assert.match(script, /\{ dayIndex: dayIndex === '' \|\| dayIndex === null \? null : Number\(dayIndex\), beforeModuleId/, 'Z12: Move-Payload ohne dayIndex')
 assert.doesNotMatch(script, /dataset\.weekday/, 'Z12: main.js darf nicht mehr auf dataset.weekday lesen')
 // (c) Verhalten: Drop in die Kurstag-8-Spalte -> dayIndex 8 (bei workdayCount=10)
@@ -1854,7 +1956,7 @@ console.log('Z12/Z14 Eine-Zeile + day_index + Sonntags-Marker JS contracts passe
 /* ---------- Z13: Zeitlegende unter die Tagesheader + "Neues Modul" in die Start-Ende-Zeile ---------- */
 // (a) Template: Header-Zeile (bq-planer-week-head) VOR der Zeitachse, spannt ueber alle Spalten (display:contents -> Zeile 1 inkl. Achsen-Spalte)
 assert.ok(template.includes('bq-planer-week-head'), 'Z13: Header-Wrapper (bq-planer-week-head) fehlt')
-assert.ok(template.indexOf('bq-planer-week-head') > template.indexOf('data-planer-week'), 'Z13: Header-Wrapper muss innerhalb der Wochenzeile liegen')
+assert.ok(templatePanel.indexOf('bq-planer-week-head') > templatePanel.indexOf('data-planer-week'), 'Z13: Header-Wrapper muss innerhalb der Wochenzeile liegen')
 assert.ok(template.indexOf('bq-planer-week-head') < template.indexOf('bq-planer-time-axis'), 'Z13: Header-Zeile muss VOR der Zeitlegende stehen (Legende startet unterhalb der Header)')
 assert.match(template, /class="bq-planer-head-axis" aria-hidden="true"/, 'Z13: leere Kopfzelle ueber der Zeitlegende fehlt')
 assert.match(template, /<div class="bq-planer-day-head[\s\S]*?<\/div>/, 'Z13: Tagesheader fehlen in der Header-Zeile')
@@ -1865,22 +1967,25 @@ assert.match(css, /\.bq-planer-head-axis\s*\{/, 'Z13: Kopfzelle ueber der Zeitle
 const dayTimesBlock = (template.match(/class="bq-planer-day-times"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || ''
 assert.ok(dayTimesBlock.length > 0, 'Z15: day-times-Zeile nicht gefunden')
 assert.ok(!dayTimesBlock.includes('data-planer-new'), 'Z15: Neu-Button darf nicht mehr in der day-times-Zeile sitzen')
-// (c) "Neues Modul"-Button: GENAU EINER, in der day-times-Zeile, nicht mehr unten an der Planer-Karte
-const newBtnCount = (template.match(/data-planer-new/g) || []).length
-assert.equal(newBtnCount, 1, 'Z13: genau ein data-planer-new erwartet, gefunden: ' + newBtnCount)
-assert.doesNotMatch(template, /<\/div>\s*<p><button[^>]*data-planer-new/, 'Z13/Z15: alter Button unterhalb der Tabelle darf nicht mehr existieren')
-// Button bleibt funktional verdrahtet (ID/Vertrag unveraendert)
-assert.match(script, /querySelector\('\[data-planer-new\]'\)/, 'Z13: main.js verdrahtet den Neu-Button nicht mehr')
+// (c) "Neues Modul"-Button: GENAU EINER pro Planer-Scope (Vorlagen-Panel + je Run-Planer), nicht mehr unten an der Planer-Karte
+const runsPanel = template.slice(0, template.indexOf('id="bq-panel-templates"'))
+const runPlanerCount = (runsPanel.match(/data-run-planer="<\?php/g) || []).length // Kommentar zaehlt nicht mit
+const newBtnCount = (templatePanel.match(/data-planer-new/g) || []).length
+assert.equal(newBtnCount, 1, 'Z13: genau ein data-planer-new im Vorlagen-Panel erwartet, gefunden: ' + newBtnCount)
+assert.equal((runsPanel.match(/data-planer-new/g) || []).length, runPlanerCount, 'Z43: genau ein data-planer-new je Run-Planer erwartet')
+assert.doesNotMatch(templatePanel, /<\/div>\s*<p><button[^>]*data-planer-new/, 'Z13/Z15: alter Button unterhalb der Tabelle darf nicht mehr existieren')
+// Button bleibt funktional verdrahtet (alle Scopes, Z43: querySelectorAll)
+assert.match(script, /querySelectorAll\('\[data-planer-new\]'\)/, 'Z13/Z43: main.js verdrahtet die Neu-Buttons nicht mehr (querySelectorAll)')
 console.log('Z13 Zeitlegende unter den Headern + Neu-Button oben JS contracts passed')
 
 /* ---------- Z15: "Neues Modul" links oben ueber dem Pool + Pool kollabiert zu schmaler Leiste ---------- */
-// (a) Template: genau EIN Neu-Button, ganz links oben in der Side-Spalte ueber dem Modul-Pool
-const z15newCount = (template.match(/data-planer-new/g) || []).length
-assert.equal(z15newCount, 1, 'Z15: genau ein data-planer-new erwartet, gefunden: ' + z15newCount)
-assert.ok(template.indexOf('class="bq-planer-side"') > template.indexOf('class="bq-planer"'), 'Z15: Side-Spalte (bq-planer-side) fehlt im Planer')
-assert.ok(template.indexOf('data-planer-new') > template.indexOf('class="bq-planer-side"'), 'Z15: Neu-Button muss innerhalb der Side-Spalte liegen')
-assert.ok(template.indexOf('data-planer-new') < template.indexOf('data-planer-pool'), 'Z15: Neu-Button muss oberhalb des Modul-Pools liegen')
-assert.ok(template.indexOf('data-planer-new') > template.indexOf('class="bq-planer"') && template.indexOf('data-planer-new') < template.indexOf('class="bq-planer-scroll"'), 'Z15: Neu-Button muss links neben dem Planer liegen')
+// (a) Template: genau EIN Neu-Button pro Planer, ganz links oben in der Side-Spalte ueber dem Modul-Pool
+const z15newCount = (templatePanel.match(/data-planer-new/g) || []).length
+assert.equal(z15newCount, 1, 'Z15: genau ein data-planer-new im Vorlagen-Panel erwartet, gefunden: ' + z15newCount)
+assert.ok(templatePanel.indexOf('class="bq-planer-side"') > templatePanel.indexOf('class="bq-planer"'), 'Z15: Side-Spalte (bq-planer-side) fehlt im Planer')
+assert.ok(templatePanel.indexOf('data-planer-new') > templatePanel.indexOf('class="bq-planer-side"'), 'Z15: Neu-Button muss innerhalb der Side-Spalte liegen')
+assert.ok(templatePanel.indexOf('data-planer-new') < templatePanel.indexOf('data-planer-pool'), 'Z15: Neu-Button muss oberhalb des Modul-Pools liegen')
+assert.ok(templatePanel.indexOf('data-planer-new') > templatePanel.indexOf('class="bq-planer"') && templatePanel.indexOf('data-planer-new') < templatePanel.indexOf('class="bq-planer-scroll"'), 'Z15: Neu-Button muss links neben dem Planer liegen')
 assert.match(template, /<details class="bq-planer-pool"[^>]*aria-expanded="true"/, 'Z15: Pool-details mit initialem aria-expanded="true" fehlt')
 // (b) CSS: Side-Spalte + Collapse-Leiste (schmal, volle Hoehe, vertikaler Text)
 assert.match(css, /\.bq-planer-side\s*\{[^}]*flex:\s*0 0 220px[^}]*flex-direction:\s*column/s, 'Z15: Side-Spalte (Button oben, Pool darunter) fehlt im CSS')
@@ -2038,7 +2143,7 @@ assert.match(css, /\.bq-planer-block \.bq-planer-chip\s*\{[^}]*width:\s*10px/s, 
 assert.match(css, /\.bq-planer-block \.bq-ibf-icon-btn\s*\{[^}]*width:\s*22px/s, 'Z18: kompakter Edit-Button (22px) im Block fehlt (CSS)')
 // (c) JS: buildPlanerChip baut die Textzeile; applyServerModule uebernimmt Titel + Zeit konsistent
 assert.match(script, /bq-planer-module-line/, 'Z18: buildPlanerChip baut keine bq-planer-module-line (JS)')
-assert.match(script, /line\.append\(title, timeLabel\)/, 'Z27: buildPlanerChip baut TITEL vor ZEIT in die Zeile (line.append(title, timeLabel)) (JS)')
+assert.match(script, /line\.append\(titleRow, timeLabel\)/, 'Z27: buildPlanerChip baut TITEL vor ZEIT in die Zeile (line.append(titleRow, timeLabel)) (JS)')
 assert.match(script, /serverModule\.title !== undefined/, 'Z18: applyServerModule uebernimmt den Titel nicht aus der Server-Antwort (JS)')
 assert.match(script, /titleEl\.textContent =/, 'Z18: applyServerModule aktualisiert das Titel-Element nicht (JS)')
 // (d) funktional: nach Tastatur-Shift zeigt das Zeit-Label "HH:MM–HH:MM · N Min." (Start–Ende) im Block
@@ -2134,7 +2239,7 @@ console.log('Z19 Preset-Farb-Swatches JS contracts passed')
 assert.match(script, /isDroppableZone\s*=\s*\(zone\)\s*=>\s*!!zone && zone\.dataset\.planerDisabled !== '1'/, 'Z20: isDroppableZone muss den Pool (dayIndex "") erlauben, aber disabled-Zonen (Sonntag) ablehnen')
 assert.doesNotMatch(script, /planerDisabled !== '1' && zone\.dataset\.dayIndex !== ''/, 'Z20: alte isDroppableZone-Regel (Pool ausgeschlossen) darf nicht mehr existieren')
 // (b) zoneOf('') muss die Pool-Zone liefern (nicht die deaktivierten Sonntags-Marker)
-assert.match(script, /zoneOf\s*=\s*\(dayIndex\)\s*=>\s*planerZones\.find\([\s\S]{0,160}?planerDisabled/, 'Z20: zoneOf muss bei dayIndex "" die nicht-deaktivierte Pool-Zone waehlen')
+assert.match(script, /zoneOf\s*=\s*\(dayIndex, scope\)\s*=>\s*zonesOfScope\(scope\)\.find\([\s\S]{0,160}?planerDisabled/, 'Z20: zoneOf muss bei dayIndex "" die nicht-deaktivierte Pool-Zone waehlen (Z43: scope-bezogen)')
 // (c) Drop auf Pool: keine Startzeit berechnen, startsAt null mitsenden
 assert.match(script, /let startsAt = null;?\s*if \(dayIndex !== '' && typeof event\.clientY === 'number'/, 'Z20: Startzeit darf nur fuer Tages-Zonen berechnet werden (nicht fuer den Pool)')
 assert.match(script, /dayIndex === '' \? null : \(startsAt === null \? undefined : startsAt\)/, 'Z20: Drop auf Pool muss startsAt null an movePlanerModule uebergeben')
@@ -2144,7 +2249,7 @@ assert.match(script, /classList\?*\.toggle\('bq-planer-block', dayIndex !== ''\)
 assert.match(script, /data-planer-pool-count/, 'Z20: Pool-Zaehler (data-planer-pool-count) wird nicht aktualisiert')
 // (e) Tastatur-Alternative: Taste P verschiebt ein Modul aus einem Tag zurueck in den Pool
 assert.match(script, /event\.key === 'p' \|\| event\.key === 'P'/, 'Z20: Taste P als Tastatur-Alternative fehlt')
-assert.match(script, /movePlanerModule\(chip\.dataset\.moduleId, null, null, null\)/, 'Z20: Taste P muss movePlanerModule(id, null, null, null) aufrufen (ungeplant, ohne Zeit)')
+assert.match(script, /movePlanerModule\(chip\.dataset\.moduleId, null, null, null, chip\)/, 'Z20: Taste P muss movePlanerModule(id, null, null, null, chip) aufrufen (ungeplant, ohne Zeit; Z43: Chip fuer Scope)')
 // (f) Drag-Highlight ueber dem Pool + Chevron-Streifen im Pool ausblenden (CSS)
 assert.match(script, /dragenter[\s\S]{0,200}?bq-planer-dragover/, 'Z20: dragenter-Highlight (bq-planer-dragover) fehlt')
 assert.match(css, /\[data-planer-zone\]\.bq-planer-dragover\s*\{[^}]*outline:\s*2px dashed/s, 'Z20: CSS-Highlight fuer Drop-Zone fehlt')
@@ -2289,7 +2394,7 @@ assert.match(css, /\.bq-planer-day-canvas\s*\{[^}]*position:\s*relative/s, 'Z22:
 assert.match(css, /\.bq-planer-module\.bq-planer-block\s*\{[^}]*position:\s*absolute[^}]*left:\s*2px[^}]*right:\s*2px/s, 'Z22: Block braucht position: absolute; left/right: 2px')
 assert.match(css, /\.bq-planer-block \.bq-planer-module-line\s*\{[^}]*flex-direction:\s*column/s, 'Z27: module-line muss Spalten-Layout (zwei Zeilen) haben (CSS)')
 // (c) JS: buildPlanerChip baut Zeit vor Titel + Buttons draggable=false; layoutZone mit max(timeOffset, cursor)
-assert.match(script, /line\.append\(title, timeLabel\)/, 'Z27: buildPlanerChip muss line.append(title, timeLabel) bauen (Titel Zeile 1, Zeit Zeile 2)')
+assert.match(script, /line\.append\(titleRow, timeLabel\)/, 'Z27: buildPlanerChip muss line.append(titleRow, timeLabel) bauen (Titel Zeile 1, Zeit Zeile 2)')
 assert.match(script, /setAttribute\('draggable', 'false'\)/, 'Z22: Buttons im Block muessen draggable="false" gesetzt bekommen (Drag-Flaeche bleibt der ganze Block)')
 assert.match(script, /Math\.max\(timeOffset, cursor\)/, 'Z22: Layout-Formel top = max(zeitbasierter Offset, bisheriges Block-Ende) fehlt')
 // (d) workday_count-Default 10 (JS + Template)
@@ -2353,7 +2458,7 @@ assert.doesNotMatch(template, /<td><\?php p\(\(string\)\(\$termin\['datum'\] \?\
 // (f) Template: alle type="date"-Inputs mit Platzhalter tt.mm.jjjj
 {
     const dateInputs = template.match(/<input[^>]*type="date"[^>]*>/g) || []
-    assert.ok(dateInputs.length >= 7, 'Z23: mindestens 7 date-Inputs erwartet, gefunden ' + dateInputs.length)
+    assert.ok(dateInputs.length >= 5, 'Z23: mindestens 5 date-Inputs erwartet (Z47: Legacy-Run-Formulare entfernt), gefunden ' + dateInputs.length)
     const missing = dateInputs.filter(tag => !tag.includes('placeholder="tt.mm.jjjj"'))
     assert.equal(missing.length, 0, 'Z23: jeder date-Input braucht placeholder="tt.mm.jjjj", fehlt bei: ' + missing.join(' | ').slice(0, 200))
 }
@@ -2517,9 +2622,9 @@ console.log('Z26 Live-Vorschau (dragover Ghost + Label, 15-Min-Slot, Anti-Zitter
 
 /* ---------- Z27: Block zeigt TITEL und ZEIT als zwei Zeilen — beide immer lesbar ---------- */
 // (a) Template: Titel-Span und Zeit-Span getrennt in der module-line, TITEL zuerst
-assert.match(template, /<span class="bq-planer-module-line"><span class="bq-planer-module-title">[\s\S]{0,200}?<span class="bq-planer-module-time">/, 'Z27: Template muss TITEL-Span vor ZEIT-Span in der module-line rendern')
+assert.match(template, /<span class="bq-planer-module-line"><span class="bq-planer-module-titlerow"><span class="bq-planer-module-title">[\s\S]{0,600}?<span class="bq-planer-module-time">/, 'Z27: Template muss TITEL-Span vor ZEIT-Span in der module-line rendern')
 // (b) JS buildPlanerChip: title vor timeLabel in der Zeile
-assert.match(script, /line\.append\(title, timeLabel\)/, 'Z27: buildPlanerChip muss line.append(title, timeLabel) bauen')
+assert.match(script, /line\.append\(titleRow, timeLabel\)/, 'Z27: buildPlanerChip muss line.append(titleRow, timeLabel) bauen')
 // (c) CSS: Zeile ist Spalte; Titel ellipsis; Zeit nowrap/overflow visible; min-height 52px
 assert.match(css, /\.bq-planer-block \.bq-planer-module-line\s*\{[^}]*flex-direction:\s*column/s, 'Z27: module-line als Spalte fehlt (CSS)')
 assert.match(css, /\.bq-planer-block \.bq-planer-module-title\s*\{[^}]*min-width:\s*0[^}]*text-overflow:\s*ellipsis/s, 'Z27: Titel-Zeile braucht min-width 0 + Ellipsis (nie Breite 0) (CSS)')
@@ -3029,49 +3134,73 @@ console.log('Z35 kompakte Kopfzeile + keine Infotexte JS contracts passed')
     const rowAug = yearProposalRows.children.find(r => r.children[0].textContent === 'August')
     const rowSep = yearProposalRows.children.find(r => r.children[0].textContent === 'September')
     const rowFeb = yearProposalRows.children.find(r => r.children[0].textContent === 'Februar')
-    assert.ok(rowAug.children[2].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: August-Zeile muss Fallback-Hinweis zeigen: ' + rowAug.children[2].textContent)
-    assert.ok(!rowSep.children[2].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: September-Zeile ohne Fallback darf keinen Hinweis zeigen')
+    assert.ok(rowAug.children[3].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: August-Zeile muss Fallback-Hinweis zeigen: ' + rowAug.children[2].textContent)
+    assert.ok(!rowSep.children[3].textContent.includes('Ferienkriterium entfernt'), 'Z36.3: September-Zeile ohne Fallback darf keinen Hinweis zeigen')
     assert.equal(rowFeb.children[1].textContent, 'Kein automatischer Vorschlag', 'Z36.3: Negativfall bleibt „Kein automatischer Vorschlag“')
-    assert.match(rowFeb.children[2].textContent, /kein konfliktfreier/, 'Z36.3: Negativfall meldet Fehlertext')
+    assert.match(rowFeb.children[3].textContent, /kein konfliktfreier/, 'Z36.3: Negativfall meldet Fehlertext')
 }
 console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed')
 
-// ---------- Z36.2: Run-Curriculum-Editor (Durchlauf bearbeiten = Planer-Ansicht) ----------
+// ---------- Z36.2/Z43: Run-Curriculum-Editor nutzt DENSELBEN Planer wie der Vorlagen-Tab ----------
 {
-    // Template: Run-Planer im Durchlauf-Bearbeiten-Bereich
-    assert.match(template, /data-run-planer="/, 'Z36.2: Run-Planer-Container im Template')
-    assert.match(template, /data-run-zone data-day-index="/, 'Z36.2: Kurstag-Zonen mit data-day-index im Template')
-    assert.match(template, /data-run-module/, 'Z36.2: Modul-Bloecke (data-run-module) im Template')
+    // Template: Run-Planer traegt data-run-planer + data-planer-Hooks (identisch zum Vorlagen-Planer)
+    assert.match(template, /data-run-planer="<\?php/, 'Z43: Run-Planer-Container im Template')
+    const runPlanerTpl = template.slice(template.indexOf('data-run-planer="<\?php'))
+    assert.match(runPlanerTpl, /data-planer-zone data-day-index="<\?php/, 'Z43: Run-Kurstag-Zonen nutzen data-planer-zone + data-day-index (gleiche Hooks wie Vorlagen-Planer)')
+    assert.match(runPlanerTpl, /data-planer-module/, 'Z43: Run-Modul-Bloecke nutzen data-planer-module')
+    assert.match(runPlanerTpl, /data-run-version="<\?php/, 'Z43: Run-Version am Planer')
+    assert.match(runPlanerTpl, /data-run-start="<\?php/, 'Z43: Run-Startdatum am Planer (für Modul-Anlage)')
+    assert.match(runPlanerTpl, /data-planer-dialog/, 'Z43: Run-Planer hat eigenen Modul-Dialog (data-planer-dialog)')
+    assert.match(template, /data-run-editor="<\?php/, 'Z43: Run-Editor-Wrapper existiert')
 
-    // DOM-Stubs fuer einen Run-Planer
-    const mkZone = dayIndex => {
+    // DOM-Stubs fuer einen Run-Planer-Scope (gleiche Selektoren wie Vorlagen-Planer)
+    const mkRunZone = dayIndex => {
         const zone = {
-            dataset: { dayIndex, dayStart: '08:00', dayEnd: '17:00' },
-            classList: { add() {}, remove() {} },
-            appendChild() {},
-            closest: sel => (sel === '[data-run-planer] [data-run-zone]' ? zone : null),
+            dataset: { dayIndex, dayStart: '480', dayEnd: '1020' },
+            classList: { add() {}, remove() {}, toggle() {} },
+            style: {},
+            children: [],
+            append(c) { this.children.push(c) },
+            querySelectorAll(sel) { return sel === '[data-planer-module]' ? this.children.filter(c => c.dataset && c.dataset.moduleId !== undefined) : [] },
+            querySelector() { return null },
+            getBoundingClientRect() { return { top: 0, height: 540 } },
+            closest(sel) { return sel === '[data-planer-zone]' ? zone : (sel === '[data-planer]' ? runPlaner : null) },
         }
         return zone
     }
-    const runZone1 = mkZone('1')
-    const runZone2 = mkZone('2')
-    const runZone3 = mkZone('3')
-    const runPool = mkZone('')
+    const runZone1 = mkRunZone('1')
+    const runZone2 = mkRunZone('2')
+    const runZone3 = mkRunZone('3')
+    const runPool = mkRunZone('')
     const timeLabel = { textContent: '' }
     const runPlaner = {
-        dataset: { runPlaner: '77', runVersion: '2', dayStart: '08:00', dayEnd: '17:00' },
-        querySelectorAll: sel => (sel === '[data-run-zone]' ? [runZone1, runZone2, runZone3, runPool] : []),
-        querySelector: () => null,
+        dataset: { runPlaner: '77', runVersion: '2', runStart: '2026-10-05' },
+        style: {},
+        querySelectorAll(sel) {
+            if (sel === '[data-planer-zone]') return [runZone1, runZone2, runZone3, runPool]
+            if (sel === '[data-planer-week]') return [{ dataset: { rangeStart: '480', rangeEnd: '1020', pxPerMin: '1' } }]
+            return []
+        },
+        querySelector(sel) {
+            const m = /^\[data-planer-module\]\[data-module-id="(\d+)"\]$/.exec(sel)
+            if (m) return [runZone1, runZone2, runZone3, runPool].flatMap(z => z.children).find(c => c.dataset && c.dataset.moduleId === m[1]) || null
+            if (sel === '.bq-planer-scroll') return { dataset: { workdayCount: '10' } }
+            return null
+        },
+        closest(sel) { return sel === '[data-planer]' ? runPlaner : null },
     }
     const runChip = {
-        dataset: { runId: '77', moduleId: '6', moduleVersion: '1', dayIndex: '1', startsAt: '08:00', minutes: '300' },
-        classList: { add() {}, remove() {}, contains: () => false },
-        querySelector: sel => (sel === '.bq-planer-module-time' ? timeLabel : null),
+        dataset: { moduleId: '6', moduleVersion: '1', dayIndex: '1', startsAt: '08:00', minutes: '300', title: 'Pflege 1', color: '#123456' },
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        style: {},
+        focus() {},
+        querySelector: sel => (sel === '.bq-planer-module-time' ? timeLabel : (sel === '.bq-planer-module-title' ? { textContent: '' } : null)),
         setAttribute() {},
     }
-    runChip.closest = sel => (sel === '[data-run-module]' ? runChip : (sel === '[data-run-planer]' ? runPlaner : null))
+    runChip.closest = sel => (sel === '[data-planer-module]' ? runChip : (sel === '[data-planer]' ? runPlaner : (sel === '[data-planer-zone]' ? runZone1 : null)))
+    runZone1.append(runChip)
 
-    // Drag: Chip aus Tag 1 in Tag 3 ziehen -> PUT place mit dayIndex=3
+    // Drag: Chip aus Tag 1 in Tag 3 ziehen -> PUT place mit dayIndex=3 (Run-Scope-Zweig)
     requests.length = 0
     globalThis.fetch = async (url, options) => {
         requests.push({ url, options })
@@ -3080,30 +3209,1532 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     await fire('dragstart', { target: runChip, dataTransfer: { setData() {}, getData: () => '' }, clientY: 100, preventDefault() {} })
     await fire('dragover', { target: runZone3, clientY: 140, preventDefault() {} })
     await fire('drop', { target: runZone3, clientY: 140, dataTransfer: { getData: () => '6' }, preventDefault() {} })
+    await flush()
     const placeReq = requests.find(r => /\/api\/runs\/77\/modules\/6\/place$/.test(String(r.url)))
-    assert.ok(placeReq, 'Z36.2: Drop auf Kurstag 3 -> PUT place')
-    assert.equal(placeReq.options.method, 'PUT', 'Z36.2: place ist PUT')
+    assert.ok(placeReq, 'Z43: Drop auf Run-Kurstag 3 -> PUT /api/runs/77/modules/6/place')
+    assert.equal(placeReq.options.method, 'PUT', 'Z43: place ist PUT')
     const placeBody = JSON.parse(placeReq.options.body)
-    assert.equal(placeBody.dayIndex, '3', 'Z36.2: dayIndex 3 im Request')
-    assert.ok(/^\d{2}:\d{2}$/.test(placeBody.startsAt), 'Z36.2: startsAt im Request (HH:MM): ' + placeBody.startsAt)
-    assert.equal(placeBody.runVersion, 2, 'Z36.2: runVersion im Request')
-    assert.ok('requesttoken' in placeReq.options.headers, 'Z36.2: CSRF-Requesttoken mitsenden')
+    assert.equal(placeBody.dayIndex, '3', 'Z43: dayIndex 3 im Request')
+    assert.ok(/^\d{2}:\d{2}$/.test(placeBody.startsAt), 'Z43: startsAt im Request (HH:MM): ' + placeBody.startsAt)
+    assert.equal(placeBody.runVersion, 2, 'Z43: runVersion im Request')
+    assert.equal(placeBody.moduleVersion, 1, 'Z43: moduleVersion im Request')
+    assert.ok('requesttoken' in placeReq.options.headers, 'Z43: CSRF-Requesttoken mitsenden')
+    assert.equal(runPlaner.dataset.runVersion, '3', 'Z43: runVersion nach place lokal erhoeht')
 
     // Tastatur: Pfeil rechts -> naechster Kurstag (PUT dayIndex+1)
     requests.length = 0
     runChip.dataset.dayIndex = '1'
+    const startsBeforeKey = runChip.dataset.startsAt
     await fire('keydown', { target: runChip, key: 'ArrowRight', preventDefault() {} })
+    await flush()
     const keyReq = requests.find(r => /\/place$/.test(String(r.url)))
-    assert.ok(keyReq, 'Z36.2: ArrowRight -> PUT place')
-    assert.equal(JSON.parse(keyReq.options.body).dayIndex, '2', 'Z36.2: ArrowRight erhoeht dayIndex auf 2')
+    assert.ok(keyReq, 'Z43: ArrowRight -> PUT place')
+    assert.equal(JSON.parse(keyReq.options.body).dayIndex, '2', 'Z43: ArrowRight erhoeht dayIndex auf 2')
+    assert.match(String(startsBeforeKey), /^\d{2}:\d{2}$/, 'Z43: Testvorbedingung Chip hat HH:MM-Startzeit')
+    assert.equal(JSON.parse(keyReq.options.body).startsAt, startsBeforeKey, 'Z43: horizontaler Move sendet die bisherige Startzeit HH:MM mit (nicht leer)')
 
     // Drop auf Pool -> dayIndex '' (ungeplant)
     requests.length = 0
     await fire('dragstart', { target: runChip, dataTransfer: { setData() {} }, clientY: 10, preventDefault() {} })
     await fire('drop', { target: runPool, clientY: 50, dataTransfer: { getData: () => '6' }, preventDefault() {} })
+    await flush()
     const poolReq = requests.find(r => /\/place$/.test(String(r.url)))
-    assert.ok(poolReq, 'Z36.2: Drop auf Pool -> PUT place')
-    assert.equal(JSON.parse(poolReq.options.body).dayIndex, '', 'Z36.2: Pool-Drop sendet leeren dayIndex')
+    assert.ok(poolReq, 'Z43: Drop auf Run-Pool -> PUT place')
+    assert.equal(JSON.parse(poolReq.options.body).dayIndex, '', 'Z43: Pool-Drop sendet leeren dayIndex')
 
-    console.log('Z36.2 Run-Curriculum-Editor JS contracts passed')
+    console.log('Z36.2/Z43 Run-Curriculum-Editor (gleicher Planer wie Vorlagen-Tab) JS contracts passed')
+}
+
+// ---------- Z43: Template-Picker im Run-Editor (Run ohne Vorlage) ----------
+{
+    // Template-Vertrag: Picker + Buttons + Run-Editor hidden bei needsTemplate
+    assert.match(template, /data-run-template-picker="<\?php/, 'Z43: Picker-Container fehlt')
+    assert.match(template, /data-run-template-select="<\?php/, 'Z43: Picker-Select fehlt')
+    assert.match(template, /data-run-template-choose="<\?php/, 'Z43: Button „Vorlage übernehmen“ fehlt')
+    assert.match(template, /data-run-template-empty="<\?php/, 'Z43: Button „Leere Vorlage“ fehlt')
+    assert.match(template, /data-run-template-status="<\?php/, 'Z43: Picker-Status fehlt')
+
+    // funktional: Klick „Vorlage übernehmen“ -> POST /api/runs/77/template {templateKey, version} + Reload
+    const pickerStatus = { textContent: '' }
+    const pickerSelect = { value: 'central', dataset: { version: '4' } }
+    const picker = {
+        querySelector(sel) {
+            if (sel === '[data-run-template-select="77"]') return pickerSelect
+            if (sel === '[data-run-template-status="77"]') return pickerStatus
+            return null
+        },
+    }
+    const chooseBtn = {
+        dataset: { runTemplateChoose: '77' },
+        closest(sel) { return sel === '[data-run-template-choose]' ? chooseBtn : (sel === '[data-run-template-picker]' ? picker : null) },
+    }
+    const emptyBtn = {
+        dataset: { runTemplateEmpty: '77' },
+        closest(sel) { return sel === '[data-run-template-empty]' ? emptyBtn : (sel === '[data-run-template-picker]' ? picker : null) },
+    }
+    requests.length = 0
+    reloads = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: { run: { id: 77, templateAssigned: 1 } } }) }
+    }
+    await fire('click', { target: chooseBtn, preventDefault() {} })
+    await flush()
+    const assignReq = requests.find(r => /\/api\/runs\/77\/template$/.test(String(r.url)))
+    assert.ok(assignReq, 'Z43: Klick „Vorlage übernehmen“ -> POST /api/runs/77/template')
+    assert.equal(assignReq.options.method, 'POST', 'Z43: assignTemplate ist POST')
+    const assignBody = JSON.parse(assignReq.options.body)
+    assert.equal(assignBody.templateKey, 'central', 'Z43: templateKey aus dem Select')
+    assert.equal(assignBody.version, 4, 'Z43: Run-Version im Payload')
+    assert.ok('requesttoken' in assignReq.options.headers, 'Z43: CSRF-Requesttoken mitsenden')
+    assert.equal(reloads, 1, 'Z43: nach erfolgreicher Übernahme Reload (Editor wird serverseitig gerendert)')
+
+    // „Leere Vorlage“ -> {empty: true}
+    requests.length = 0
+    reloads = 0
+    await fire('click', { target: emptyBtn, preventDefault() {} })
+    await flush()
+    const emptyReq = requests.find(r => /\/api\/runs\/77\/template$/.test(String(r.url)))
+    assert.ok(emptyReq, 'Z43: Klick „Leere Vorlage“ -> POST /api/runs/77/template')
+    assert.equal(JSON.parse(emptyReq.options.body).empty, true, 'Z43: empty=true im Payload')
+    assert.equal(reloads, 1, 'Z43: Reload nach leerer Vorlage')
+
+    // Fehler -> Statusmeldung, kein Reload
+    requests.length = 0
+    reloads = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: false, status: 422, json: async () => ({ error: 'bereits zugewiesen' }) }
+    }
+    await fire('click', { target: chooseBtn, preventDefault() {} })
+    await flush()
+    assert.equal(reloads, 0, 'Z43: bei Fehler kein Reload')
+    assert.ok(pickerStatus.textContent.length > 0, 'Z43: Fehlermeldung im Picker-Status')
+
+    console.log('Z43 Template-Picker (Vorlage wählen / Leere Vorlage) JS contracts passed')
+}
+
+// ---------- Z37: Tab „Durchläufe“ — Liste zuerst, Jahr-Navigation, Overlays ----------
+{
+    // Template-Vertraege
+    assert.match(template, /data-run-overlay="<\?php/, 'Z37/Z40: Run-Overlays zentral pro Run im Template')
+    assert.match(script, /dataset\.runEdit = String\(run\.id\)/, 'Z40: Edit-Button (data-run-edit) wird in der Jahrestabelle JS-seitig gerendert')
+    assert.match(template, /data-year-prev/, 'Z37: Jahr-Zurueck-Button fehlt')
+    assert.match(template, /data-year-next/, 'Z37: Jahr-Vor-Button fehlt')
+    assert.match(template, /data-overlay="bq-create-overlay"[\s\S]{0,300}?hidden/, 'Z37: Anlage-Overlay initial hidden')
+    const posOverview = template.indexOf('id="bq-year-overview"')
+    const posRunOverlays = template.indexOf('class="bq-run-overlays"') // Z40: Run-Karten entfernt, Overlays zentral
+    const posYearForm = template.indexOf('data-year-proposal-form')
+    assert.ok(posOverview !== -1 && posRunOverlays > posOverview && posYearForm > posOverview, 'Z37/Z39/Z40: eine Jahresübersicht-Sektion enthält Run-Overlays und Jahrestabelle')
+    assert.ok(template.indexOf('id="bq-year-proposal-form"') !== -1, 'Z39: Jahresformular traegt id fuer Auto-Load')
+
+    // DOM-Stubs: Overlays + Jahr-Navigation
+    const createOverlay = { dataset: { overlay: 'bq-create-overlay' }, hidden: true, classList: { add() {}, remove() {} }, querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+    const runOverlay = { dataset: { runOverlay: '17' }, hidden: true, classList: { add() {}, remove() {} }, querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+    const openCreateBtn = { dataset: { openOverlay: 'bq-create-overlay' }, closest: sel => (sel === '[data-open-overlay]' ? openCreateBtn : null) }
+    const editBtn = { dataset: { runEdit: '17' }, closest: sel => (sel === '[data-run-edit]' ? editBtn : null) }
+    const closeBtn = { dataset: { closeOverlay: '' }, closest: sel => (sel.includes('data-overlay') || sel.includes('data-run-overlay') ? createOverlay : closeBtn) }
+    const yearForm = { fields: { proposalYear: '2026' }, matches: sel => sel === 'form[data-year-proposal-form]' }
+    const yearInput = {
+        get value() { return yearForm.fields.proposalYear },
+        set value(v) { yearForm.fields.proposalYear = v },
+    }
+    yearForm.querySelector = sel => (sel === 'input[name="proposalYear"]' ? yearInput : null)
+    yearForm.requestSubmit = () => { fire('submit', { target: yearForm, preventDefault() {} }) }
+    const yearPrev = { dataset: { yearPrev: '1' }, closest: sel => (sel === 'form' ? yearForm : yearPrev) }
+    const yearNext = { dataset: { yearNext: '1' }, closest: sel => (sel === 'form' ? yearForm : yearNext) }
+    const overlayOf = el => el === openCreateBtn ? createOverlay : (el === editBtn ? runOverlay : null)
+    const origQ = app.querySelector.bind(app)
+    app.querySelector = sel => {
+        if (sel.startsWith('[data-overlay="')) return sel.includes('bq-create-overlay') ? createOverlay : origQ(sel) // Z57: Dozentinnen-Overlays ueber origQ
+        if (sel.startsWith('[data-run-overlay="')) return runOverlay
+        return origQ(sel)
+    }
+
+    // Edit-Button oeffnet Run-Editor-Overlay
+    await fire('click', { target: editBtn, preventDefault() {} })
+    assert.equal(runOverlay.hidden, false, 'Z37: Edit-Button oeffnet Run-Overlay')
+    // Close schliesst wieder
+    await fire('click', { target: closeBtn, preventDefault() {} })
+    // Anlage-Overlay oeffnen
+    await fire('click', { target: openCreateBtn, preventDefault() {} })
+    assert.equal(createOverlay.hidden, false, 'Z37: data-open-overlay oeffnet Anlage-Overlay')
+
+    // Jahr-Navigation: next erhoeht Jahr und feuert automatisches Neuladen
+    requests.length = 0
+    globalThis.fetch = async (url, options) => { requests.push({ url, options }); return { ok: true, json: async () => ({ data: [] }) } }
+    await fire('click', { target: yearNext, preventDefault() {} })
+    assert.equal(yearInput.value, '2027', 'Z37: Jahr-Vor erhoeht Jahr auf 2027')
+    await fire('click', { target: yearPrev, preventDefault() {} })
+    assert.equal(yearInput.value, '2026', 'Z37: Jahr-Zurueck senkt Jahr auf 2026')
+    assert.ok(requests.some(r => String(r.url).includes('/api/proposals/year?year=2027')), 'Z37: Jahr-Wechsel laedt Jahres-Tabelle automatisch (2027)')
+    assert.ok(requests.some(r => String(r.url).includes('/api/proposals/year?year=2026')), 'Z37: Jahr-Wechsel laedt Jahres-Tabelle automatisch (2026)')
+
+    console.log('Z37 Runs-Tab Umstrukturierung JS contracts passed')
+}
+
+// ---------- Z38: Jahrestabelle integriert vorhandene BQ-Durchlaeufe als Run-Zeilen ----------
+{
+    // Jahrestabelle mit Run in einem Monat, Vorschlag in einem anderen
+    requests.length = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: [
+            { month: 3, proposal: { startsOn: '2027-03-12', endsOn: '2027-03-25', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] },
+              run: { id: 17, label: 'BQ 2027-03', startsOn: '2027-03-12', endsOn: '2027-03-25', capacity: 10, status: 'draft' }, runExists: true },
+            { month: 4, proposal: { startsOn: '2027-04-09', endsOn: '2027-04-22', rejectedCandidates: [] }, calendar: { complete: true, message: 'Kalender geprüft.', sources: [] }, run: null, runExists: false },
+        ] }) }
+    }
+    const z38YearForm = { fields: { proposalYear: '2027' }, matches: s => s === 'form[data-year-proposal-form]' }
+    await fire('submit', { target: z38YearForm, preventDefault() {} })
+    // Stub-Knoten (createElement-Ersatz) haben kein querySelector — rekursiv suchen
+    const findDeep = (node, pred) => {
+        if (!node || typeof node !== 'object') return null
+        if (pred(node)) return node
+        for (const c of node.children || []) { const hit = findDeep(c, pred); if (hit) return hit }
+        return null
+    }
+    const rows = yearProposalRows.children
+    assert.equal(rows.length, 2, 'Z38: zwei Monatszeilen gerendert')
+    // Z45.3: Run-Zeile hat 4 Zellen — Teilnehmer-Spalte (Index 2) zeigt x/y, Status nur Nebenhinweis (Index 3)
+    assert.equal(rows[0].children.length, 4, 'Z45.3: Run-Zeile rendert 4 Zellen (Monat/Vorschlag/Teilnehmer/Status)')
+    assert.match(rows[0].children[2].textContent, /^\d+\/10$/, 'Z45.3: Run-Zeile Teilnehmer-Spalte zeigt participants/capacity (hier 0/10)')
+    assert.equal(rows[0].children[2].dataset.yearTeilnehmer, '17', 'Z45.3: Teilnehmer-Zelle traegt data-year-teilnehmer=<run-id>')
+    assert.match(rows[0].children[1].textContent, /BQ 2027-03 · 12.03.2027 bis 25.03.2027/, 'Z45.3: Vorschlags-Spalte zeigt Titel + Zeitraum (de-DE)')
+    assert.ok(!/draft/.test(rows[0].children[1].textContent), 'Z45.3: Status nicht in der Vorschlags-Spalte')
+    assert.match(rows[0].children[3].textContent, /vorhanden/, 'Z45.3: Status-Spalte enthaelt nur Nebenhinweis')
+    assert.equal(rows[1].children[2].textContent, '—', 'Z45.3: Nicht-Run-Zeile Teilnehmer = —')
+    const runRow = rows[0]
+    const runText = runRow.children[1].textContent
+    assert.match(runText, /BQ 2027-03/, 'Z38: Run-Zeile zeigt Titel BQ 2027-03')
+    assert.match(runText, /12\.03\.2027 bis 25\.03\.2027/, 'Z38: Run-Zeile zeigt Zeitraum de-DE')
+    assert.ok(!/draft/.test(runText), 'Z45.3: Vorschlags-Spalte enthaelt keinen Status mehr')
+    assert.match(rows[0].children[3].textContent, /\(draft\)/, 'Z45.3: Status (draft) nur als Nebenhinweis in der Status-Spalte')
+    const runEditBtn = findDeep(runRow, n => n.dataset && n.dataset.runEdit !== undefined)
+    assert.ok(runEditBtn, 'Z38: Run-Zeile enthaelt Edit-Button')
+    assert.equal(runEditBtn.dataset.runEdit, '17', 'Z38: Edit-Button traegt Run-ID 17')
+    assert.ok(!findDeep(runRow, n => n.dataset && n.dataset.yearAccept !== undefined), 'Z38: Run-Zeile hat keinen Uebernehmen-Button (keine Doppelanlage)')
+    const proposalRow = rows[1]
+    assert.ok(findDeep(proposalRow, n => n.dataset && n.dataset.yearAccept !== undefined), 'Z38: Monat ohne Run behaelt Vorschlag uebernehmen')
+    assert.match(proposalRow.children[1].textContent, /09\.04\.2027 bis 22\.04\.2027/, 'Z38: Vorschlag-Zeitraum de-DE')
+
+    // Klick auf Edit-Button in der Jahrestabelle oeffnet das bestehende Run-Overlay (Z37)
+    const origQ2 = app.querySelector.bind(app)
+    const z38Overlay = { hidden: true, querySelector: () => ({ focus() {} }) }
+    app.querySelector = sel => (sel === '[data-run-overlay="17"]' ? z38Overlay : origQ2(sel))
+    runEditBtn.closest = sel => (sel === '[data-run-edit]' ? runEditBtn : null)
+    await fire('click', { target: runEditBtn, preventDefault() {} })
+    assert.equal(z38Overlay.hidden, false, 'Z38: Edit-Button in Jahrestabelle oeffnet Run-Overlay mit Run-ID 17')
+    app.querySelector = origQ2
+
+    console.log('Z38 Jahrestabelle mit Run-Zeilen JS contracts passed')
+}
+
+// ---------- Z39: integrierte Jahresübersicht — Auto-Load der Jahrestabelle ----------
+{
+    // Template: eine Sektion „Jahresübersicht“, keine getrennten Abschnitte
+    assert.ok(template.includes('id="bq-year-overview"'), 'Z39: Sektion Jahresübersicht fehlt')
+    assert.ok(!template.includes('id="bq-runs-title"') && !template.includes('bq-planning-title') && !template.includes('bq-year-proposal-title'), 'Z39: getrennte Abschnitte noch vorhanden')
+    assert.match(template, /id="bq-year-proposal-form"[^>]*data-year-proposal-form|data-year-proposal-form[^>]*id="bq-year-proposal-form"/, 'Z39: Jahresformular traegt id (Auto-Load-Anker)')
+    const posOverview = template.indexOf('id="bq-year-overview"')
+    assert.ok(template.indexOf('class="bq-run-overlays"', posOverview) > posOverview, 'Z39/Z40: Run-Overlays in der Sektion (Karten entfernt, Edit-Buttons JS-seitig in der Tabelle)')
+    assert.ok(template.indexOf('data-year-proposal-form', posOverview) > posOverview, 'Z39: Jahrestabelle in derselben Sektion')
+    assert.ok(template.indexOf('id="bq-year-proposal-rows"', posOverview) > posOverview, 'Z39: Tabellenkörper in der Sektion')
+
+    // Script: Auto-Load verdrahtet (requestSubmit auf dem Jahresformular bei leerer Tabelle)
+    assert.match(script, /getElementById\('bq-year-proposal-form'\)/, 'Z39: main.js liest Jahresformular per id')
+    assert.match(script, /yearProposalRows\.children\.length === 0/, 'Z39: Auto-Load nur bei leerer Tabelle')
+    assert.match(script, /yearForm\.requestSubmit\?\.\(\)/, 'Z39: Auto-Load feuert requestSubmit')
+
+    // Funktional: Auto-Load-Pfad (Submit des Jahresformulars) befuellt die Tabelle sofort
+    const findDeep39 = (node, pred) => {
+        if (!node || typeof node !== 'object') return null
+        if (pred(node)) return node
+        for (const c of node.children || []) { const hit = findDeep39(c, pred); if (hit) return hit }
+        return null
+    }
+    requests.length = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: [
+            { month: 11, proposal: { startsOn: '2026-11-06', endsOn: '2026-11-19', rejectedCandidates: [] }, calendar: { complete: true, message: 'ok', sources: [] },
+              run: { id: 16, label: 'BQ 2026-11', startsOn: '2026-11-06', endsOn: '2026-11-19', capacity: 10, status: 'draft' }, runExists: true },
+            { month: 12, proposal: { startsOn: '2026-12-04', endsOn: '2026-12-17', rejectedCandidates: [] }, calendar: { complete: true, message: 'ok', sources: [] }, run: null, runExists: false },
+        ] }) }
+    }
+    const z39Form = { fields: { proposalYear: '2026' }, matches: s => s === 'form[data-year-proposal-form]' }
+    await fire('submit', { target: z39Form, preventDefault() {} })
+    assert.ok(requests.some(r => String(r.url).includes('/api/proposals/year?year=2026')), 'Z39: Jahr 2026 wird ohne manuelles Prüfen geladen')
+    const z39rows = yearProposalRows.children
+    assert.equal(z39rows.length, 2, 'Z39: Tabelle ist sofort befuellt (keine leere Tabelle)')
+    const z39runRow = z39rows[0]
+    assert.match(z39runRow.children[1].textContent, /BQ 2026-11/, 'Z39: Run-Zeile initial sichtbar')
+    assert.ok(findDeep39(z39runRow, n => n.dataset && n.dataset.runEdit === '16'), 'Z39: Run-Zeile mit Edit-Button (Run 16)')
+    assert.ok(findDeep39(z39rows[1], n => n.dataset && n.dataset.yearAccept !== undefined), 'Z39: freier Monat mit Uebernehmen-Button')
+    assert.match(yearProposalStatus.textContent, /Jahresvorschau 2026 mit 2 Monaten erstellt\./, 'Z39: Status nach Auto-Load gesetzt')
+    assert.ok(!/Noch keine Jahresvorschau erstellt/.test(yearProposalStatus.textContent), 'Z39: Platzhalter „Noch keine…“ nach Laden ersetzt')
+
+    console.log('Z39 integrierte Jahresübersicht + Auto-Load JS contracts passed')
+}
+
+// ---------- Z40: keine Run-Karten mehr, Jahrestabelle einzige Darstellung; Default-Tab „Durchläufe“ ----------
+{
+    // Template: keine Run-Karten, Overlays zentral, Edit nur JS-seitig in der Tabellenzeile
+    assert.ok(!template.includes('<article class="bq-run">'), 'Z40: Run-Karten (article.bq-run) noch im Template')
+    assert.ok(!/data-run-edit="<\?php/.test(template), 'Z40: data-run-edit noch serverseitig im Template')
+    assert.match(template, /<div class="bq-run-overlays">/, 'Z40: zentraler Run-Overlays-Container fehlt')
+    assert.ok(!template.includes('<div class="bq-run-overlays" hidden>'), 'Z42: Overlays-Container hidden — Overlay waere trotz hidden=false unsichtbar')
+    assert.match(template, /data-run-overlay="<\?php[\s\S]{0,80}?role="dialog"/, 'Z40: Run-Overlays mit role=dialog fehlen')
+    assert.ok(template.includes('id="bq-year-overview"') && template.includes('id="bq-year-proposal-rows"'), 'Z40: Jahresübersicht mit Jahrestabelle fehlt')
+    // Default-Tab: Runs-Panel ohne unbedingtes hidden, Tab runs aria-selected aus activeTab
+    assert.doesNotMatch(template, /id="bq-panel-runs"[^>]*hidden(?![\s\S]*?activeTab)/, 'Z40: Runs-Panel darf nicht default-hidden sein')
+    assert.match(template, /id="bq-tab-runs"[^>]*aria-selected="<\?php p\(\$activeTab === 'runs'/, 'Z40: Tab runs aria-selected aus activeTab')
+    // PageController: Default-Tab runs
+    assert.ok(pageController.includes("in_array('runs', $allowed, true)"), 'Z40: PageController Default-Tab runs fehlt')
+    assert.ok(pageController.includes("getParam('tab', '')"), 'Z40: ?tab=-Parameter fuer Direktlinks fehlt')
+
+    // Script: Edit-Button wird in der Run-Zeile gerendert und oeffnet das Run-Overlay
+    assert.match(script, /dataset\.runEdit = String\(run\.id\)/, 'Z40: main.js rendert data-run-edit in der Run-Zeile')
+    assert.match(script, /closest\?\.\('\[data-run-edit\]'\)/, 'Z40: Click-Handler loest data-run-edit auf')
+    assert.match(script, /\[data-run-overlay="/, 'Z40: Overlay-Oeffnung ueber [data-run-overlay="<id>"]')
+
+    // Funktional: Jahrestabelle rendert Run-Zeile mit Edit-Button (keine Karten involviert)
+    const findDeep40 = (node, pred) => {
+        if (!node || typeof node !== 'object') return null
+        if (pred(node)) return node
+        for (const c of node.children || []) { const hit = findDeep40(c, pred); if (hit) return hit }
+        return null
+    }
+    requests.length = 0
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: [
+            { month: 11, proposal: { startsOn: '2026-11-06', endsOn: '2026-11-19', rejectedCandidates: [] }, calendar: { complete: true, message: 'ok', sources: [] },
+              run: { id: 16, label: 'BQ 2026-11', startsOn: '2026-11-06', endsOn: '2026-11-19', capacity: 10, status: 'draft' }, runExists: true },
+        ] }) }
+    }
+    const z40Form = { fields: { proposalYear: '2026' }, matches: s => s === 'form[data-year-proposal-form]' }
+    await fire('submit', { target: z40Form, preventDefault() {} })
+    const z40rows = yearProposalRows.children
+    assert.equal(z40rows.length, 1, 'Z40: Jahrestabelle rendert Run-Zeile')
+    const z40edit = findDeep40(z40rows[0], n => n.dataset && n.dataset.runEdit === '16')
+    assert.ok(z40edit, 'Z40: Run-Zeile enthaelt Edit-Button mit Run-ID 16 (Edit nur ueber Tabellenzeile)')
+    assert.ok(!findDeep40(z40rows[0], n => n.dataset && n.dataset.yearAccept !== undefined), 'Z40: Run-Zeile ohne Uebernehmen-Button')
+    // Edit-Klick oeffnet Run-Overlay
+    const origQ40 = app.querySelector.bind(app)
+    const z40Overlay = { hidden: true, querySelector: () => ({ focus() {} }) }
+    app.querySelector = sel => (sel === '[data-run-overlay="16"]' ? z40Overlay : origQ40(sel))
+    z40edit.closest = sel => (sel === '[data-run-edit]' ? z40edit : null)
+    await fire('click', { target: z40edit, preventDefault() {} })
+    assert.equal(z40Overlay.hidden, false, 'Z40: Edit aus Tabellenzeile oeffnet Run-Overlay 16')
+    app.querySelector = origQ40
+
+    console.log('Z40 keine Run-Karten + Default-Tab Durchläufe JS contracts passed')
+}
+
+// ---------- Z41: gewaehltes Jahr (?year=) bleibt nach accept/Reload erhalten ----------
+{
+    // Script-/Controller-Vertraege
+    assert.match(script, /url\.searchParams\.set\('year', String\(year\)\)/, 'Z41: Jahr wird in die URL geschrieben (?year=)')
+    assert.match(script, /searchParams\.get\('year'\)/, 'Z41: Auto-Load respektiert ?year= aus der URL')
+    assert.ok(pageController.includes("getParam('year', 0)"), 'Z41: PageController liest ?year=')
+    assert.ok(pageController.includes('requestedYear'), 'Z41: PageController validiert ?year= via requestedYear()')
+
+    // history-Stub
+    const historyCalls = []
+    globalThis.history = { replaceState: (s, t, u) => { historyCalls.push(String(u)) } }
+    globalThis.location.href = 'https://nextcloud-dev.ddev.site/index.php/apps/flzbqplanung/'
+
+    // (a) Jahres-Submit 2027 schreibt ?year=2027 in die URL
+    requests.length = 0
+    historyCalls.length = 0
+    globalThis.fetch = async (url, options) => { requests.push({ url, options }); return { ok: true, json: async () => ({ data: [] }) } }
+    const z41Form = { fields: { proposalYear: '2027' }, matches: s => s === 'form[data-year-proposal-form]' }
+    await fire('submit', { target: z41Form, preventDefault() {} })
+    assert.ok(requests.some(r => String(r.url).includes('/api/proposals/year?year=2027')), 'Z41: Jahresdaten 2027 geladen')
+    assert.ok(historyCalls.some(u => u.includes('year=2027')), 'Z41: nach Jahres-Submit steht ?year=2027 in der URL, got ' + JSON.stringify(historyCalls))
+
+    // (b) accept schreibt das Jahr des Buttons in die URL, bevor der Reload feuert
+    requests.length = 0
+    historyCalls.length = 0
+    const reloadsBefore41 = reloads
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, json: async () => ({ data: { created: true, run: { id: 18, label: 'BQ 2027-04' } } }) }
+    }
+    const acceptBtn41 = { dataset: { yearAccept: '', year: '2027', month: '4' }, disabled: false, closest: sel => (String(sel).includes('data-year-accept') ? acceptBtn41 : null) }
+    await fire('click', { target: acceptBtn41, preventDefault() {} })
+    // Z49: accept laeuft ueber das Vorlagen-Overlay — erst Confirm schickt den Request
+    assert.equal(acceptOverlayStub.hidden, false, 'Z41/Z49: Klick oeffnet Vorlagen-Overlay')
+    assert.ok(!requests.some(r => String(r.url).includes('/api/proposals/2027/4/accept')), 'Z41/Z49: noch kein accept-Request vor Confirm')
+    acceptOverlayStub.hidden = true
+    await fire('click', { target: acceptBtn41, preventDefault() {} })
+    await Promise.all(acceptConfirmListeners.map(cb => cb({ preventDefault() {} })))
+    await new Promise(r => setTimeout(r, 20))
+    assert.ok(requests.some(r => String(r.url).includes('/api/proposals/2027/4/accept')), 'Z41: accept-Request 2027/4 fehlt (nach Overlay-Confirm)')
+    assert.ok(historyCalls.some(u => u.includes('year=2027')), 'Z41: accept schreibt ?year=2027 in die URL (vor dem Reload), got ' + JSON.stringify(historyCalls))
+    await new Promise(r => setTimeout(r, 1400))
+    assert.ok(reloads > reloadsBefore41, 'Z41: nach accept wird Reload ausgeloest — URL traegt zu diesem Zeitpunkt ?year=2027')
+    delete globalThis.history
+
+    console.log('Z41 Jahr bleibt nach accept/Reload erhalten JS contracts passed')
+}
+
+// ---------- Z42: Edit-Button (data-run-edit) in JS-gerenderter Run-Zeile oeffnet sichtbares Overlay ----------
+{
+    // Script-Vertraege
+    assert.match(script, /let ancestor = overlay\.parentElement/, 'Z42: openOverlayEl hebt hidden-Ancestors nicht auf')
+    assert.match(script, /if \(ancestor\.hidden[\s\S]{0,120}?ancestor\.hidden = false/, 'Z42: ancestor.hidden=false fehlt (Z43: [data-run-editor] ausgenommen)')
+    assert.match(script, /closest\?\.\('\[data-run-edit\]'\)/, 'Z42: Delegation auf data-run-edit fehlt')
+    assert.ok(!template.includes('<div class="bq-run-overlays" hidden>'), 'Z42: Overlays-Container hidden im Template')
+
+    const findDeep42 = (node, pred) => {
+        if (!node || typeof node !== 'object') return null
+        if (pred(node)) return node
+        for (const c of node.children || []) { const hit = findDeep42(c, pred); if (hit) return hit }
+        return null
+    }
+    const renderYear = async () => {
+        globalThis.fetch = async (url, options) => {
+            requests.push({ url, options })
+            return { ok: true, json: async () => ({ data: [
+                { month: 11, proposal: { startsOn: '2026-11-06', endsOn: '2026-11-19', rejectedCandidates: [] }, calendar: { complete: true, message: 'ok', sources: [] },
+                  run: { id: 16, label: 'BQ 2026-11', startsOn: '2026-11-06', endsOn: '2026-11-19', capacity: 10, status: 'draft' }, runExists: true },
+            ] }) }
+        }
+        const f = { fields: { proposalYear: '2026' }, matches: s => s === 'form[data-year-proposal-form]' }
+        await fire('submit', { target: f, preventDefault() {} })
+    }
+
+    // Overlay-Stub mit verstecktem Ancestor (wie der alte bq-run-overlays[hidden]-Container)
+    const z42Container = { hidden: true, parentElement: null }
+    const z42Overlay = { hidden: true, parentElement: z42Container, querySelector: () => ({ focus() {} }) }
+    const origQ42 = app.querySelector.bind(app)
+    app.querySelector = sel => (sel === '[data-run-overlay="16"]' ? z42Overlay : origQ42(sel))
+
+    // (a) erstes Render: Klick auf Edit-Button in der Run-Zeile -> Overlay sichtbar (hidden=false UND Ancestor aufgeklappt)
+    await renderYear()
+    const row42 = yearProposalRows.children[0]
+    const edit42 = findDeep42(row42, n => n.dataset && n.dataset.runEdit === '16')
+    assert.ok(edit42, 'Z42: Run-Zeile enthaelt keinen Edit-Button')
+    edit42.closest = sel => (sel === '[data-run-edit]' ? edit42 : null)
+    await fire('click', { target: edit42, preventDefault() {} })
+    assert.equal(z42Overlay.hidden, false, 'Z42: Overlay hidden=false nach Klick auf data-run-edit')
+    assert.equal(z42Container.hidden, false, 'Z42: versteckter Ancestor-Container wird aufgehoben (Overlay sonst unsichtbar)')
+
+    // (b) nach erneutem Render der Tabelle (requestSubmit) funktioniert der Klick weiterhin
+    z42Overlay.hidden = true
+    z42Container.hidden = true
+    await renderYear()
+    const row42b = yearProposalRows.children[0]
+    const edit42b = findDeep42(row42b, n => n.dataset && n.dataset.runEdit === '16')
+    assert.ok(edit42b, 'Z42: nach Re-Render fehlt der Edit-Button')
+    edit42b.closest = sel => (sel === '[data-run-edit]' ? edit42b : null)
+    await fire('click', { target: edit42b, preventDefault() {} })
+    assert.equal(z42Overlay.hidden, false, 'Z42: nach erneutem Tabellen-Render oeffnet der Edit-Button das Overlay weiterhin')
+    app.querySelector = origQ42
+
+    console.log('Z42 Edit-Button in Run-Zeile oeffnet Overlay JS contracts passed')
+}
+
+// ---------- Z45.2: Dozent pro Modul (Vorlagen-Planer UND Run-Editor) ----------
+{
+    // Template: beide Planer-Dialoge haben Dozent-Select (name=lecturerId) — Z46 ohne extern-Freitext
+    const dialogs = template.match(/<div[^>]*data-planer-dialog[\s\S]*?<\/form>/g) || []
+    assert.ok(dialogs.length >= 2, 'Z45.2: mindestens zwei Planer-Dialoge (Vorlagen + Run) erwartet')
+    for (const dlg of dialogs) {
+        assert.match(dlg, /<select[\s\S]{0,300}?name="lecturerId"/, 'Z45.2: Planer-Dialog braucht Dozent-Select name=lecturerId')
+        assert.ok(!/name="lecturerExternal"/.test(dlg), 'Z46: Planer-Dialog ohne extern-Freitext-Input')
+        assert.match(dlg, /Keine Dozentin/, 'Z45.2: Select braucht Option "Keine Dozentin"')
+    }
+    // Chips: data-lecturer-id / data-lecturer-external + Label-Span im Block
+    assert.match(template, /data-lecturer-id="<\?php p\(\(string\)\(\$planModule\['lecturerId'\]/, 'Z45.2: Run-Block-Chip braucht data-lecturer-id')
+    assert.match(template, /data-lecturer-external="<\?php/, 'Z45.2: Chips brauchen data-lecturer-external')
+    assert.match(template, /class="bq-planer-module-lecturer" data-planer-lecturer/, 'Z45.2: Block rendert Dozentinnen-Label-Span')
+    assert.match(template, /data-lecturer-labels='/, 'Z45.2: App-Root traegt data-lecturer-labels (id=>Label-Map)')
+
+    // JS: buildPlanerChip fuehrt Dozent am Chip, setChipLecturer rendert Label
+    assert.match(script, /chip\.dataset\.lecturerId = module\.lecturerId/, 'Z45.2: buildPlanerChip setzt dataset.lecturerId')
+    assert.match(script, /chip\.dataset\.lecturerExternal = module\.lecturerExternal/, 'Z45.2: buildPlanerChip setzt dataset.lecturerExternal')
+    assert.match(script, /const setChipLecturer = \(chip\)/, 'Z45.2: setChipLecturer aktualisiert das Label im Chip')
+    assert.match(script, /line\.append\(titleRow, timeLabel\)/, 'Z45.2: Titel-Zeile (titlerow mit Dozent-Label) vor Zeit-Zeile')
+    // applyServerModule uebernimmt Dozent aus Server-Antwort
+    assert.match(script, /serverModule\.lecturerId !== undefined\) chip\.dataset\.lecturerId/, 'Z45.2: applyServerModule uebernimmt lecturerId')
+    // Dialog-Praebefuellung im Edit-Modus
+    assert.match(script, /form\.querySelector\('\[name="lecturerId"\]'\)/, 'Z45.2: openPlanerDialogForEdit befuellt lecturerId-Select')
+    assert.ok(!/form\.querySelector\('\[name="lecturerExternal"\]'\)/.test(script), 'Z46: kein lecturerExternal-Praefill mehr')
+    // Submit-Payloads senden Dozent mit (Run flach + Template verschachtelt) — Z46 nur lecturerId
+    assert.match(script, /lecturerId,\s*\n\s*\}/, 'Z45.2/Z46: Run-Payload enthaelt lecturerId (ohne lecturerExternal)')
+    assert.match(script, /dayIndex: fd\.get\('dayIndex'\) \? Number\(fd\.get\('dayIndex'\)\) : null,\s*\n\s*lecturerId,\s*\n\s*\},/, 'Z46: Template-Payload (module) enthaelt lecturerId (ohne lecturerExternal)')
+    assert.ok(!/const lecturerExternal =/.test(script), 'Z46: kein lecturerExternal im Submit-Payload mehr')
+    // CSS: Dozentinnen-Label dezent in der Titel-Zeile
+    const css = await readFile(path.join(root, 'css/style.css'), 'utf8')
+    assert.match(css, /\.bq-planer-module-titlerow\s*\{[^}]*display:\s*flex/s, 'Z45.2: titlerow als Flex-Zeile')
+    assert.match(css, /\.bq-planer-module-lecturer\s*\{[^}]*ellipsis/s, 'Z45.2: Dozentinnen-Label mit Ellipsis')
+
+    console.log('Z45.2 Dozent pro Modul (PFK/extern) JS contracts passed')
+}
+
+// ---------- Z45.4: Haupt-PFK im Run-Editor waehlbar (preselektiert) ----------
+{
+    assert.match(template, /data-run-lead-form="<\?php/, 'Z45.4: Run-Editor hat Haupt-PFK-Form (data-run-lead-form)')
+    assert.match(template, /data-run-lead-select="<\?php/, 'Z45.4: Haupt-PFK-Select (data-run-lead-select)')
+    assert.match(template, /data-run-lead-current="<\?php/, 'Z45.4: Anzeige aktueller Haupt-PFK (data-run-lead-current)')
+    assert.match(template, /leadLecturerId.*\?\? 0\) === \(int\)\$lecturer\['id'\]\)\: \?> selected/s, 'Z45.4: Option der aktuellen Haupt-PFK ist preselektiert')
+    assert.match(template, /\/lead-lecturer/, 'Z45.4: POST-Endpunkt lead-lecturer verdrahtet')
+    console.log('Z45.4 Haupt-PFK im Run-Editor JS contracts passed')
+}
+
+// ---------- Z46: einheitliches Dozentinnen-Dropdown (lead-Marker + externe Dozentinnen, kein Freitext) ----------
+{
+    // Template: beide Planer-Dialoge — einzelnes Select mit value="lead" + externen Optionen
+    const dialogs = template.match(/<div[^>]*data-planer-dialog[\s\S]*?<\/form>/g) || []
+    assert.ok(dialogs.length >= 2, 'Z46: mindestens zwei Planer-Dialoge erwartet')
+    for (const dlg of dialogs) {
+        assert.match(dlg, /<select[\s\S]{0,300}?name="lecturerId"[\s\S]{0,60}?data-planer-lecturer-select/, 'Z46: einzelnes Dozentinnen-Select mit data-planer-lecturer-select')
+        assert.match(dlg, /<option value="lead">[\s\S]{0,120}?Verantwortliche PFK/, 'Z46: Option "Verantwortliche PFK" mit value=lead (Sammel-Marker)')
+        assert.match(dlg, /<option value="">[\s\S]{0,60}?Keine Dozentin/, 'Z46: Option "Keine Dozentin" mit value=""')
+        assert.ok(!/name="lecturerExternal"/.test(dlg), 'Z46: kein Freitext-Input lecturerExternal im Dialog')
+        assert.match(dlg, /\$externalLecturers as \$lecturer/, 'Z46: externe Dozentinnen als Optionen')
+    }
+    // Chips tragen den Dozentinnen-Modus (lead-Marker) mit
+    assert.match(template, /data-lecturer-mode="<\?php p\(\(string\)\(\$planModule\['lecturerMode'\]/, 'Z46: Run-Block-Chip traegt data-lecturer-mode')
+    assert.match(template, /data-lecturer-mode="<\?php p\(\(string\)\(\$module\['lecturerMode'\]/, 'Z46: Vorlagen-Pool-Chip traegt data-lecturer-mode')
+        assert.match(template, /\(\$module\['lecturerMode'\] \?\? ''\) === 'lead'/, 'Z46: Template erkennt lead-Marker')
+        assert.match(template, /return \$l->t\('Verantwortliche PFK'\)/, 'Z46: Template rendert lead-Marker als "Verantwortliche PFK"')
+        assert.match(template, /\$leadId = \(int\)\(\$module\['lecturerId'\] \?\? 0\);\s*\n\s*if \(\$leadId > 0 && isset\(\$lecturersById\[\$leadId\]\)\) \{\s*\n\s*return \$lecturerLabel\(\$lecturersById\[\$leadId\]\)/, 'Z46: Run-Chip mit lead-Marker + aufgelöster lecturerId zeigt PFK-Namen')
+
+    // JS: Payload sendet lecturerId als String ('lead' oder externe id), ohne lecturerExternal
+    assert.match(script, /const lecturerIdRaw = String\(fd\.get\('lecturerId'\) \|\| ''\)\.trim\(\)/, 'Z46: Submit liest lecturerId als String')
+    assert.match(script, /const lecturerId = lecturerIdRaw === '' \? null : lecturerIdRaw/, 'Z46: lecturerId bleibt String (lead) im Payload')
+    assert.ok(!/const lecturerExternal =/.test(script), 'Z46: kein lecturerExternal im Submit-Payload')
+    // Praefill mappt den gespeicherten lead-Marker auf value=lead
+    assert.match(script, /ds\.lecturerMode \|\| ''\) === 'lead'\) lecturerSelect\.value = 'lead'/, 'Z46: Praefill setzt value=lead bei lecturerMode=lead')
+    // Chip-Label: lead-Marker ohne konkrete id zeigt "Verantwortliche PFK"
+    assert.match(script, /chip\.dataset\.lecturerMode === 'lead'/, 'Z46: setChipLecturer erkennt lead-Marker')
+    assert.match(script, /chip\.dataset\.lecturerMode = module\.lecturerMode/, 'Z46: buildPlanerChip uebernimmt lecturerMode')
+    // Generischer Form-Handler: lecturerId nur numerisch konvertieren wenn numerisch (lead bleibt String)
+    assert.match(script, /!Number\.isNaN\(Number\(payload\.lecturerId\)\)\)/, 'Z46: numerische lecturerId-Konvertierung nur bei numerischem Wert')
+    assert.ok(!/\['workdayCount'[^\]]*'lecturerId'/.test(script), 'Z46: lecturerId nicht mehr in der pauschalen Numeric-Liste')
+
+    console.log('Z46 einheitliches Dozentinnen-Dropdown (lead-Marker) JS contracts passed')
+}
+
+// ---------- Z47: Run-Editor ohne Legacy-Bereich unter dem Planer ----------
+{
+    // Run-Overlay-Region isolieren (zwischen bq-run-overlays und bq-planning-actions)
+    const start = template.indexOf('class="bq-run-overlays"')
+    const end = template.indexOf('bq-planning-actions')
+    assert.ok(start > -1 && end > start, 'Z47: Run-Overlays-Region nicht gefunden')
+    const region = template.slice(start, end)
+
+    assert.ok(!region.includes('<div class="bq-table-wrap">'), 'Z47: Legacy-Modul-Tabelle im Run-Overlay entfernt')
+    assert.ok(!region.includes('/modules/reorder'), 'Z47: reorder-Formulare im Run-Overlay entfernt')
+    assert.ok(!region.includes('class="bq-module-editor"'), 'Z47: "Modul bearbeiten"-Karten entfernt')
+    assert.ok(!region.includes('Änderungen speichern'), 'Z47: Legacy-Save-Button entfernt')
+    assert.ok(!region.includes('name="moduleKey"'), 'Z47: Legacy-Modulschlüssel-Formular entfernt')
+    assert.ok(!region.includes('/teaching-requests"'), 'Z47: teaching-requests-Formulare im Run-Overlay entfernt')
+
+    // Haupt-PFK-Form in der Kopfzeile (vor data-run-editor, neben data-close-overlay)
+    const posLead = region.indexOf('data-run-lead-form=')
+    const posEditor = region.indexOf('data-run-editor=')
+    const posClose = region.indexOf('data-close-overlay')
+    assert.ok(posLead > -1, 'Z47: data-run-lead-form fehlt')
+    assert.ok(posEditor > -1 && posLead < posEditor, 'Z47: PFK-Form muss in der Kopfzeile vor dem Run-Editor liegen')
+    assert.ok(posClose > -1 && Math.abs(posLead - posClose) < 3000, 'Z47: PFK-Form neben Schliessen-Button (Kopfzeile)')
+    assert.match(region, /data-run-lead-select="<\?php/, 'Z47: data-run-lead-select erhalten (Z45.4)')
+    assert.match(region, /data-run-lead-current="<\?php/, 'Z47: Aktuell-Anzeige data-run-lead-current erhalten (Z45.4)')
+
+    // Planer bleibt der einzige Modul-Weg
+    assert.match(region, /data-run-planer="<\?php/, 'Z47: data-run-planer bleibt im Run-Editor')
+    assert.match(region, /data-planer-dialog/, 'Z47: Planer-Edit-Dialog bleibt')
+    assert.ok(region.includes('data-planer-lecturer-select'), 'Z47: Dozentinnen-Dropdown im Run-Planer bleibt (Z46)')
+
+    // JS: keine toten Referenzen auf entfernte Legacy-Elemente
+    assert.ok(!/bq-module-editor/.test(script), 'Z47: main.js ohne bq-module-editor-Referenz')
+    assert.ok(!/modules\/reorder/.test(script), 'Z47: main.js ohne reorder-Referenz (Form lief generisch, kein Handler noetig)')
+
+    console.log('Z47 Run-Editor ohne Legacy-Bereich unter dem Planer JS contracts passed')
+}
+
+// ---------- Z48: Vorlagen-Wahl beim Erstellen (Anlageformular + Vorschlag uebernehmen) ----------
+{
+    // Anlageformular (Create-Overlay) enthaelt Vorlagen-Dropdown + "Leere Vorlage"
+    const createForm = /<form[^>]*id="bq-run-create-form"[\s\S]*?<\/form>/.exec(template)?.[0] || ''
+    assert.ok(createForm.length > 0, 'Z48: Anlageformular bq-run-create-form nicht gefunden')
+    assert.match(createForm, /<select[^>]*name="templateKey"[^>]*data-create-template-select/, 'Z48: Anlageformular hat Vorlagen-Select (name=templateKey)')
+    assert.match(createForm, /<option value="">[\s\S]{0,60}?Leere Vorlage/, 'Z48: Anlageformular bietet "Leere Vorlage" (value="")')
+    assert.match(createForm, /\$templateChoices/, 'Z48: Anlageformular listet alle Vorlagen (templateChoices)')
+
+    // Jahrestabelle: "Vorschlag uebernehmen" oeffnet Vorlagen-Auswahl (Popup) vor dem accept
+    assert.match(template, /data-accept-template-overlay/, 'Z48: Accept-Vorlagen-Popup (data-accept-template-overlay) fehlt')
+    assert.match(template, /data-accept-template-select/, 'Z48: Accept-Popup hat Vorlagen-Select')
+    assert.match(template, /data-accept-confirm/, 'Z48/Z49: Accept-Popup hat Annehmen-Button (data-accept-confirm)')
+    assert.match(template, /<option value="">[\s\S]{0,60}?Leere Vorlage/, 'Z48: Accept-Popup bietet "Leere Vorlage"')
+
+    // JS: accept-Handler oeffnet zuerst das Popup und sendet templateKey im accept-Request
+    assert.match(script, /\[data-proposal-accept\], \[data-year-accept\]/, 'Z48: accept-Handler vorhanden')
+    assert.match(script, /acceptTemplateOverlay\.hidden = false/, 'Z48: accept-Klick oeffnet Vorlagen-Popup (hidden=false vor POST)')
+    assert.match(script, /acceptTemplateOverlay\.hidden = false|data-accept-template-overlay["']?\)?\.hidden = false|acceptOverlay\.hidden = false/, 'Z48: Popup wird sichtbar (hidden=false)')
+    assert.match(script, /api\/proposals\/\$\{year\}\/\$\{month\}\/accept`[\s\S]{0,200}?JSON\.stringify\(\{[^}]*templateKey/, 'Z48: accept-POST sendet templateKey im Body')
+    // Vorschlag-Button (Anlageformular) liest die Vorlagen-Auswahl mit
+    assert.match(script, /querySelector\?\.\?\('\[name="templateKey"\]'\)|querySelector\('select\[name="templateKey"\]'\)|\[name="templateKey"\]/, 'Z48: proposal-create liest templateKey-Select im Formular')
+
+    console.log('Z48 Vorlagen-Wahl beim Erstellen (create + accept) JS contracts passed')
+}
+
+// ---------- Z49: Accept-Overlay (Vorlagenauswahl) — Annehmen/Abbrechen/ESC/x ----------
+{
+    // Template-Vertrag: echte Overlay-Dialog mit beiden Buttons
+    const ov = /<div class="bq-overlay" data-accept-template-overlay[\s\S]*?<\/div>\s*<\/div>/.exec(template)?.[0] || ''
+    assert.ok(ov.length > 0, 'Z49: Accept-Overlay fehlt im Template')
+    assert.match(ov, /role="dialog"/, 'Z49: Overlay hat role=dialog')
+    assert.match(ov, /aria-modal="true"/, 'Z49: Overlay aria-modal')
+    assert.match(ov, /aria-label="<\?php p\(\$l->t\('Vorlage für neuen Durchlauf wählen'\)\); \?>"/, 'Z49: Overlay aria-label')
+    assert.match(ov, /<select[^>]*name="templateKey"[^>]*data-accept-template-select/, 'Z49: Select mit Vorlagen + Leere Vorlage')
+    assert.match(ov, /<option value="">[\s\S]{0,60}?Leere Vorlage/, 'Z49: Option "Leere Vorlage" (value="")')
+    assert.match(ov, /<button type="button" class="primary" data-accept-confirm>/, 'Z49: primary Annehmen-Button (data-accept-confirm)')
+    assert.match(ov, /data-accept-confirm[\s\S]{0,80}?Annehmen/, 'Z49: Annehmen-Button heisst "Annehmen"')
+    assert.match(ov, /<button type="button" data-accept-cancel>[\s\S]{0,60}?Abbrechen/, 'Z49: Abbrechen-Button (data-accept-cancel)')
+    assert.match(ov, /data-close-overlay/, 'Z49: Close-x (data-close-overlay) vorhanden')
+
+    // Script-Vertrag: Cancel schliesst ohne Request, ESC global, initialer Fokus auf Confirm
+    assert.match(script, /acceptTemplateCancel\?\.addEventListener\('click'[\s\S]{0,120}?acceptTemplateOverlay\.hidden = true/, 'Z49: Abbrechen schliesst Overlay (hidden=true) ohne Request')
+    assert.match(script, /event\.key === 'Escape'[\s\S]{0,120}?closeOverlayEl\(open\)/, 'Z49: ESC schliesst offenes Overlay')
+    assert.match(script, /acceptTemplateConfirm\?\.focus\?\.\(\)/, 'Z49: initialer Fokus auf Annehmen-Button')
+    assert.match(script, /closeBtn\.closest\?\.\('\[data-overlay\],\[data-run-overlay\],\[data-accept-template-overlay\]'\)/, 'Z49: × (data-close-overlay) schliesst auch das Accept-Overlay')
+
+    // Funktional: Uses die Harness-Stubs (acceptOverlayStub etc., vor main.js-Import verdrahtet)
+    const acceptOverlay = acceptOverlayStub
+    const acceptSelect = acceptSelectStub
+    acceptOverlay.hidden = true
+    acceptOverlay.dataset = {}
+    const confirmListeners = acceptConfirmListeners
+    const cancelListeners = acceptCancelListeners
+    const yearAcceptBtn = { dataset: { yearAccept: '', year: '2027', month: '6' }, closest: sel => (sel === '[data-proposal-accept], [data-year-accept]' ? yearAcceptBtn : null) }
+
+    // 1) Klick "Vorschlag uebernehmen" oeffnet Overlay, sendet noch keinen Request, Fokus auf Annehmen
+    const reqBefore = requests.length
+    await fire('click', { target: yearAcceptBtn, preventDefault() {} })
+    assert.equal(acceptOverlay.hidden, false, 'Z49: Klick auf Vorschlag uebernehmen oeffnet Overlay')
+    assert.equal(acceptOverlay.dataset.year, '2027', 'Z49: Jahr im Overlay gespeichert')
+    assert.equal(acceptOverlay.dataset.month, '6', 'Z49: Monat im Overlay gespeichert')
+    assert.equal(requests.length, reqBefore, 'Z49: Oeffnen sendet keinen accept-Request')
+    assert.equal(acceptConfirmStub.focused, true, 'Z49: initialer Fokus auf Annehmen-Button')
+
+    // 2) Abbrechen -> nur schliessen, kein Request
+    await Promise.all(cancelListeners.map(cb => cb({ preventDefault() {} })))
+    assert.equal(acceptOverlay.hidden, true, 'Z49: Abbrechen schliesst Overlay')
+    assert.equal(requests.length, reqBefore, 'Z49: Abbrechen sendet keinen accept-Request')
+
+    // 3) ESC -> nur schliessen, kein Request
+    await fire('click', { target: yearAcceptBtn, preventDefault() {} })
+    assert.equal(acceptOverlay.hidden, false, 'Z49: Overlay wieder geoeffnet')
+    await fire('keydown', { key: 'Escape', target: app, preventDefault() {} })
+    assert.equal(acceptOverlay.hidden, true, 'Z49: ESC schliesst Overlay')
+    assert.equal(requests.length, reqBefore, 'Z49: ESC sendet keinen accept-Request')
+
+    // 4) Annehmen mit Auswahl 'central' -> accept-Request mit templateKey, Overlay zu
+    await fire('click', { target: yearAcceptBtn, preventDefault() {} })
+    acceptSelect.value = 'central'
+    await Promise.all(confirmListeners.map(cb => cb({ preventDefault() {} })))
+    await new Promise(r => setTimeout(r, 20))
+    const acceptReq = requests.slice(reqBefore).find(r => String(r.url).includes('/api/proposals/2027/6/accept'))
+    assert.ok(acceptReq, 'Z49: Annehmen sendet POST accept fuer 2027/6')
+    assert.equal(acceptReq?.options?.method, 'POST', 'Z49: accept ist POST')
+    assert.ok(String(acceptReq?.options?.body || '').includes('"templateKey":"central"'), 'Z49: accept-Body enthaelt templateKey=central')
+    assert.equal(acceptOverlay.hidden, true, 'Z49: Overlay nach Annehmen geschlossen')
+
+    // 5) Annehmen mit "Leere Vorlage" (value='') -> templateKey:""
+    const reqBefore2 = requests.length
+    await fire('click', { target: yearAcceptBtn, preventDefault() {} })
+    acceptSelect.value = ''
+    await Promise.all(confirmListeners.map(cb => cb({ preventDefault() {} })))
+    await new Promise(r => setTimeout(r, 20))
+    const acceptReq2 = requests.slice(reqBefore2).find(r => String(r.url).includes('/api/proposals/2027/6/accept'))
+    assert.ok(acceptReq2 && String(acceptReq2.options?.body || '').includes('"templateKey":""'), 'Z49: Leere Vorlage sendet templateKey=""')
+
+    console.log('Z49 Accept-Overlay (Annehmen/Abbrechen/ESC/x) JS contracts passed')
+}
+
+// ---------- Z50: Durchlauf löschen im Run-Overlay (confirmDestructive + DELETE /api/runs/{id}) ----------
+{
+    // (a) Template-Vertrag: Lösch-Button in der Kopfzeile jedes Run-Overlays + data-run-end am Overlay
+    const overlayMatches = template.match(/data-run-overlay="[^"]*"[\s\S]{0,300}?data-run-end="[^"]*"/g) || []
+    assert.ok(overlayMatches.length > 0, 'Z50: Run-Overlay traegt data-run-end (Zeitraum für Archiv-Entscheid)')
+    const delBtns = template.match(/data-run-delete="[^"]*"/g) || []
+    assert.ok(delBtns.length > 0, 'Z50: Lösch-Button (data-run-delete) im Run-Overlay fehlt')
+    assert.match(template, /data-run-delete="<\?php p\(\(string\)\$run\['id'\]\); \?>"[\s\S]{0,200}?aria-label="<\?php p\(\$l->t\('Durchlauf löschen'\)\); \?>"/, 'Z50: Button mit aria-label "Durchlauf löschen"')
+    assert.match(template, /data-run-delete[\s\S]{0,400}?icon icon-delete/, 'Z50: Button nutzt icon-delete')
+    assert.match(template, /bq-run-overlay-head[\s\S]{0,600}?data-run-delete/, 'Z50: Lösch-Button sitzt in der Kopfzeile (bq-run-overlay-head)')
+
+    // (b) Script-Vertrag: Handler, confirmDestructive, DELETE-Request, Reload
+    assert.match(script, /closest\?\.\('\[data-run-delete\]'\)/, 'Z50: Klick-Handler auf [data-run-delete] fehlt')
+    assert.match(script, /confirmDestructive\(message, heading/, 'Z50: Nachfrage via OC.dialogs.confirmDestructive')
+    assert.match(script, /api\/runs\/\$\{runId\}`[\s\S]{0,200}?method: 'DELETE'/, 'Z50: DELETE /api/runs/{id} mit requesttoken')
+    assert.match(script, /requesttoken: OC\.requestToken[\s\S]{0,400}?DELETE|method: 'DELETE'[\s\S]{0,80}?requesttoken/, 'Z50: DELETE traegt CSRF requesttoken')
+    assert.match(script, /endsOn < todayStr/, 'Z50: Archiv-Entscheidung anhand Enddatum vs. heute')
+    assert.match(script, /location\.reload\(\)/, 'Z50: nach Löschen Reload der Jahrestabelle')
+
+    // (c) Funktional: Klick -> Dialog (kein Request), Abbrechen -> kein Request, Annehmen -> DELETE + Reload
+    const z50Dialogs = []
+    globalThis.OC.dialogs = {
+        YES_NO_BUTTONS: ['yes', 'no'],
+        confirmDestructive: (msg, heading, buttons, cb) => { z50Dialogs.push({ msg, heading, buttons, cb }) },
+    }
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, status: 200, json: async () => ({ data: { mode: 'deleted', changed: true } }) }
+    }
+    const overlayStub = { dataset: { runEnd: '2027-12-18' }, hidden: false }
+    const deleteBtn = {
+        dataset: { runDelete: '28', runLabel: 'BQ 2027-12' },
+        disabled: false,
+        closest: sel => (sel === '[data-run-delete]' ? deleteBtn : sel === '[data-run-overlay]' ? overlayStub : null),
+    }
+    const reqBefore = requests.length
+    const reloadsBefore = reloads
+    await fire('click', { target: deleteBtn, preventDefault() {} })
+    assert.equal(z50Dialogs.length, 1, 'Z50: Klick oeffnet genau einen confirmDestructive-Dialog')
+    assert.match(z50Dialogs[0].msg, /unwiderruflich gelöscht/, 'Z50: Zukunfts-Run -> Text "unwiderruflich gelöscht"')
+    assert.match(z50Dialogs[0].msg, /BQ 2027-12/, 'Z50: Dialogtext nennt den Durchlauf')
+    assert.equal(requests.length, reqBefore, 'Z50: vor Bestätigung kein DELETE-Request')
+
+    // Abbrechen (cb(false)) -> kein Request, kein Reload
+    await z50Dialogs[0].cb(false)
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(requests.length, reqBefore, 'Z50: Abbrechen sendet keinen Request')
+
+    // Annehmen (cb(true)) -> DELETE /api/runs/28, Overlay zu, Reload
+    await fire('click', { target: deleteBtn, preventDefault() {} })
+    assert.equal(z50Dialogs.length, 2, 'Z50: erneuter Klick oeffnet Dialog erneut')
+    await z50Dialogs[1].cb(true)
+    await new Promise(r => setTimeout(r, 500))
+    const delReq = requests.slice(reqBefore).find(r => String(r.url).includes('/api/runs/28'))
+    assert.ok(delReq, 'Z50: Annehmen sendet Request an /api/runs/28')
+    assert.equal(delReq?.options?.method, 'DELETE', 'Z50: Methode ist DELETE')
+    assert.ok(delReq?.options?.headers?.requesttoken, 'Z50: DELETE traegt requesttoken (CSRF)')
+    assert.equal(overlayStub.hidden, true, 'Z50: Overlay wird nach Löschen geschlossen')
+    assert.ok(reloads > reloadsBefore, 'Z50: nach Löschen wird die Seite neu geladen (Jahrestabelle)')
+
+    // (d) Archiv-Fall: Enddatum in der Vergangenheit -> Archiv-Text
+    const pastOverlay = { dataset: { runEnd: '2026-11-20' }, hidden: false }
+    const pastBtn = {
+        dataset: { runDelete: '16', runLabel: 'BQ 2026-11' },
+        disabled: false,
+        closest: sel => (sel === '[data-run-delete]' ? pastBtn : sel === '[data-run-overlay]' ? pastOverlay : null),
+    }
+    await fire('click', { target: pastBtn, preventDefault() {} })
+    const pastDialog = z50Dialogs[z50Dialogs.length - 1]
+    assert.match(pastDialog.msg, /archiviert/, 'Z50: Vergangenener Run -> Archiv-Text')
+    assert.match(pastDialog.msg, /Anmeldungen bleiben erhalten/, 'Z50: Archiv-Text nennt erhaltene Anmeldungen')
+
+    console.log('Z50 Run-Lösch-Button (confirmDestructive + DELETE) JS contracts passed')
+}
+
+// ---------- Z51: Dünne Sonntags-Marker im Run-Editor + Samstags-Highlight in beiden Planern ----------
+{
+    const runStart = template.indexOf('data-run-editor=')
+    const vorlagenStart = template.indexOf('bq-planer-card')
+    assert.ok(runStart > -1 && vorlagenStart > runStart, 'Z51: Planer-Bereiche im Template nicht lokalisierbar')
+    const runSection = template.slice(runStart, vorlagenStart)
+    const vorlagenSection = template.slice(vorlagenStart)
+
+    // 1) Sonntags-Marker im Run-Editor (wie im Vorlagen-Planer): dayIndex null, 44px, disabled
+    assert.match(runSection, /\$runColumns\[\] = \['weekday' => 7, 'dayIndex' => null,/, 'Z51: Run-Editor nimmt Sonntag als Marker (dayIndex null) auf')
+    assert.match(runSection, /\$runGridColumns[\s\S]{0,200}?44px[\s\S]{0,100}?140px/, 'Z51: Run-Grid — Sonntag 44px, Kurstage 140px')
+    assert.match(runSection, /bq-planer-day-sunday/, 'Z51: Run-Editor rendert bq-planer-day-sunday')
+    assert.match(runSection, /data-planer-disabled/, 'Z51: Run-Editor-Sonntags-Canvas disabled (kein Drop-Ziel)')
+    assert.match(runSection, /data-day-index="<\?php p\(\(string\)\(\$runInSpan \? \$runDayIndex : ''\)\); \?>"/, 'Z51: Sonntags-Canvas ohne day_index')
+
+    // 2) Samstags-Markierung in BEIDEN Planern: Klasse + data-day="sat" (Header + Tag + Canvas)
+    for (const [name, section] of [['Vorlagen', vorlagenSection], ['Run-Editor', runSection]]) {
+        assert.match(section, /bq-planer-day-saturday/, `Z51: ${name} traegt Klasse bq-planer-day-saturday`)
+        assert.ok((section.match(/data-day="sat"/g) || []).length >= 2, `Z51: ${name} traegt data-day="sat" (Header + Tag/Canvas)`)
+        assert.match(section, /\$isSaturday|\$runIsSaturday/, `Z51: ${name} berechnet Samstag (weekday 6)`)
+    }
+
+    // 3) CSS: Samstags-Tönung vorhanden, Sonntags-Regel bleibt
+    assert.match(css, /\.bq-planer-day-head\.bq-planer-day-saturday\s*\{[^}]*background:/, 'Z51: CSS — Samstag-Header mit Hintergrund')
+    assert.match(css, /\.bq-planer-day\.bq-planer-day-saturday\s*\{[^}]*background:/, 'Z51: CSS — Samstag-Tag mit Hintergrund')
+    assert.match(css, /\.bq-planer-day-saturday \.bq-planer-day-canvas/, 'Z51: CSS — Samstag-Canvas-Tönung')
+    assert.match(css, /\.bq-planer-day-sunday\s*\{/, 'Z51: CSS — Sonntags-Regel bleibt (dünn/grau)')
+
+    // 4) JS: Sonntags-Marker bleiben in beiden Scopes nicht belegbar
+    assert.match(script, /zone\.dataset\.planerDisabled !== '1'/, 'Z51: zoneOf/isDroppable schliesst Sonntags-Marker aus')
+
+    console.log('Z51 Sonntags-Marker (Run-Editor) + Samstag-Highlight (beide Planer) JS contracts passed')
+}
+
+// ---------- Z52: „Verantwortliche PFK festlegen" reagiert (kein Reload, Aktuell-Update) + Naming ----------
+{
+    // (a) Script-Vertrag: eigener Submit-Branch für data-run-lead-form
+    assert.match(script, /form\.matches\('form\[data-run-lead-form\]'\)/, 'Z52: Submit-Branch für data-run-lead-form fehlt')
+    assert.match(script, /data-run-lead-form[\s\S]{0,2500}?data-run-lead-current/, 'Z52: Branch aktualisiert die „Aktuell:"-Anzeige')
+    assert.match(script, /data-run-lead-form[\s\S]{0,2500}?requesttoken: OC\.requestToken/, 'Z52: Branch sendet requesttoken')
+    const branchMatch = /form\.matches\('form\[data-run-lead-form\]'\)([\s\S]{0,3000})/.exec(script)
+    assert.ok(branchMatch && !branchMatch[1].includes('location.reload()'), 'Z52: Branch darf nicht reloaden (Overlay klappt sonst zu)')
+
+    // (b) Naming: Template ohne sichtbare Haupt-PFK-Rohtexte, mit Verantwortliche-PFK-Label
+    const noComments = template.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    assert.doesNotMatch(noComments, /Haupt-PFK/, 'Z52: sichtbarer Rohtext „Haupt-PFK“ im Template')
+    assert.match(template, /Verantwortliche PFK festlegen/, 'Z52: Button heißt „Verantwortliche PFK festlegen“')
+    assert.doesNotMatch(script.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), /Haupt-PFK/, 'Z52: sichtbarer Rohtext „Haupt-PFK“ in main.js')
+
+    // (c) Funktional: Submit auf der Lead-Form -> POST /api/runs/29/lead-lecturer mit lecturerId+version,
+    //     KEIN Reload, „Aktuell:"-Span wird aktualisiert, Versions-Input aktualisiert
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        return { ok: true, status: 200, json: async () => ({ data: { id: 29, version: 12, leadLecturerId: 1 } }) }
+    }
+    const currentSpan = { textContent: 'Aktuell: alt' }
+    const versionInput = { value: '9' }
+    const selectStub = { value: '1', selectedOptions: [{ textContent: 'flz-demo-pfk-a' }] }
+    const submitBtn = { disabled: false }
+    const leadForm = {
+        dataset: { endpoint: '/api/runs/29/lead-lecturer', method: 'POST', runLeadForm: '29' },
+        fields: { lecturerId: '1', version: '9' },
+        matches: sel => sel === 'form[data-endpoint]' || sel === 'form[data-run-lead-form]',
+        hasAttribute: () => false,
+        querySelector: sel => (sel === 'select[name="lecturerId"]' ? selectStub : sel === 'input[name="version"]' ? versionInput : sel === 'button[type="submit"]' ? submitBtn : null),
+    }
+    // app.querySelector für [data-run-lead-current="29"] -> currentSpan
+    const origQuery = app.querySelector.bind(app)
+    app.querySelector = sel => (sel === '[data-run-lead-current="29"]' ? currentSpan : origQuery(sel))
+    const reqBefore = requests.length
+    const reloadsBefore = reloads
+    await fire('submit', { target: leadForm, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const leadReq = requests.slice(reqBefore).find(r => String(r.url).includes('/api/runs/29/lead-lecturer'))
+    assert.ok(leadReq, 'Z52: Submit sendet Request an /api/runs/29/lead-lecturer')
+    assert.equal(leadReq?.options?.method, 'POST', 'Z52: Methode POST')
+    assert.equal(leadReq?.options?.headers?.requesttoken, OC.requestToken, 'Z52: CSRF requesttoken im Header')
+    const body = JSON.parse(leadReq?.options?.body || '{}')
+    assert.equal(body.lecturerId, 1, 'Z52: lecturerId aus dem Dropdown im Body')
+    assert.equal(body.version, 9, 'Z52: version im Body')
+    assert.equal(reloads, reloadsBefore, 'Z52: KEIN Reload nach dem Speichern (Overlay bleibt offen)')
+    assert.match(currentSpan.textContent, /flz-demo-pfk-a/, 'Z52: „Aktuell:"-Anzeige wurde aktualisiert')
+    assert.equal(versionInput.value, '12', 'Z52: verstecktes Versionsfeld auf Server-Version aktualisiert')
+    assert.equal(submitBtn.disabled, false, 'Z52: Button nach dem Speichern wieder freigegeben')
+    app.querySelector = origQuery
+
+    console.log('Z52 Verantwortliche-PFK-Button + Naming JS contracts passed')
+}
+
+// ---------- Z53: Tab „Dozentinnen“ — keine Zuordnungstabelle, Übersicht mit BQ-Status pro Dozentin ----------
+{
+    // (a) Template-Vertrag: Zuordnungstabelle entfernt, Übersicht vorhanden
+    assert.doesNotMatch(template, /bq-lecturer-assignments/, 'Z53: Zuordnungstabelle darf nicht mehr gerendert werden')
+    assert.doesNotMatch(template, /Dozentinnen-Zuordnungen/, 'Z53: Überschrift „Dozentinnen-Zuordnungen“ entfernt')
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z53: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    assert.match(panel, /data-lecturer-overview="<\?php/, 'Z53: Übersicht-Zeilen mit data-lecturer-overview')
+    // Z55: data-planned/„Geplant“-Spaltenkopf entfallen (Status ueber Zuordnungs-Select Z54, siehe Z55-Block)
+    // Z58: data-requested/data-confirmed sind keine Tabellenspalten mehr (nur noch Info-Overlay)
+    const tbodyZ53 = panel.slice(panel.indexOf('<tbody>'), panel.indexOf('</tbody>'))
+    for (const col of ['data-requested', 'data-confirmed']) {
+        assert.doesNotMatch(tbodyZ53, new RegExp(col), `Z58: Spalte ${col} muss aus dem Tabellen-Body entfernt sein`)
+    }
+    // „Angefragt“/„Bestätigt“ bleiben als l10n-Keys im Info-Overlay + Zuordnungs-Select erhalten
+    for (const key of ['Angefragt', 'Bestätigt']) {
+        assert.ok(panel.includes(`$l->t('${key}')`), `Z53/Z58: Key „${key}“ fehlt (Info-Overlay/Select)`)
+    }
+    // Typ-Kennzeichen hausintern + interne PFK
+    assert.match(panel, /Extern \(hausintern\)/, 'Z53: Typ „Extern (hausintern)“ fehlt')
+    assert.match(panel, /Interne PFK/, 'Z53: Typ „Interne PFK“ fehlt')
+    assert.match(panel, /hausintern/, 'Z53: hausintern-Kennzeichen fehlt')
+    // Anlegen/Bearbeiten (Status) bleibt: Aufnahme-Formulare + Status-Form
+    assert.match(panel, /data-endpoint="\/api\/lecturers"[^>]*data-method="POST"/, 'Z53: Aufnahme-Formulare fehlen')
+    assert.match(panel, /\/status" data-method="POST"/, 'Z53: Status-Formular fehlt')
+    // Z61: Sektion „Externe Anfragen“ entfernt — Status läuft über die Zuordnungs-Selects (Z54/Z59)
+    assert.doesNotMatch(panel, /teaching-requests\//, 'Z61: Anfragen-Transitionen müssen aus dem Dozentinnen-Tab entfernt sein')
+    assert.doesNotMatch(panel, /bq-request/, 'Z61: Anfrage-Karten entfernt')
+    assert.match(panel, /data-assignment-status/, 'Z54/Z59: Zuordnungs-Selects bleiben als Status-Weg erhalten')
+
+    // (b) Service-Vertrag (PHP-seitig getestet): PageController liefert lecturerOverview
+    const pageController = await readFile(path.join(root, 'lib/Controller/PageController.php'), 'utf8')
+    assert.ok(pageController.includes("'lecturerOverview'"), 'Z53: PageController übergibt lecturerOverview')
+    assert.ok(pageController.includes('LecturerOverviewService'), 'Z53: PageController nutzt LecturerOverviewService')
+
+    console.log('Z53 Dozentinnen-Tab (Übersicht statt Zuordnungstabelle) JS contracts passed')
+}
+
+// ---------- Z54: Dozentinnen×BQ Status-Toggle (geplant/angefragt/eingebucht), Kommentar, Mail-Template ----------
+{
+    // (a) Template-Vertrag: Zuordnungs-Spalte im Dozentinnen-Panel + Mail-Template in den Einstellungen
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z54: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    assert.match(panel, /data-assignment-run="<\?php/, 'Z54: Run-Bezug pro Zuordnung fehlt')
+    assert.match(panel, /data-assignment-status/, 'Z54: Status-Select pro Dozentin×BQ fehlt')
+    assert.match(panel, /data-assignment-comment/, 'Z54: Kommentarfeld pro Dozentin×BQ fehlt')
+    assert.match(panel, /data-assignment-mail/, 'Z54: Anfragen/Mailto-Button fehlt')
+    assert.match(panel, /value="requested"/, 'Z54: Option „Angefragt" (requested) fehlt im Status-Select')
+    assert.match(panel, /value="confirmed"/, 'Z54: Option „Eingebucht" (confirmed) fehlt im Status-Select')
+    assert.match(panel, /value="planned"/, 'Z54: Option „Geplant" fehlt im Status-Select')
+    for (const key of ["'Zuordnung'", "'Kommentar'", "'Anfragen'", "'Eingebucht'"]) {
+        assert.ok(panel.includes(`$l->t(${key})`), `Z54: l10n-Key ${key} fehlt im Panel`)
+    }
+    // Z63: Mail-Template im eigenen Tab „Mailvorlagen“ (RTE), nicht mehr in den Einstellungen
+    const mailStart = template.indexOf('id="bq-panel-mailtemplates"')
+    assert.ok(mailStart > -1, 'Z63: Mailvorlagen-Panel fehlt')
+    const mailPanel = template.slice(mailStart)
+    assert.match(mailPanel, /name="mailTemplate"/, 'Z63: Mail-Template-Feld (RTE) im Mailvorlagen-Tab fehlt')
+    assert.match(mailPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z63: breiter RTE fehlt')
+    assert.match(mailPanel, /\{dozentin\}/, 'Z54/Z63: Platzhalter {dozentin} dokumentiert')
+    assert.match(mailPanel, /\{termine\}/, 'Z54/Z63: Platzhalter {termine} dokumentiert')
+    assert.match(mailPanel, /\{kontakt\}/, 'Z54/Z63: Platzhalter {kontakt} dokumentiert')
+
+    // (b) Script-Vertrag: Assignment-Endpoint + Mailto-Build mit Platzhaltern
+    assert.match(script, /\/assignment/, 'Z54: JS nutzt den Assignment-Endpunkt')
+    assert.match(script, /data-assignment-status/, 'Z54: JS behandelt Status-Select')
+    assert.match(script, /data-assignment-comment/, 'Z54: JS behandelt Kommentarfeld')
+    assert.match(script, /data-assignment-mail/, 'Z54: JS behandelt Anfragen/Mailto-Button')
+    assert.match(script, /mailto:/, 'Z54/Z63: JS baut mailto:-Link aus dem Compose-Overlay')
+    assert.match(script, /api\/mail-preview/, 'Z63: Mail-Preview wird serverseitig gerendert (/api/mail-preview)')
+    assert.match(script, /data-assignment-select/, 'Z63: Mehrfachauswahl ueber Checkboxen (data-assignment-select)')
+    assert.match(script, /data-mail-compose/, 'Z63: Compose-Overlay mit editierbarem Mailtext')
+    assert.match(script, /modules\/assignment/, 'Z63: eine Anfrage ueber mehrere Module (pluraler Endpunkt)')
+
+    // (c) funktional: change am Status-Select sendet POST /api/runs/<id>/assignment mit lecturerId/status/comment
+    const commentInput = { value: 'Verschiebungswunsch: nur vormittags' }
+    const statusSelect = {
+        value: 'confirmed',
+        dataset: { assignmentStatus: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-status]') return statusSelect
+            if (sel === '[data-assignment-row]') return assignmentRow
+            if (sel === 'tr[data-lecturer-overview]') return lecturerRow
+            return null
+        },
+    }
+    const assignmentRow = {
+        dataset: { assignmentRun: '29' },
+        querySelector(sel) { if (sel === '[data-assignment-comment]') return commentInput; if (sel === '[data-assignment-status]') return statusSelect; return null },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow : null },
+    }
+    const lecturerRow = { dataset: { lecturerOverview: '2', lecturerName: 'Hans Matschuka', lecturerEmail: 'hama@hama.de' } }
+    const reqBefore = requests.length
+    await fire('change', { target: statusSelect, preventDefault() {} })
+    const assignmentReq = requests.slice(reqBefore).find(r => String(r.url).includes('/api/runs/29/assignment'))
+    assert.ok(assignmentReq, 'Z54: change am Status-Select sendet keinen Request an /api/runs/29/assignment')
+    assert.equal(assignmentReq.options.method, 'POST', 'Z54: Assignment wird per POST gesendet')
+    const sentBody = JSON.parse(assignmentReq.options.body)
+    assert.equal(sentBody.lecturerId, 2, 'Z54: lecturerId aus der Tabellenzeile')
+    assert.equal(sentBody.status, 'confirmed', 'Z54: Status aus dem Select')
+    assert.equal(sentBody.comment, 'Verschiebungswunsch: nur vormittags', 'Z54: Kommentar wird mitgesendet')
+    assert.ok(String(assignmentReq.options.headers.requesttoken).length > 0, 'Z54: requesttoken-Header gesetzt')
+
+    // (d) funktional: Kommentar-Änderung sendet ebenfalls Assignment-Request
+    const commentTarget = { ...commentInput, dataset: { assignmentComment: '' }, closest(sel) { if (sel === '[data-assignment-comment]') return commentTarget; return sel === '[data-assignment-row]' ? assignmentRow : (sel === 'tr[data-lecturer-overview]' ? lecturerRow : null) } }
+    const commentEv = { target: commentTarget, preventDefault() {} }
+    const reqBefore2 = requests.length
+    await fire('change', commentEv)
+    const commentReq = requests.slice(reqBefore2).find(r => String(r.url).includes('/api/runs/29/assignment'))
+    assert.ok(commentReq, 'Z54: Kommentar-Änderung sendet keinen Request')
+    assert.equal(JSON.parse(commentReq.options.body).comment, 'Verschiebungswunsch: nur vormittags', 'Z54: Kommentar im Request')
+
+    // (e) Z63: Anfragen-Klick -> pluraler Modul-Assignment-Request + serverseitige Mail-Preview -> Compose-Overlay; Senden -> mailto mit editiertem Text
+    let mailtoHref = null
+    const origLocation = globalThis.location
+    Object.defineProperty(globalThis, 'location', { value: { set href(v) { mailtoHref = v }, get href() { return mailtoHref } }, configurable: true, writable: true })
+    const origFetch54 = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/api/mail-preview')) {
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01', body: 'Hallo Hans Matschuka, Termine: 08.01.2027, 08:00-13:00.', termine: ['08.01.2027, 08:00-13:00'] } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
+    }
+    const checkedBoxes = [{ value: '93' }, { value: '95' }]
+    lecturerRow.querySelectorAll = sel => (sel === '[data-assignment-select]:checked' ? checkedBoxes : [])
+    const mailBtn = {
+        dataset: { assignmentMail: '', assignmentRun: '29' },
+        closest(sel) {
+            if (sel === '[data-assignment-mail]') return mailBtn
+            if (sel === '[data-assignment-row]') return mailRow
+            return null
+        },
+    }
+    const mailRow = {
+        dataset: { assignmentRun: '29', assignmentModule: '93', runLabel: 'BQ 2027-01' },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow : null },
+        querySelector() { return null },
+    }
+    mailComposeOverlayStub.hidden = true
+    const reqBeforeMail = requests.length
+    await fire('click', { target: mailBtn, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const pluralReq = requests.slice(reqBeforeMail).find(r => String(r.url).includes('/api/runs/29/modules/assignment'))
+    assert.ok(pluralReq, 'Z63: Anfragen-Klick sendet pluralen Modul-Assignment-Request (eine Anfrage ueber alle Module)')
+    assert.equal(JSON.parse(pluralReq.options.body).moduleIds.join(','), '93,95', 'Z63: moduleIds aller angekreuzten Module in EINEM Request')
+    assert.equal(JSON.parse(pluralReq.options.body).status, 'requested', 'Z63: Status angefragt')
+    assert.equal(JSON.parse(pluralReq.options.body).lecturerId, 2, 'Z63: lecturerId aus der Dozentinnen-Zeile')
+    const previewReq = requests.slice(reqBeforeMail).find(r => String(r.url).includes('/api/mail-preview'))
+    assert.ok(previewReq, 'Z63: Mail-Preview wird serverseitig angefordert (/api/mail-preview)')
+    assert.equal(JSON.parse(previewReq.options.body).moduleIds.join(','), '93,95', 'Z63: Preview mit allen Modul-IDs')
+    assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet nach der Preview')
+    assert.equal(mailComposeSubjectStub.value, 'Anfrage BQ 2027-01', 'Z63: Betreff aus Server-Preview vorbefuellt')
+    assert.ok(String(mailComposeTextStub.value).includes('08.01.2027'), 'Z63: Mailtext mit de-DE Termin vorbefuellt')
+    assert.equal(mailComposeOverlayStub.dataset.mailTo, 'hama@hama.de', 'Z63: Empfaenger aus Dozentinnen-Zeile')
+    // Mailtext ist editierbar - Aenderung landet im mailto
+    mailComposeTextStub.value += ' PS: Bitte bestaetigen.'
+    const sendBtn = {
+        dataset: { mailComposeSend: '' },
+        closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null },
+    }
+    await fire('click', { target: sendBtn, preventDefault() {} })
+    Object.defineProperty(globalThis, 'location', { value: origLocation, configurable: true, writable: true })
+    globalThis.fetch = origFetch54
+    mailComposeOverlayStub.hidden = true
+    assert.ok(mailtoHref && String(mailtoHref).startsWith('mailto:'), 'Z63: Senden im Compose-Overlay baut mailto:-Link')
+    const decoded = decodeURIComponent(String(mailtoHref))
+    assert.ok(decoded.includes('hama%40hama.de') || decoded.includes('hama@hama.de'), 'Z63: mailto an Dozentinnen-Adresse')
+    assert.ok(decoded.includes('08.01.2027') && decoded.includes('Bitte bestaetigen.'), 'Z63: mailto enthaelt de-DE Termine + editierten Text')
+    assert.ok(decoded.includes('BQ 2027-01'), 'Z63: Betreff mit BQ serverseitig vorbefuellt')
+    assert.ok(!decoded.includes('{dozentin}') && !decoded.includes('{termine}'), 'Z63: keine unsubstituierten Platzhalter im Mailtext')
+
+    console.log('Z54 Dozentinnen×BQ Status/Kommentar/Mail-Template JS contracts passed')
+}
+
+// ---------- Z55: Spalte „Geplant“ aus der Dozentinnen-Übersicht entfernt (Status läuft über Zuordnungs-Select Z54) ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z55: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    assert.doesNotMatch(panel, /data-planned/, 'Z55: Spalte data-planned darf nicht mehr gerendert werden')
+    assert.doesNotMatch(panel, /<th><\?php p\(\$l->t\('Geplant'\)\); \?><\/th>/, 'Z55: Geplant-Spaltenkopf (<th>) darf nicht mehr gerendert werden')
+    // Zuordnungs-Select inkl. Option „Geplant“ bleibt erhalten
+    assert.match(panel, /data-assignment-status/, 'Z55: Zuordnungs-Status-Select muss erhalten bleiben')
+    assert.match(panel, /value="planned"/, 'Z55: Option „Geplant“ im Zuordnungs-Select muss erhalten bleiben')
+    assert.ok(panel.includes(`$l->t('Geplant')`), 'Z55: l10n-Key „Geplant“ (Select-Option) muss erhalten bleiben')
+    // Nachbarspalten bleiben; Z58: data-requested/data-confirmed nur noch im Info-Overlay, nicht als Spalte
+    assert.match(panel, /data-assignments/, 'Z55: Zuordnungs-Spalte muss erhalten bleiben')
+    const tbodyZ55 = panel.slice(panel.indexOf('<tbody>'), panel.indexOf('</tbody>'))
+    assert.doesNotMatch(tbodyZ55, /data-requested|data-confirmed/, 'Z58: Angefragt/Bestätigt-Zellen entfernt aus dem Body')
+    console.log('Z55 Geplant-Spalte entfernt JS contracts passed')
+}
+
+// ---------- Z56: Telefonnummer für externe Dozent*innen + Info (ⓘ) in der Übersicht ----------
+// Z57: Info ist jetzt ein echtes Overlay (role=dialog), kein Tooltip-Span mehr
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z56: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    // (a) Template-Vertrag: phone-Feld im Neu-/Edit-Overlay, Info-Button oeffnet Info-Overlay (Z57)
+    assert.match(panel, /name="phone"/, 'Z56: Telefonfeld (name="phone") fehlt')
+    assert.match(panel, /data-lecturer-info/, 'Z56: Info-Button fehlt')
+    assert.match(panel, /data-open-overlay="lecturer-info-</, 'Z57: Info-Button muss Info-Overlay oeffnen')
+    assert.doesNotMatch(panel, /role="tooltip"/, 'Z57: kein Tooltip-Span mehr in der Übersicht')
+    assert.match(panel, /data-lecturer-phone="<\?php/, 'Z56: Telefon-Datenattribut fehlt')
+    for (const key of ["'Telefonnummer'", "'Info'", "'Telefon'"]) {
+        assert.ok(panel.includes(`$l->t(${key})`), `Z56: l10n-Key ${key} fehlt`)
+    }
+    // (b) Script-Vertrag: Info-Overlay wird per data-open-overlay bedient, Escape schliesst Overlays
+    assert.match(script, /data-open-overlay/, 'Z57: JS bedient den Info-Button ueber data-open-overlay')
+    assert.match(script, /data-open-overlay/, 'Z57: JS bedient data-open-overlay (Info-/Edit-/Neu-Overlay)')
+    assert.match(script, /Escape/, 'Z57: JS behandelt Escape (Overlay schließen)')
+
+    console.log('Z56 Telefonnummer + Info-Overlay JS contracts passed')
+}
+
+// ---------- Z57: Dozentinnen-Tab — ein Neu-Button + Overlays (Neu/Edit/Info), keine Status-Spalte ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z57: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+
+    // (a) Template-Vertrag
+    assert.doesNotMatch(panel, /class="bq-grid"/, 'Z57: Aufnahme-Karten (.bq-grid) entfernt')
+    assert.match(panel, /data-open-overlay="lecturer-new"/, 'Z57: ein Neu-Button (lecturer-new) fehlt')
+    assert.match(panel, /data-overlay="lecturer-new"/, 'Z57: Neu-Overlay fehlt')
+    assert.match(panel, /data-lecturer-new-kind="internal"/, 'Z57: Umschalter interne PFK fehlt')
+    assert.match(panel, /data-lecturer-new-kind="external"/, 'Z57: Umschalter externe Dozentin fehlt')
+    assert.match(panel, /data-lecturer-new-panel="internal"/, 'Z57: internes Panel fehlt')
+    assert.match(panel, /data-lecturer-new-panel="external"/, 'Z57: externes Panel fehlt')
+    assert.match(panel, /data-overlay="lecturer-new"[\s\S]*?data-endpoint="\/api\/lecturers"/, 'Z57: Neu-Overlay nutzt bestehenden POST /api/lecturers')
+    // keine Status-Spalte mehr, Bearbeiten-Button + Edit-/Info-Overlays pro Zeile
+    assert.doesNotMatch(panel, /<th><\?php p\(\$l->t\('Status'\)\); \?><\/th>/, 'Z57: Status-Spaltenkopf entfernt')
+    assert.match(panel, /data-open-overlay="lecturer-edit-</, 'Z57: Bearbeiten-Button pro Zeile fehlt')
+    assert.match(panel, /data-overlay="lecturer-edit-</, 'Z57: Edit-Overlay pro Zeile fehlt')
+    assert.match(panel, /data-overlay="lecturer-edit-<\?php[\s\S]*?name="targetStatus"/, 'Z57: Edit-Overlay enthaelt Status-Formular')
+    assert.match(panel, /data-overlay="lecturer-edit-<\?php[\s\S]*?name="phone"/, 'Z57: Edit-Overlay enthaelt Telefonfeld (Z56)')
+    assert.doesNotMatch(panel, /role="tooltip"/, 'Z57: Info ist kein Tooltip-Span mehr')
+    const tableEnd = panel.indexOf('</table>')
+    const infoOverlay = panel.indexOf('data-overlay="lecturer-info-')
+    assert.ok(tableEnd > -1 && infoOverlay > tableEnd, 'Z57: Info-Overlays liegen nach der Tabelle (kein hidden-Ancestor)')
+    assert.match(panel, /data-overlay="lecturer-info-<\?php[\s\S]*?data-close-overlay/, 'Z57: Info-Overlay hat Schliessen-Button')
+
+    // (b) Script-Vertrag: Umschalter (change auf data-lecturer-new-kind) schaltet Panels um
+    assert.match(script, /data-lecturer-new-kind/, 'Z57: JS behandelt den PFK/Extern-Umschalter')
+    assert.match(script, /data-lecturer-new-panel/, 'Z57: JS schaltet die Panels um')
+
+    // (c) funktional: Neu-Button oeffnet Neu-Overlay; Umschalter toggelt Panels
+    const newBtn = {
+        dataset: { openOverlay: 'lecturer-new' },
+        closest(sel) { return sel === '[data-open-overlay]' ? newBtn : null },
+    }
+    await fire('click', { target: newBtn })
+    assert.equal(lecturerNewOverlayStub.hidden, false, 'Z57: Klick auf Neu PFK / Extern oeffnet das Overlay')
+
+    const radioExternal = {
+        value: 'external',
+        dataset: { lecturerNewKind: 'external' },
+        closest(sel) {
+            if (sel === 'input[data-lecturer-new-kind]') return radioExternal
+            if (sel === '[data-overlay="lecturer-new"]') return lecturerNewOverlayStub
+            return null
+        },
+    }
+    await fire('change', { target: radioExternal })
+    assert.equal(lecturerNewPanels.external.hidden, false, 'Z57: Umschalter auf „Externe Dozentin“ zeigt externes Panel')
+    assert.equal(lecturerNewPanels.internal.hidden, true, 'Z57: internes Panel wird versteckt')
+    const radioInternal = {
+        value: 'internal',
+        dataset: { lecturerNewKind: 'internal' },
+        closest(sel) {
+            if (sel === 'input[data-lecturer-new-kind]') return radioInternal
+            if (sel === '[data-overlay="lecturer-new"]') return lecturerNewOverlayStub
+            return null
+        },
+    }
+    await fire('change', { target: radioInternal })
+    assert.equal(lecturerNewPanels.internal.hidden, false, 'Z57: Umschalter zurück auf „Interne PFK“ zeigt internes Panel')
+    assert.equal(lecturerNewPanels.external.hidden, true, 'Z57: externes Panel wird versteckt')
+    lecturerNewOverlayStub.hidden = true // Neu-Overlay wieder geschlossen (im UI nur ein Overlay offen)
+
+    // (d) funktional: Info-Overlay oeffnet per Klick, ESC schliesst; Edit-Overlay oeffnet, × schliesst
+    const infoBtn = {
+        dataset: { lecturerInfo: '2', openOverlay: 'lecturer-info-2' },
+        closest(sel) {
+            if (sel === '[data-open-overlay]') return infoBtn
+            if (sel === '[data-lecturer-info]') return infoBtn
+            return null
+        },
+    }
+    await fire('click', { target: infoBtn })
+    assert.equal(lecturerInfoOverlayStub.hidden, false, 'Z57: Klick auf Info-Icon oeffnet das Info-Overlay zuverlässig')
+    await fire('keydown', { key: 'Escape', target: { closest: () => null } })
+    assert.equal(lecturerInfoOverlayStub.hidden, true, 'Z57: Escape schliesst das Info-Overlay')
+
+    const editBtn = {
+        dataset: { openOverlay: 'lecturer-edit-2' },
+        closest(sel) { return sel === '[data-open-overlay]' ? editBtn : null },
+    }
+    await fire('click', { target: editBtn })
+    assert.equal(lecturerEditOverlayStub.hidden, false, 'Z57: Bearbeiten-Button oeffnet das Edit-Overlay')
+    const closeBtn = {
+        dataset: {},
+        closest(sel) {
+            if (sel === '[data-close-overlay]') return closeBtn
+            if (sel === '[data-overlay],[data-run-overlay],[data-accept-template-overlay]') return lecturerEditOverlayStub
+            return null
+        },
+    }
+    await fire('click', { target: closeBtn })
+    assert.equal(lecturerEditOverlayStub.hidden, true, 'Z57: × schliesst das Edit-Overlay')
+
+    console.log('Z57 Dozentinnen-Overlays (Neu/Edit/Info, keine Status-Spalte) JS contracts passed')
+}
+
+// ---------- Z58: Dozentinnen-Übersicht — nur Name/Typ/Referenz/Zuordnung/Bearbeiten, Zellen oben ausgerichtet ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z58: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+
+    // (a) Template-Vertrag: entfernte Spalten
+    for (const col of ['Kontakt', 'Angefragt', 'Bestätigt']) {
+        assert.doesNotMatch(panel, new RegExp(`<th><\\?php p\\(\\$l->t\\('${col}'\\)\\); \\?><\\/th>`), `Z58: Spaltenkopf ${col} entfernt`)
+    }
+    for (const col of ['Name', 'Typ', 'Referenz', 'Zuordnung']) {
+        assert.ok(panel.includes(`<th><?php p($l->t('${col}')); ?></th>`), `Z58: Spaltenkopf ${col} fehlt`)
+    }
+    assert.ok(!panel.includes(`<th><?php p($l->t('Bearbeiten')); ?></th>`), 'Z60: Spaltenkopf Bearbeiten muss entfernt sein')
+    const tbody = panel.slice(panel.indexOf('<tbody>'), panel.indexOf('</tbody>'))
+    assert.doesNotMatch(tbody, /data-requested|data-confirmed/, 'Z58: Angefragt/Bestätigt-Zellen aus dem Body entfernt')
+    assert.doesNotMatch(tbody, /<td><\?php p\(\(string\)\(\$lecturer\['email'\]/, 'Z58: E-Mail-Zelle entfernt')
+    assert.match(tbody, /bq-lecturer-cell[\s\S]*?data-lecturer-info/, 'Z58: Name + Info-Button bleiben')
+    assert.match(tbody, /data-assignments/, 'Z58: Zuordnung bleibt')
+    assert.doesNotMatch(tbody, /data-open-overlay="lecturer-edit-</, 'Z60: Bearbeiten-Button darf nicht mehr im Tabellen-Body stehen (Info-Overlay enthält ihn)')
+    assert.match(panel, /<table class="bq-lecturers-table">/, 'Z58: Tabelle traegt bq-lecturers-table')
+
+    // (b) CSS-Vertrag: vertical-align top fuer th/td der Uebersicht
+    assert.match(css, /\.bq-lecturers-table th,\s*\.bq-lecturers-table td\s*\{[^}]*vertical-align:\s*top/s, 'Z58: vertical-align: top fehlt im CSS')
+
+    // (c) Service-Daten ohne tote Keys: requested/confirmed werden im Info-Overlay konsumiert
+    assert.ok(panel.includes("$ov['requested']") && panel.includes("$ov['confirmed']"), 'Z58: requested/confirmed bleiben im Info-Overlay konsumiert (keine toten Keys)')
+
+    console.log('Z58 Dozentinnen-Übersicht (Spalten reduziert, vertical-align top) JS contracts passed')
+}
+
+// ---------- Z59: Anfragen auf Modul-Ebene mit konkretem Termin (module_id + module_date) ----------
+{
+    // (a) Template-Vertrag: Modul-Zeilen mit Datenattributen + de-DE-Label + Run-Level-Kennzeichnung
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z59: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    assert.match(panel, /data-assignment-module="/, 'Z59: data-assignment-module pro Modul-Zeile fehlt')
+    assert.match(panel, /data-module-title="/, 'Z59: data-module-title fehlt')
+    assert.match(panel, /data-module-date="/, 'Z59: data-module-date fehlt')
+    assert.match(panel, /data-module-start="/, 'Z59: data-module-start fehlt')
+    assert.match(panel, /data-module-end="/, 'Z59: data-module-end fehlt')
+    assert.match(panel, /data-assignment-runlevel="1"/, 'Z59: Legacy-Run-Level-Kennzeichnung (data-assignment-runlevel) fehlt')
+    assert.match(panel, /d\.m\.Y/, 'Z59: de-DE-Datumsformat (d.m.Y) im Panel fehlt')
+    assert.ok(panel.includes(`$l->t('gesamter Durchlauf')`), 'Z59: l10n-Key „gesamter Durchlauf“ fehlt')
+    // Label: BQ · Modultitel — tt.mm.jjjj, HH:MM–HH:MM
+    assert.match(panel, /run\['label'\] \. ' · ' \. \(string\)\$module\['title'\] \. ' — ' \. \$fmtDateDe/, 'Z59: Label mit BQ + Modul + Datum fehlt')
+    // Run-Level-Zeilen behalten das alte Run-Assignment
+    assert.match(panel, /data-assignment-run="/, 'Z59: data-assignment-run muss erhalten bleiben')
+
+    // (b) Script-Vertrag: Modul-Endpoint + Modul-Ttermine im Mailto
+    assert.match(script, /api\/runs\/\$\{runId\}\/modules\/\$\{moduleId\}\/assignment/, 'Z59: JS nutzt den Modul-Assignment-Endpunkt')
+    assert.match(script, /dataset\?\.assignmentModule/, 'Z59: JS liest data-assignment-module')
+    assert.match(script, /api\/mail-preview/, 'Z59/Z63: Modul-Termin und Betreff werden serverseitig gerendert (/api/mail-preview)')
+    assert.match(script, /data-assignment-select/, 'Z59/Z63: Mehrfachauswahl pro Modul-Termin ueber Checkboxen')
+
+    // (c) funktional: change am Status-Select einer Modul-Zeile -> POST /api/runs/<runId>/modules/<moduleId>/assignment
+    const moduleComment = { value: 'Bitte nur vormittags' }
+    const moduleStatus = {
+        value: 'requested',
+        dataset: { assignmentStatus: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-status]') return moduleStatus
+            if (sel === '[data-assignment-row]') return moduleRow
+            if (sel === 'tr[data-lecturer-overview]') return lecturerRow59
+            return null
+        },
+    }
+    const moduleRow = {
+        dataset: { assignmentRun: '30', assignmentModule: '501', moduleTitle: 'Pflege 1', moduleDate: '2027-03-12', moduleStart: '08:00', moduleEnd: '13:00', runLabel: 'BQ 2027-03', runStart: '2027-03-08', runEnd: '2027-03-19', leadLabel: 'PFK Demo A' },
+        querySelector(sel) { if (sel === '[data-assignment-comment]') return moduleComment; if (sel === '[data-assignment-status]') return moduleStatus; return null },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow59 : null },
+    }
+    const lecturerRow59 = { dataset: { lecturerOverview: '2', lecturerName: 'Hans Matschuka', lecturerEmail: 'hama@hama.de' } }
+    const reqBefore59 = requests.length
+    await fire('change', { target: moduleStatus, preventDefault() {} })
+    const moduleReq = requests.slice(reqBefore59).find(r => String(r.url).includes('/api/runs/30/modules/501/assignment'))
+    assert.ok(moduleReq, 'Z59: change an Modul-Zeile sendet keinen Request an /api/runs/30/modules/501/assignment')
+    assert.equal(moduleReq.options.method, 'POST', 'Z59: Modul-Assignment per POST')
+    const moduleBody = JSON.parse(moduleReq.options.body)
+    assert.equal(moduleBody.lecturerId, 2, 'Z59: lecturerId korrekt')
+    assert.equal(moduleBody.status, 'requested', 'Z59: Status „angefragt“ gesendet')
+    assert.equal(moduleBody.comment, 'Bitte nur vormittags', 'Z59: Kommentar gesendet')
+
+    // (d) funktional: Run-Level-Zeile (ohne data-assignment-module) nutzt weiterhin den Run-Endpunkt
+    const runLevelRow = {
+        dataset: { assignmentRun: '30', assignmentRunlevel: '1', runLabel: 'BQ 2027-03', runStart: '2027-03-08', runEnd: '2027-03-19', leadLabel: '' },
+        querySelector() { return { value: 'planned' } },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow59 : null },
+    }
+    const runLevelStatus = {
+        value: 'planned',
+        dataset: { assignmentStatus: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-status]') return runLevelStatus
+            if (sel === '[data-assignment-row]') return runLevelRow
+            if (sel === 'tr[data-lecturer-overview]') return lecturerRow59
+            return null
+        },
+    }
+    const reqBefore59b = requests.length
+    await fire('change', { target: runLevelStatus, preventDefault() {} })
+    const runLevelReq = requests.slice(reqBefore59b).find(r => String(r.url).includes('/api/runs/30/assignment') && !String(r.url).includes('/modules/'))
+    assert.ok(runLevelReq, 'Z59: Run-Level-Zeile muss weiterhin /api/runs/30/assignment nutzen')
+
+    // (e) Z63: Anfragen auf Modul-Zeile -> Mail-Preview (serverseitig, Modul-Termin de-DE) -> Compose-Overlay -> mailto
+    let mailtoHref59 = null
+    const origLocation59 = globalThis.location
+    Object.defineProperty(globalThis, 'location', { value: { set href(v) { mailtoHref59 = v }, get href() { return mailtoHref59 } }, configurable: true, writable: true })
+    const origFetch59 = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/api/mail-preview')) {
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-03 · Pflege 1', body: 'Hallo Hans Matschuka, Termin: Pflege 1 — 12.03.2027, 08:00–13:00.', termine: ['Pflege 1 — 12.03.2027, 08:00–13:00'] } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: { id: 30 } }) }
+    }
+    lecturerRow59.querySelectorAll = sel => (sel === '[data-assignment-select]:checked' ? [{ value: '501' }] : [])
+    const mailBtn59 = {
+        dataset: { assignmentMail: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-mail]') return mailBtn59
+            if (sel === '[data-assignment-row]') return moduleRow
+            return null
+        },
+    }
+    mailComposeOverlayStub.hidden = true
+    const reqBeforeMail59 = requests.length
+    await fire('click', { target: mailBtn59, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const plural59 = requests.slice(reqBeforeMail59).find(r => String(r.url).includes('/api/runs/30/modules/assignment'))
+    assert.ok(plural59, 'Z59/Z63: Anfragen-Klick auf Modul-Zeile sendet Modul-Assignment (plural)')
+    assert.equal(JSON.parse(plural59.options.body).moduleIds.join(','), '501', 'Z59/Z63: Modul 501 in der Anfrage')
+    const preview59 = requests.slice(reqBeforeMail59).find(r => String(r.url).includes('/api/mail-preview'))
+    assert.ok(preview59, 'Z59/Z63: Mail-Preview-Request mit Modul-ID')
+    assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet')
+    assert.equal(mailComposeSubjectStub.value, 'Anfrage BQ 2027-03 · Pflege 1', 'Z59: Betreff enthaelt Modul-Titel (serverseitig)')
+    assert.ok(String(mailComposeTextStub.value).includes('12.03.2027, 08:00–13:00'), 'Z59: Mailtext enthaelt Modul-Datum de-DE + Uhrzeit')
+    const sendBtn59 = {
+        dataset: { mailComposeSend: '' },
+        closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn59; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null },
+    }
+    await fire('click', { target: sendBtn59, preventDefault() {} })
+    Object.defineProperty(globalThis, 'location', { value: origLocation59, configurable: true, writable: true })
+    globalThis.fetch = origFetch59
+    mailComposeOverlayStub.hidden = true
+    assert.ok(mailtoHref59 && String(mailtoHref59).startsWith('mailto:'), 'Z59: Senden im Compose-Overlay baut mailto:-Link')
+    const decoded59 = decodeURIComponent(String(mailtoHref59))
+    assert.ok(decoded59.includes('12.03.2027'), 'Z59: Mail enthaelt Modul-Datum de-DE (12.03.2027)')
+    assert.ok(decoded59.includes('08:00–13:00'), 'Z59: Mail enthaelt Modul-Uhrzeit (08:00–13:00)')
+    assert.ok(decoded59.includes('Pflege 1'), 'Z59: Betreff enthaelt Modultitel')
+    assert.ok(!decoded59.includes('{termine}'), 'Z59: {termine} serverseitig substituiert')
+
+    console.log('Z59 Modul-Level-Anfragen (module_id + module_date, de-DE Termine, Mailto) JS contracts passed')
+}
+
+// ---------- Z60: „Bearbeiten“-Button wandert aus der Übersichtstabelle ins Info-Overlay ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z60: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+
+    // (a) Template-Vertrag: keine Bearbeiten-Spalte/-Zelle mehr in der Tabelle
+    assert.ok(!panel.includes(`<th><?php p($l->t('Bearbeiten')); ?></th>`), 'Z60: Spaltenkopf Bearbeiten muss entfernt sein')
+    const tbody = panel.slice(panel.indexOf('<tbody>'), panel.indexOf('</tbody>'))
+    assert.doesNotMatch(tbody, /data-open-overlay="lecturer-edit-</, 'Z60: Tabellen-Body darf keinen Bearbeiten-Button mehr enthalten')
+    assert.match(tbody, /data-lecturer-info/, 'Z60: Info-Button in der Namenszelle bleibt')
+
+    // (b) Template-Vertrag: Info-Overlay enthält den Bearbeiten-Button (öffnet Edit-Overlay)
+    const infoPos = panel.indexOf('data-overlay="lecturer-info-')
+    const editOverlayPos = panel.indexOf('data-overlay="lecturer-edit-')
+    const btnPos = panel.indexOf('data-open-overlay="lecturer-edit-')
+    assert.ok(infoPos > -1 && editOverlayPos > -1 && btnPos > -1, 'Z60: Info-/Edit-Overlay oder Bearbeiten-Button fehlt')
+    assert.ok(btnPos > infoPos && btnPos < editOverlayPos, 'Z60: Bearbeiten-Button muss innerhalb des Info-Overlays liegen')
+    assert.match(panel, /data-overlay="lecturer-info-<\?php[\s\S]*?data-open-overlay="lecturer-edit-<\?php[\s\S]*?\$l->t\('Bearbeiten'\)/, 'Z60: Info-Overlay muss „Bearbeiten“-Button mit data-open-overlay="lecturer-edit-<id>" enthalten')
+
+    // (c) funktional: Info-Overlay offen -> Klick Bearbeiten -> Info zu, Edit-Overlay offen
+    lecturerInfoOverlayStub.hidden = false
+    lecturerEditOverlayStub.hidden = true
+    const editInInfoBtn = {
+        dataset: { openOverlay: 'lecturer-edit-2' },
+        closest(sel) {
+            if (sel === '[data-open-overlay]') return editInInfoBtn
+            if (sel.includes('data-overlay')) return lecturerInfoOverlayStub
+            return null
+        },
+    }
+    await fire('click', { target: editInInfoBtn })
+    assert.equal(lecturerInfoOverlayStub.hidden, true, 'Z60: Info-Overlay wird beim Wechsel geschlossen')
+    assert.equal(lecturerEditOverlayStub.hidden, false, 'Z60: Edit-Overlay öffnet sich aus dem Info-Overlay heraus')
+    lecturerEditOverlayStub.hidden = true
+
+    // (d) funktional: Klick auf Info-Button aus der Tabelle heraus (kein offenes Overlay) — Info öffnet, nichts wird geschlossen
+    lecturerInfoOverlayStub.hidden = true
+    const infoBtn = {
+        dataset: { lecturerInfo: '2', openOverlay: 'lecturer-info-2' },
+        closest(sel) {
+            if (sel === '[data-open-overlay]') return infoBtn
+            if (sel === '[data-lecturer-info]') return infoBtn
+            return null
+        },
+    }
+    await fire('click', { target: infoBtn })
+    assert.equal(lecturerInfoOverlayStub.hidden, false, 'Z60: Info-Overlay öffnet weiterhin per Tabellen-Klick')
+    lecturerInfoOverlayStub.hidden = true
+
+    console.log('Z60 Bearbeiten-Button im Info-Overlay JS contracts passed')
+}
+
+// ---------- Z61: Sektion „Externe Anfragen“ aus dem Dozentinnen-Tab entfernt (Zuordnung oben deckt alles ab) ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z61: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+
+    // (a) Template-Vertrag: keine Sektion/Karten/Aktions-Buttons mehr
+    assert.ok(!panel.includes('bq-requests-title'), 'Z61: Überschrift „Externe Anfragen“ fehlt nicht mehr? -> muss entfernt sein')
+    assert.doesNotMatch(panel, /<h2[^>]*>Externe Anfragen<\/h2>/, 'Z61: h2 „Externe Anfragen“ muss entfernt sein')
+    assert.doesNotMatch(panel, /class="bq-request"/, 'Z61: Anfrage-Karten (article.bq-request) müssen entfernt sein')
+    assert.doesNotMatch(panel, /\/transition"/, 'Z61: Aktions-Formulare (POST .../transition) im Tab entfernt')
+    for (const text of ['Zusage erfassen', 'Ablehnung erfassen', 'Anfrage absagen', 'Zusage absagen']) {
+        assert.ok(!panel.includes(text), `Z61: Aktionstext „${text}“ muss entfernt sein`)
+    }
+
+    // (b) Zuordnungs-Spalte bleibt funktional (Z54/Z59 deckt angefragt/eingebucht ab)
+    assert.match(panel, /data-assignments/, 'Z61: Zuordnungs-Spalte muss erhalten bleiben')
+    assert.match(panel, /data-assignment-status/, 'Z61: Status-Select muss erhalten bleiben')
+    assert.match(panel, /value="requested"/, 'Z61: Option „Angefragt“ muss erhalten bleiben')
+    assert.match(panel, /value="confirmed"/, 'Z61: Option „Eingebucht“ muss erhalten bleiben')
+    assert.match(panel, /data-assignment-module/, 'Z59: Modul-Level-Zeilen müssen erhalten bleiben')
+
+    // (c) Script-Vertrag: kein exklusiver Sektion-Handler mehr, Zuordnungs-Handler bleibt
+    assert.ok(!script.includes('bq-request'), 'Z61: JS ohne bq-request-Handler')
+    assert.match(script, /data-assignment-status/, 'Z61: JS-Zuordnungs-Handler bleibt')
+    assert.match(script, /\/assignment/, 'Z61: JS-Assignment-Endpunkt bleibt')
+    assert.match(script, /modules\/\$\{moduleId\}\/assignment/, 'Z59: JS-Modul-Assignment-Endpunkt bleibt')
+
+    // (d) funktional: Status-Wechsel in der Zuordnungs-Spalte sendet weiterhin Request (Sektion-Alternative)
+    const statusSelect61 = {
+        value: 'confirmed',
+        dataset: { assignmentStatus: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-status]') return statusSelect61
+            if (sel === '[data-assignment-row]') return assignmentRow61
+            if (sel === 'tr[data-lecturer-overview]') return lecturerRow61
+            return null
+        },
+    }
+    const assignmentRow61 = {
+        dataset: { assignmentRun: '29', assignmentModule: '93', moduleDate: '2027-01-09', moduleStart: '08:00', moduleEnd: '13:00' },
+        querySelector(sel) { if (sel === '[data-assignment-status]') return statusSelect61; return { value: '' } },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow61 : null },
+    }
+    const lecturerRow61 = { dataset: { lecturerOverview: '2' } }
+    const reqBefore61 = requests.length
+    await fire('change', { target: statusSelect61, preventDefault() {} })
+    const req61 = requests.slice(reqBefore61).find(r => String(r.url).includes('/api/runs/29/modules/93/assignment'))
+    assert.ok(req61, 'Z61: Zuordnungs-Select sendet weiterhin Modul-Assignment-Request (ersetzt die entfernte Sektion)')
+    assert.equal(JSON.parse(req61.options.body).status, 'confirmed', 'Z61: Status „eingebucht“ wird gesendet')
+
+    console.log('Z61 Sektion „Externe Anfragen“ entfernt JS contracts passed')
+}
+
+// ---------- Z62: pro Modul nur 1 Dozentin — Übersicht filtert Modul-Zeilen, zweite Zuordnung -> 409 ----------
+{
+    const panelStart = template.indexOf('id="bq-panel-lecturers"')
+    assert.ok(panelStart > -1, 'Z62: Dozentinnen-Panel fehlt')
+    const panel = template.slice(panelStart)
+    const tbody = panel.slice(panel.indexOf('<tbody>'), panel.indexOf('</tbody>'))
+
+    // (a) Template-Vertrag: Modul-Zeilen nur bei tatsächlicher Zuordnung (lecturerId / lead+leadLecturerId / asg), sonst continue
+    assert.match(tbody, /\$assignedToThis/, 'Z62: Template braucht die Z62-Filtervariable $assignedToThis')
+    assert.match(tbody, /\$module\['lecturerId'\][\s\S]*?\$lecturer\['id'\]/, 'Z62: Filter lecturerId == lecturer.id fehlt')
+    assert.match(tbody, /lecturerMode'[\s\S]*?'lead'[\s\S]*?leadLecturerId'[\s\S]*?\$lecturer\['id'\]/, 'Z62: Filter lead-Modul nur bei Run-PFK fehlt')
+    assert.match(tbody, /if \(!\$assignedToThis\) \{ continue; \}/, 'Z62: nicht zugeordnete Module müssen übersprungen werden')
+
+    // (b) Script-Vertrag: 409-Conflict wird als Fehler angezeigt (Assignment-Handler wertet response.ok)
+    assert.match(script, /!response\.ok/, 'Z62: JS muss !response.ok (409) als Fehler behandeln')
+    assert.match(script, /\/modules\/\$\{moduleId\}\/assignment/, 'Z59/Z62: Modul-Assignment-Endpunkt bleibt')
+
+    // (c) funktional: Modul-Zeile mit data-assignment-module sendet weiterhin Modul-Request; 409 -> Fehler-Feedback
+    const status62 = {
+        value: 'requested',
+        dataset: { assignmentStatus: '' },
+        closest(sel) {
+            if (sel === '[data-assignment-status]') return status62
+            if (sel === '[data-assignment-row]') return row62
+            if (sel === 'tr[data-lecturer-overview]') return lecturer62
+            return null
+        },
+    }
+    const row62 = {
+        dataset: { assignmentRun: '29', assignmentModule: '95', moduleTitle: 'Z46 Extern Modul', moduleDate: '2027-01-12', moduleStart: '08:00', moduleEnd: '08:45' },
+        querySelector(sel) { if (sel === '[data-assignment-status]') return status62; return { value: '' } },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturer62 : null },
+    }
+    const lecturer62 = { dataset: { lecturerOverview: '3' } } // Test Dozentin Z56 — Modul 95 ist lecturer 2
+    const reqBefore62 = requests.length
+    await fire('change', { target: status62, preventDefault() {} })
+    const req62 = requests.slice(reqBefore62).find(r => String(r.url).includes('/api/runs/29/modules/95/assignment'))
+    assert.ok(req62, 'Z62: Request an Modul-Endpoint wird gesendet (Server antwortet 409, siehe PHP-Contract)')
+    assert.equal(JSON.parse(req62.options.body).lecturerId, 3, 'Z62: lecturerId aus der Zeile')
+
+    console.log('Z62 1 Dozentin pro Modul (Übersichts-Filter + 409-Pfad) JS contracts passed')
+}
+
+// ---------- Z63: Tab „Mailvorlagen“ (RTE), Mehrfachauswahl mehrerer Module, Compose-Overlay mit editierbarer Mail ----------
+{
+    // (a) Template-Vertrag: Tab-Button + Panel mit RTE; Einstellungen ohne Mail-Template; Checkboxen; Compose-Overlay
+    assert.match(template, /id="bq-tab-mailtemplates"[\s\S]*?data-tab-target="bq-panel-mailtemplates"/, 'Z63: Tab-Button mailtemplates fehlt')
+    const mtStart = template.indexOf('id="bq-panel-mailtemplates"')
+    assert.ok(mtStart > -1, 'Z63: Panel mailtemplates fehlt')
+    const mtPanel = template.slice(mtStart)
+    assert.match(mtPanel, /data-endpoint="\/api\/settings\/mail-template"/, 'Z63: Save-Endpunkt /api/settings/mail-template fehlt')
+    assert.match(mtPanel, /data-mail-rte[\s\S]*?contenteditable="true"/, 'Z63: breiter RTE (contenteditable) fehlt')
+    assert.match(mtPanel, /name="mailTemplate"/, 'Z63: hidden Input mailTemplate (RTE-Spiegel) fehlt')
+    assert.match(mtPanel, /\{verantwortlichePfk\}/, 'Z63: Platzhalter {verantwortlichePfk} dokumentiert')
+    assert.match(mtPanel, /\{dozentinEmail\}/, 'Z63: Platzhalter {dozentinEmail} dokumentiert')
+    const settingsStart = template.indexOf('id="bq-panel-settings"')
+    assert.ok(settingsStart > -1 && settingsStart < mtStart, 'Z63: Settings-Panel vor Mailvorlagen erwartet')
+    assert.ok(!template.slice(settingsStart, mtStart).includes('mailTemplate'), 'Z63: Einstellungen enthalten kein Mail-Template mehr')
+    const lectStart = template.indexOf('id="bq-panel-lecturers"')
+    const lectPanel = template.slice(lectStart)
+    assert.match(lectPanel, /type="checkbox" data-assignment-select/, 'Z63: Checkbox data-assignment-select pro Modul-Zeile fehlt')
+    assert.match(lectPanel, /data-overlay="mail-compose"/, 'Z63: Compose-Overlay fehlt')
+    assert.match(lectPanel, /data-mail-compose-subject/, 'Z63: Betreff-Feld im Compose-Overlay fehlt')
+    assert.match(lectPanel, /data-mail-compose-text/, 'Z63: editierbarer Mailtext (Textarea) im Compose-Overlay fehlt')
+    assert.match(lectPanel, /data-mail-compose-send/, 'Z63: Senden-Button im Compose-Overlay fehlt')
+    assert.ok(!lectPanel.includes('id="bq-mail-template"'), 'Z63: totes hidden mailTemplate-Input in den Dozentinnen entfernt')
+    for (const key of ["'Mailvorlagen'", "'Mailvorlage speichern'", "'Anfrage verfassen'", "'Als E-Mail öffnen'", "'Modul für die Anfrage auswählen'"]) {
+        assert.ok(template.includes(`$l->t(${key})`), `Z63: l10n-Key ${key} fehlt im Template`)
+    }
+    // (b) Script-Vertrag
+    assert.match(script, /data-mail-rte/, 'Z63: JS synchronisiert den RTE')
+    assert.match(script, /name="mailTemplate"/, 'Z63: JS spiegelt RTE-HTML in das hidden Input mailTemplate')
+    assert.match(script, /api\/runs\/\$\{runId\}\/modules\/assignment/, 'Z63: JS nutzt den pluralen Mehrfach-Modul-Endpunkt')
+    assert.match(script, /api\/mail-preview/, 'Z63: JS nutzt den Mail-Preview-Endpunkt')
+    assert.match(script, /\[data-assignment-select\]:checked/, 'Z63: JS liest die angekreuzten Module (Mehrfachauswahl)')
+    assert.match(script, /data-mail-compose-send/, 'Z63: JS sendet mailto aus dem Compose-Overlay')
+    assert.match(script, /form\[data-endpoint\]/, 'Z63: JS behandelt Formulare mit data-endpoint generisch')
+    assert.match(script, /dataset\.endpoint/, 'Z63: JS liest endpoint aus form.dataset (Mail-Template-PUT /api/settings/mail-template laut Template)')
+    assert.match(script, /dataset\.method/, 'Z63: JS liest HTTP-Methode aus form.dataset (PUT)')
+
+    // (c) funktional: zwei Checkboxen angekreuzt -> EIN pluraler Assignment-Request + Mail-Preview -> Overlay vorbefuellt -> editieren -> mailto
+    const checked63 = [{ value: '93' }, { value: '95' }]
+    const lecturerRow63 = {
+        dataset: { lecturerOverview: '2', lecturerName: 'Hans Matschuka', lecturerEmail: 'hama@hama.de' },
+        querySelectorAll(sel) { return sel === '[data-assignment-select]:checked' ? checked63 : [] },
+    }
+    const row63 = {
+        dataset: { assignmentRun: '29', assignmentModule: '93', runLabel: 'BQ 2027-01' },
+        closest(sel) { return sel === 'tr[data-lecturer-overview]' ? lecturerRow63 : null },
+    }
+    const mailBtn63 = {
+        dataset: { assignmentMail: '' },
+        closest(sel) { if (sel === '[data-assignment-mail]') return mailBtn63; if (sel === '[data-assignment-row]') return row63; return null },
+    }
+    let mailto63 = null
+    const origLoc63 = globalThis.location
+    Object.defineProperty(globalThis, 'location', { value: { set href(v) { mailto63 = v }, get href() { return mailto63 } }, configurable: true, writable: true })
+    const origFetch63 = globalThis.fetch
+    globalThis.fetch = async (url, options) => {
+        requests.push({ url, options })
+        if (String(url).includes('/api/mail-preview')) {
+            return { ok: true, status: 200, json: async () => ({ data: { subject: 'Anfrage BQ 2027-01 · Pflege 1', body: 'Hallo Hans Matschuka,\nTermine: Pflege 1 — 09.01.2027, 08:00–13:00; Pflege 2 — 12.01.2027, 08:00–08:45.', termine: ['Pflege 1 — 09.01.2027, 08:00–13:00', 'Pflege 2 — 12.01.2027, 08:00–08:45'] } }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ data: { id: 29 } }) }
+    }
+    mailComposeOverlayStub.hidden = true
+    mailComposeSubjectStub.value = ''
+    mailComposeTextStub.value = ''
+    const reqBefore63 = requests.length
+    await fire('click', { target: mailBtn63, preventDefault() {} })
+    await new Promise(r => setTimeout(r, 20))
+    const plural63 = requests.slice(reqBefore63).find(r => String(r.url).includes('/api/runs/29/modules/assignment'))
+    assert.ok(plural63, 'Z63: Mehrfachauswahl -> EIN pluraler Assignment-Request an /api/runs/29/modules/assignment')
+    assert.deepEqual(JSON.parse(plural63.options.body).moduleIds, [93, 95], 'Z63: moduleIds [93,95] in einer Anfrage')
+    assert.equal(JSON.parse(plural63.options.body).lecturerId, 2, 'Z63: lecturerId 2')
+    assert.equal(JSON.parse(plural63.options.body).status, 'requested', 'Z63: Status angefragt')
+    assert.ok(String(plural63.options.headers.requesttoken).length > 0, 'Z63: CSRF requesttoken im Header')
+    const preview63 = requests.slice(reqBefore63).find(r => String(r.url).includes('/api/mail-preview'))
+    assert.ok(preview63, 'Z63: Mail-Preview-Request an /api/mail-preview')
+    assert.deepEqual(JSON.parse(preview63.options.body).moduleIds, [93, 95], 'Z63: Preview mit beiden Modul-IDs')
+    assert.equal(mailComposeOverlayStub.hidden, false, 'Z63: Compose-Overlay oeffnet nach Preview')
+    assert.ok(String(mailComposeTextStub.value).includes('09.01.2027, 08:00–13:00') && String(mailComposeTextStub.value).includes('12.01.2027, 08:00–08:45'), 'Z63: Mailtext enthaelt ALLE Modul-Termine de-DE')
+    assert.equal(mailComposeOverlayStub.dataset.mailTo, 'hama@hama.de', 'Z63: mailto-Empfaenger gesetzt')
+    mailComposeTextStub.value += ' Zusatzzeile'
+    const sendBtn63 = { dataset: { mailComposeSend: '' }, closest(sel) { if (sel === '[data-mail-compose-send]') return sendBtn63; if (sel === '[data-overlay="mail-compose"]') return mailComposeOverlayStub; return null } }
+    await fire('click', { target: sendBtn63, preventDefault() {} })
+    Object.defineProperty(globalThis, 'location', { value: origLoc63, configurable: true, writable: true })
+    globalThis.fetch = origFetch63
+    mailComposeOverlayStub.hidden = true
+    assert.ok(mailto63 && String(mailto63).startsWith('mailto:'), 'Z63: mailto wird aus dem Compose-Overlay gesendet')
+    const dec63 = decodeURIComponent(String(mailto63))
+    assert.ok(dec63.includes('09.01.2027, 08:00–13:00') && dec63.includes('Zusatzzeile'), 'Z63: mailto enthaelt Server-Preview (de-DE Termine) + editierten Text')
+    assert.ok(dec63.includes('Pflege 1'), 'Z63: Betreff enthaelt Modul-Titel (serverseitig gerendert)')
+    assert.ok(!dec63.includes('{termine}') && !dec63.includes('{dozentin}'), 'Z63: Platzhalter serverseitig substituiert')
+
+    console.log('Z63 Mailvorlagen-Tab + Mehrfachauswahl + Compose-Overlay JS contracts passed')
 }

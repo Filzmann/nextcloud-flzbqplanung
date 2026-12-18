@@ -28,7 +28,8 @@ namespace FlzBqPlanning\Tests {
                 $service = new RunService();
                 // Vorhandener Run im selben Monat, aber anderer Starttermin
                 $store->createRun(['label' => 'BQ 2026-09', 'startsOn' => '2026-09-18', 'endsOn' => '2026-09-28', 'capacity' => 10, 'createdBy' => 'a']);
-                $proposal = ['startsOn' => '2026-09-04', 'endsOn' => '2026-09-14', 'courseDays' => [], 'rejectedCandidates' => []];
+                // Z45.1: 7 Kurstage ab Fr 04.09. enden am Fr 11.09.
+                $proposal = ['startsOn' => '2026-09-04', 'endsOn' => '2026-09-11', 'courseDays' => [], 'rejectedCandidates' => []];
                 $thrown = null;
                 try {
                     $service->acceptProposal($store, $proposal, 10, new PlanningRules(), 'planner');
@@ -150,7 +151,7 @@ namespace FlzBqPlanning\Tests {
 
                 // Zentrale Ansicht: Uebersicht der Durchlaeufe VOR den Planungsformularen im Runs-Panel
                 $posRunsPanel = strpos($template, 'id="bq-panel-runs"');
-                $posRunsTitle = strpos($template, 'id="bq-runs-title"');
+                $posRunsTitle = strpos($template, 'id="bq-year-overview"'); // Z39: integrierte Jahresübersicht
                 // Z36.1: Monat-vorschlagen-Panel entfaellt; Vorschlag-Button sitzt im Anlageformular (data-proposal-create)
                 $posProposalForm = strpos($template, 'data-proposal-create');
                 assertTrue($posRunsPanel !== false && $posRunsTitle !== false && $posProposalForm !== false);
@@ -167,9 +168,11 @@ namespace FlzBqPlanning\Tests {
                 // Vorlagen-Uebersicht: Liste aller Vorlagen mit Bezeichnung/Version/Modulanzahl
                 assertTrue(str_contains($template, 'bq-template-select'), 'Vorlagen-Dropdown im Template verankert (Z17: statt Tabelle)');
 
-                // Dozentinnen-Zuordnungen im Lecturers-Panel
+                // Z53: keine Zuordnungstabelle mehr — stattdessen Dozentinnen-Uebersicht mit BQ-Status im Lecturers-Panel
                 $posAssignments = strpos($template, 'bq-lecturer-assignments');
-                assertTrue($posAssignments !== false && $posAssignments > $posLecturersPanel, 'Zuordnungs-Uebersicht im Dozentinnen-Tab');
+                assertTrue($posAssignments === false, 'Z53: Zuordnungstabelle (bq-lecturer-assignments) entfernt');
+                $posOverview = strpos($template, 'data-lecturer-overview');
+                assertTrue($posOverview !== false && $posOverview > $posLecturersPanel, 'Z53: Dozentinnen-Uebersicht (data-lecturer-overview) im Dozentinnen-Tab');
 
                 // Runs-Panel traegt die belegten Monate fuer clientseitiges Deaktivieren
                 assertTrue((bool)preg_match('/id="bq-panel-runs"[\s\S]{0,200}?data-runs-months=/', $template), 'data-runs-months am Runs-Panel');

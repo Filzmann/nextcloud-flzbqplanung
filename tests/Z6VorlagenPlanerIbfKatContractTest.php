@@ -52,7 +52,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['addModule', $moduleKey, $title, $minutes, $color, $dayIndex, $startsAt, $endsAt];
             $id = count($this->value['modules'] ?? []) + 1;
             $this->value['modules'][] = ['id' => $id, 'moduleKey' => $moduleKey, 'title' => $title, 'minutes' => $minutes, 'color' => $color, 'dayIndex' => $dayIndex, 'position' => $id - 1, 'startsAt' => $startsAt, 'endsAt' => $endsAt];
@@ -73,7 +73,7 @@ namespace FlzBqPlanning\Tests {
             return $this->value;
         }
 
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             $this->calls[] = ['updateModule', $moduleId, $title, $minutes, $color, $dayIndex, $expectedVersion, $startsAt, $endsAt];
             if ($expectedVersion !== null && (int)$this->value['version'] !== $expectedVersion) {
                 throw new \OCA\FlzBqPlanning\Exception\ConflictException('version_conflict');

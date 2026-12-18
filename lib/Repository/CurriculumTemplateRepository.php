@@ -232,7 +232,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         // Z30: Platzierungen (flz_bq_template_modules) LEFT JOIN globale Modul-Bibliothek
         // (flz_bq_module_library) — Titel/Minuten/Farbe kommen vom globalen Modul (Fallback: Altbestand).
         $qb = $this->db->getQueryBuilder();
-        $result = $qb->select('tm.id', 'tm.module_id', 'tm.module_key', 'tm.title', 'tm.minutes', 'tm.color', 'tm.position', 'tm.day_index', 'tm.weekday', 'tm.starts_at', 'tm.ends_at', 'gm.module_key AS g_module_key', 'gm.title AS g_title', 'gm.minutes AS g_minutes', 'gm.color AS g_color')
+        $result = $qb->select('tm.id', 'tm.module_id', 'tm.module_key', 'tm.title', 'tm.minutes', 'tm.color', 'tm.position', 'tm.day_index', 'tm.weekday', 'tm.starts_at', 'tm.ends_at', 'gm.module_key AS g_module_key', 'gm.title AS g_title', 'gm.minutes AS g_minutes', 'gm.color AS g_color', 'gm.lecturer_id AS g_lecturer_id', 'gm.lecturer_external AS g_lecturer_external', 'gm.lecturer_mode AS g_lecturer_mode')
             ->from('flz_bq_template_modules', 'tm')
             ->leftJoin('tm', 'flz_bq_module_library', 'gm', $qb->expr()->eq('gm.id', 'tm.module_id'))
             ->where($qb->expr()->eq('tm.template_id', $qb->createNamedParameter($templateId, IQueryBuilder::PARAM_INT)))
@@ -286,6 +286,10 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
                 'weekday' => $dayIndex === null ? null : $this->weekdayFromDayIndex($dayIndex),
                 'startsAt' => $startsAt,
                 'endsAt' => $endsAt,
+                // Z45.2/Z46: Dozent-Zuordnung kommt vom globalen Modul (Vorlage = global)
+                'lecturerMode' => (string)($row['g_lecturer_mode'] ?? 'none'),
+                'lecturerId' => isset($row['g_lecturer_id']) && $row['g_lecturer_id'] !== null ? (int)$row['g_lecturer_id'] : null,
+                'lecturerExternal' => isset($row['g_lecturer_external']) && $row['g_lecturer_external'] !== null && $row['g_lecturer_external'] !== '' ? (string)$row['g_lecturer_external'] : null,
             ];
         }, $rows);
     }
@@ -331,7 +335,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $seq[$dayIndex] ?? (((($this->startWeekday() - 1 + ($dayIndex - 1)) % 7) + 7) % 7 + 1);
     }
 
-    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+    public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
         // Z30: globales Modul in flz_bq_module_library anlegen (erscheint im Pool ALLER
         // Vorlagen), plus Platzierung in der Ziel-Vorlage (dayIndex null = Pool).
         $this->db->beginTransaction();
@@ -344,6 +348,10 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
                 'title' => $g->createNamedParameter($title),
                 'minutes' => $g->createNamedParameter($minutes, IQueryBuilder::PARAM_INT),
                 'color' => $g->createNamedParameter($color),
+                // Z45.2/Z46: Dozent-Modus + Zuordnung global in der Bibliothek (lead-Marker ODER externe id)
+                'lecturer_mode' => $g->createNamedParameter($lecturerMode ?? 'none'),
+                'lecturer_id' => $g->createNamedParameter($lecturerId, $lecturerId === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_INT),
+                'lecturer_external' => $g->createNamedParameter($lecturerExternal),
                 'created_by' => $g->createNamedParameter($actorUid),
                 'created_at' => $g->createNamedParameter($now),
                 'updated_by' => $g->createNamedParameter($actorUid),
@@ -457,7 +465,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
         return $this->requireKey($templateKey);
     }
 
-    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+    public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
         // Z30: Titel/Minuten/Farbe werden am GLOBALEN Modul geaendert (wirken in
         // allen Vorlagen); day_index/starts_at/ends_at bleiben Platzierung der
         // Ziel-Vorlage. Modulschlüssel bleibt stabil.
@@ -483,6 +491,10 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
                     ->set('title', $g->createNamedParameter($title))
                     ->set('minutes', $g->createNamedParameter($minutes, IQueryBuilder::PARAM_INT))
                     ->set('color', $g->createNamedParameter($color))
+                    // Z45.2/Z46: Dozent-Modus + Zuordnung global mitpflegen (lead-Marker ODER externe id)
+                    ->set('lecturer_mode', $g->createNamedParameter($lecturerMode ?? 'none'))
+                    ->set('lecturer_id', $g->createNamedParameter($lecturerId, $lecturerId === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_INT))
+                    ->set('lecturer_external', $g->createNamedParameter($lecturerExternal))
                     ->set('updated_by', $g->createNamedParameter($actorUid))
                     ->set('updated_at', $g->createNamedParameter($this->now()))
                     ->where($g->expr()->eq('id', $g->createNamedParameter($globalId, IQueryBuilder::PARAM_INT)))
@@ -515,7 +527,7 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
      */
     public function poolModules(int $templateId): array {
         $qb = $this->db->getQueryBuilder();
-        $result = $qb->select('m.id', 'm.module_key', 'm.title', 'm.minutes', 'm.color')
+        $result = $qb->select('m.id', 'm.module_key', 'm.title', 'm.minutes', 'm.color', 'm.lecturer_id', 'm.lecturer_external', 'm.lecturer_mode')
             ->from('flz_bq_module_library', 'm')
             ->leftJoin('m', 'flz_bq_template_modules', 'tm', $qb->expr()->andX(
                 $qb->expr()->eq('tm.module_id', 'm.id'),
@@ -541,6 +553,10 @@ final class CurriculumTemplateRepository implements CurriculumTemplateStore {
             'dayIndex' => null,
             'startsAt' => null,
             'endsAt' => null,
+            // Z45.2/Z46: Dozent-Modus + Zuordnung des globalen Moduls mit in den Pool uebernehmen
+            'lecturerMode' => (string)($row['lecturer_mode'] ?? 'none'),
+            'lecturerId' => $row['lecturer_id'] === null ? null : (int)$row['lecturer_id'],
+            'lecturerExternal' => ($row['lecturer_external'] ?? '') === '' ? null : (string)$row['lecturer_external'],
         ], $rows);
     }
 

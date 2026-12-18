@@ -76,7 +76,7 @@ namespace FlzBqPlanning\Tests {
         public function delete(string $key, string $actorUid): bool { unset($this->templates[$key]); return true; }
         public function save(string $title, array $modules, int $expectedVersion, string $actorUid): array { return $this->current(); }
 
-        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function addModule(string $moduleKey, string $title, int $minutes, string $color, ?int $dayIndex, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             return $this->findByKey($templateKey ?? 'central');
         }
 
@@ -100,7 +100,7 @@ namespace FlzBqPlanning\Tests {
             return $this->findByKey($key);
         }
 
-        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null): array {
+        public function updateModule(int $moduleId, string $title, int $minutes, string $color, ?int $dayIndex, ?int $expectedVersion, string $actorUid, ?string $startsAt = null, ?string $endsAt = null, ?string $templateKey = null, ?int $lecturerId = null, ?string $lecturerExternal = null, ?string $lecturerMode = null): array {
             return $this->findByKey($templateKey ?? 'central');
         }
 

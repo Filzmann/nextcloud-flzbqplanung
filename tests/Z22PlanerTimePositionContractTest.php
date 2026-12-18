@@ -64,7 +64,7 @@ final class Z22PlanerTimePositionContractTest {
             assertTrue((bool)preg_match('/Math\.max\(timeOffset, cursor\)/', $js), 'Z22: Layout-Formel top = max(zeitbasierter Offset, bisheriges Block-Ende) fehlt');
             assertTrue((bool)preg_match('/for \(const zone of planerZones\) layoutZone\(zone\)/', $js), 'Z22: initiales layoutZone ueber alle Zonen fehlt (sonst top:auto=0 fuer serverseitig gerenderte Bloecke)');
             assertTrue((bool)preg_match('/chip\.style\.top = top \+ \'px\'/', $js), 'Z22: layoutZone muss chip.style.top = top + \'px\' setzen');
-            assertTrue((bool)preg_match('/line\.append\(title, timeLabel\)/', $js), 'Z27: buildPlanerChip muss line.append(title, timeLabel) bauen (Titel Zeile 1, Zeit Zeile 2)');
+            assertTrue((bool)preg_match('/line\.append\(titleRow, timeLabel\)/', $js), 'Z27: buildPlanerChip muss line.append(titleRow, timeLabel) bauen (Titel Zeile 1, Zeit Zeile 2)');
             assertTrue((bool)preg_match("/setAttribute\('draggable', 'false'\)/", $js), 'Z22: Block-Buttons muessen draggable="false" bekommen');
             assertTrue((bool)preg_match('/dataset\.workdayCount \?\? 10/', $js), 'Z22: JS-Default workdayCount muss 10 sein');
         });
