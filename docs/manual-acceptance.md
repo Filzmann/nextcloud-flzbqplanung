@@ -78,3 +78,16 @@ projektspezifischen Statusbegriffe dieses Formulars haben Vorrang.
 | R4 | A4: Interne und externe Dozentinnen | | [ ] bestanden [ ] fehlgeschlagen [ ] nicht geprüft [ ] nicht betroffen | |
 | R5 | A5: Veröffentlichung | | [ ] bestanden [ ] fehlgeschlagen [ ] nicht geprüft [ ] nicht betroffen | |
 | R6 | A6: Bedienbarkeit | | [ ] bestanden [ ] fehlgeschlagen [ ] nicht geprüft [ ] nicht betroffen | |
+
+## DDEV-Abnahmelauf 2026-12-19 (maschinell prüfbarer Anteil)
+
+Maschinell geprüft in diesem Lauf (DDEV `nextcloud-dev`, Nextcloud 35.0.3.2, `occ status`: maintenance false, needsDbUpgrade false):
+
+- App ist enabled (`occ config:app:get flzbqplanung enabled` = yes).
+- PHP-Suite `php tests/run.php`: OK. JS-Suite `node tests/run-js.mjs`: OK.
+- Browser (headless Chrome, synthetischer Account `brwcheck`): `GET /index.php/apps/flzbqplanung/` → HTTP 200, App-Root vorhanden; keine JS-Konsolenfehler außer den umgebungsbedingten Theming-Favicon-500ern (appdata-Theming in DDEV nicht schreibbar) und fachlich erwarteten 403s (fehlende Berechtigung des synthetischen Accounts).
+
+- Keine app-spezifischen DDEV-Smoke-Skripte vorhanden; Abdeckung über PHP-/JS-Suiten und Browser-Pass.
+
+
+Manuelle Browser-Feinschritte (Tastatur/Fokus im Detail, reale Smartphone-Ansicht) bleiben außerhalb dieses Laufs und sind — soweit nicht oben als bestanden belegt — als „nicht geprüft“ zu werten.
