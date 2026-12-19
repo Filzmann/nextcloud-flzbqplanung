@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const template = [
     readFileSync(new URL('../templates/index.php', import.meta.url), 'utf8'),
@@ -7,6 +9,10 @@ const template = [
         .map(f => readFileSync(new URL('../templates/partials/frontend/' + f, import.meta.url), 'utf8')),
 ].join('\n')
 const style = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8')
+// Das Admin-Access-Overlay wird als shared UI-Element (flz_shared) serverseitig gerendert;
+// die Overlay-internen Marker werden am gerenderten Partial geprueft.
+const rootPath = fileURLToPath(new URL('..', import.meta.url))
+const overlayHtml = execFileSync('php', ['-r', '$l = new class { public function t(string $text, array $parameters = []): string { return $text; } }; require $argv[1] . "/vendor/flz-shared/php/vendor/autoload.php"; $_["showMissingAdminGrant"] = true; $_["canManageAdminAccess"] = true; ob_start(); require $argv[1] . "/templates/partials/frontend/admin-access-overlay.php"; echo ob_get_clean();', rootPath], { encoding: 'utf8' })
 
 const element = () => ({
     children: [],
@@ -107,9 +113,10 @@ assert.deepEqual(calls.slice(-2).map(([url, method]) => [url, method]), [
     ['/nextcloud/apps/flzbqplanung/api/admin/full-access', 'GET'],
 ])
 
-for (const contract of ['id="flz-bq-admin-access-overlay"', 'role="dialog"', 'aria-modal="true"', 'id="bq-admin-grant-warning"', 'aria-haspopup="dialog"', 'aria-controls="flz-bq-admin-access-overlay"', 'Datenschutzbeauftragte']) assert.ok(template.includes(contract), `Overlay für fehlenden Admin-Vollzugriff fehlt: ${contract}`)
+for (const contract of ['id="flz-bq-admin-access-overlay"', 'role="dialog"', 'aria-modal="true"', 'class="flz-shared-overlay"', 'Datenschutzbeauftragte']) assert.ok(overlayHtml.includes(contract), `Overlay für fehlenden Admin-Vollzugriff fehlt im gerenderten Overlay: ${contract}`)
+for (const contract of ['id="bq-admin-grant-warning"', 'aria-haspopup="dialog"', 'aria-controls="flz-bq-admin-access-overlay"']) assert.ok(template.includes(contract), `Overlay für fehlenden Admin-Vollzugriff fehlt: ${contract}`)
 assert.ok(!template.includes('<details class="bq-admin-grant-warning"'), 'Warn-Icon ist noch als details-Element umgesetzt.')
 assert.ok(!template.includes('href="#flz-bq-full-access-heading"'), 'Veralteter Anchor-Verweis ist noch vorhanden.')
 const bundleOverlay = readFileSync(new URL('../js/shared/overlay.js', import.meta.url), 'utf8')
-for (const contract of ['class="flz-shared-warn-trigger"', 'class="flz-shared-overlay"', "script(Application::APP_ID, 'shared/overlay')"]) assert.ok(template.includes(contract), `Geteilte Overlay-Klassen/Registrierung fehlen in der Vorlage: ${contract}`)
+for (const contract of ['class="flz-shared-warn-trigger"', "script(Application::APP_ID, 'shared/overlay')"]) assert.ok(template.includes(contract), `Geteilte Overlay-Klassen/Registrierung fehlen in der Vorlage: ${contract}`)
 assert.ok(bundleOverlay.includes('.flz-shared-warn-trigger') && bundleOverlay.includes('.flz-shared-overlay'), 'Warn-Icon und Overlay werden nicht mehr durch das geteilte Bundle gestaltet.')

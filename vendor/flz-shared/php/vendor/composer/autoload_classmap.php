@@ -25,4 +25,5 @@ return array(
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\GroupProvisioningService' => $baseDir . '/src/Service/GroupProvisioningService.php',
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\StandaloneNavigationListener' => $baseDir . '/src/SuiteNavigation/StandaloneNavigationListener.php',
     'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\SuiteMenuReader' => $baseDir . '/src/SuiteNavigation/SuiteMenuReader.php',
+    'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Ui\\AdminAccessOverlay' => $baseDir . '/src/Ui/AdminAccessOverlay.php',
 );

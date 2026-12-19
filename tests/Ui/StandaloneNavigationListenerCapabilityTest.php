@@ -88,8 +88,14 @@ if (!is_file($lockFile)) {
     throw new \RuntimeException('Vendor-Bundle vendor/flz-shared fehlt.');
 }
 $lock = json_decode((string)file_get_contents($lockFile), true, 512, JSON_THROW_ON_ERROR);
-if (($lock['packages']['php']['version'] ?? null) !== '0.7.0') {
-    throw new \RuntimeException('Vendor-Bundle muss flz_shared PHP-Runtime 0.7.0 sein.');
+// Kanonische Versionsquelle ist die flz_shared-Paketquelle, aus der das Bundle gebaut wird.
+$sharedVersionFile = dirname($root) . '/flz_shared/packages/php-runtime/VERSION';
+if (!is_file($sharedVersionFile)) {
+    throw new \RuntimeException('flz_shared-Paketquelle fehlt: ' . $sharedVersionFile);
+}
+$sharedPhpVersion = trim((string)file_get_contents($sharedVersionFile));
+if (($lock['packages']['php']['version'] ?? null) !== $sharedPhpVersion) {
+    throw new \RuntimeException('Vendor-Bundle muss flz_shared PHP-Runtime ' . $sharedPhpVersion . ' sein.');
 }
 if (($lock['app_id'] ?? null) !== 'flzbqplanung'
     || ($lock['app_namespace'] ?? null) !== 'FlzBqPlanning'

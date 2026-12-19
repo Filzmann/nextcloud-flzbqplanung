@@ -1434,7 +1434,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // (shared.ui.Tabs). Tabs werden nicht dynamisch neu erzeugt (Neuladen der
     // Seite via location.reload()), daher ist keine refresh()-Nachbehandlung noetig.
     new globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs({
-        root: app,
+        root: document,
         tabSelector: '[role="tab"][data-tab-target]',
         onChange: () => bindPersistentHorizontalScroll(),
     })

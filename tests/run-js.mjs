@@ -461,8 +461,8 @@ const app = {
         if (selector.startsWith('#')) return panels.find(panel => panel.id === selector.slice(1)) ?? null
         return selector === '.bq-tab-panel:not([hidden]) .bq-table-wrap' ? tableWrap : null
     },
-    // WICHTIG: Ein echtes DOM-Element (main#flzbqplanung-app) hat KEIN getElementById —
-    // nur document hat es. Der Mock darf das nicht vorgaukeln (BUG-2-Regression).
+    // WICHTIG: main.js reicht Tabs den root: document — ein echtes DOM-Element
+    // (main#flzbqplanung-app) hat KEIN getElementById, nur document hat es (BUG-2-Regression).
 }
 const feedback = { textContent: '', dataset: {} }
 const proposalResult = { textContent: '' }
@@ -488,6 +488,7 @@ globalThis.document = {
         ;(docListeners[type] = docListeners[type] || []).push(callback)
     },
     getElementById(id) {
+        if (id.startsWith('bq-panel-')) return panels.find(panel => panel.id === id) ?? null
         if (id === 'flzbqplanung-app') return app
         if (id === 'bq-feedback') return feedback
         if (id === 'bq-proposal-result') return proposalResult
@@ -499,6 +500,10 @@ globalThis.document = {
         if (id === 'bq-pfk-search-status') return pfkStatus
         if (id === 'bq-runs-months') return bqRunsMonths
         return null
+    },
+    querySelectorAll(selector) {
+        if (selector === '[role="tablist"] [role="tab"][data-tab-target]') return tabs
+        return []
     },
     execCommand() { return true },
     createElement(tagName) {
@@ -613,8 +618,8 @@ assert.equal(tabs[0].attributes['aria-selected'], 'true')
 assert.equal(panels[0].hidden, false)
 assert.equal(tabs[0].focused, true)
 
-// Regression BUG 2: Element-Root (main#flzbqplanung-app) ohne getElementById —
-// Tabs muessen Panels per querySelector('#id') finden und hidden toggeln.
+// Regression BUG 2: Tabs-Root ist document — Panels werden per document.getElementById
+// (aria-controls) gefunden und hidden getoggelt (Element-Root ohne getElementById waere broken).
 tabListeners.get('bq-tab-lecturers:click')({ currentTarget: tabs[1] })
 assert.equal(tabs[1].attributes['aria-selected'], 'true')
 assert.equal(panels[1].hidden, false, 'Panel des ausgewaehlten Tabs muss sichtbar sein (hidden=false)')

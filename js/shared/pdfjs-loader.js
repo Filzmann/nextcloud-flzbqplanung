@@ -1,5 +1,4 @@
 (function() {
-    const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((acc, [k, v]) => acc.split('{' + k + '}').join(String(v)), text)
     'use strict';
 
     window.OCA = window.OCA || {};
@@ -11,7 +10,7 @@
     // --component=pdfjs) und konfiguriert den Worker samt Font-/CMap-URLs.
     function assetUrl(path) {
         if (!window.OC?.linkTo) {
-            throw new Error(translate('flzbqplanung', 'Die lokale PDF.js-Adresse konnte nicht erzeugt werden.'));
+            throw new Error('Die lokale PDF.js-Adresse konnte nicht erzeugt werden.');
         }
         return window.OC.linkTo('flzbqplanung', `js/vendor/pdfjs/${path}`);
     }

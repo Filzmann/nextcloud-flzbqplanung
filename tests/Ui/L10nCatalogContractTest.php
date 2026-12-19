@@ -132,6 +132,9 @@ foreach ($jsDirIterator as $jsFile) {
     if ($jsFile->getExtension() !== 'js') continue;
     $file = $jsFile->getPathname();
     if (basename($file) === 'l10n.js') continue;
+    // js/shared ist das generierte flz_shared-Bundle (Kategorie A): neutrale Paketquelle,
+    // wird beim Bundle-Build deterministisch neu erzeugt und ist kein app-eigener Rohtext.
+    if (str_starts_with($file, "{$root}/js/shared/")) continue;
     $src = $maskL10nCalls($stripComments((string)file_get_contents($file)));
     if (preg_match_all('/([\'"`])([^\1\n]*' . $germanPattern . '[^\1\n]*)\1/u', $src, $m, PREG_OFFSET_CAPTURE) !== false) {
         foreach ($m[2] as [$text, $pos]) {

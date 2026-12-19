@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 
+// Kanonische Quelle fuer Version und Digest des Browser-Pakets ist der gebündelte Vendor-Lock.
 const lock = JSON.parse(readFileSync(new URL('../js/shared/flz-shared.lock.json', import.meta.url), 'utf8'))
+const vendorLock = JSON.parse(readFileSync(new URL('../vendor/flz-shared/flz-shared.lock.json', import.meta.url), 'utf8'))
+const browserLock = vendorLock.packages.browser
 assert.strictEqual(lock.component, 'browser')
 assert.strictEqual(lock.app_id, 'flzbqplanung')
 assert.strictEqual(lock.app_namespace, 'FlzBqPlanning')
-assert.strictEqual(lock.packages.browser.version, '0.4.0', 'Browser-Bundle muss flz_shared 0.4.0 sein.')
+assert.strictEqual(lock.packages.browser.name, browserLock.name)
+assert.strictEqual(lock.packages.browser.version, browserLock.version, 'Browser-Bundle-Version weicht vom gebündelten Vendor-Lock ab.')
+assert.strictEqual(lock.packages.browser.sha256, browserLock.sha256, 'Browser-Bundle-Digest weicht vom gebündelten Vendor-Lock ab.')
 const expectedBundleFiles = ['LICENSE', 'api-client.js', 'flz-shared.lock.json', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js'].sort()
 assert.deepStrictEqual(readdirSync(new URL('../js/shared', import.meta.url)).sort(), expectedBundleFiles, 'Dateiliste des Browser-Bundles stimmt nicht.')
 
@@ -33,7 +38,7 @@ assert.ok(shared?.models?.Model, 'Model fehlt im Bundle.')
 assert.ok(shared?.repositories?.Repository, 'Repository fehlt im Bundle.')
 assert.ok(shared?.ui?.Notice, 'Notice fehlt im Bundle.')
 assert.ok(shared?.ui?.Overlay && shared?.ui?.AdminAccessOverlay, 'Overlay-Primitives fehlen im Bundle.')
-assert.equal(typeof shared?.ui?.Tabs, 'function', 'Tabs fehlt im Browser-Bundle 0.4.0.')
+assert.equal(typeof shared?.ui?.Tabs, 'function', `Tabs fehlt im Browser-Bundle ${browserLock.version}.`)
 assert.ok(!('LocalBase' in globalThis.window), 'Das Bundle erzeugt weiterhin window.LocalBase.')
 
 const requests = []

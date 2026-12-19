@@ -1,5 +1,4 @@
 (function() {
-    const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((acc, [k, v]) => acc.split('{' + k + '}').join(String(v)), text)
     window.OCA = window.OCA || {};
     window.OCA.FlzBqPlanning = window.OCA.FlzBqPlanning || {};
     window.OCA.FlzBqPlanning.Shared = window.OCA.FlzBqPlanning.Shared || {};
@@ -29,7 +28,7 @@
         }
 
         save() {
-            throw new Error(translate('flzbqplanung', '{name} kann nicht direkt gespeichert werden.', { name: this.constructor.name }));
+            throw new Error(`${this.constructor.name} kann nicht direkt gespeichert werden.`);
         }
     }
 
