@@ -91,7 +91,7 @@ namespace OCA\FlzOrganization\PublicApi\V1
     }
 }
 
-namespace OCA\LocalBase\PublicApi\V1
+namespace OCA\OtherApp\PublicApi\V1
 {
     if (!class_exists(OrganizationSnapshotService::class)) {
         final class OrganizationSnapshot
@@ -110,7 +110,7 @@ namespace OCA\LocalBase\PublicApi\V1
             {
                 return [
                     'valid' => true,
-                    'provider' => 'localbase',
+                    'provider' => 'other_app',
                 ];
             }
         }
@@ -195,10 +195,10 @@ namespace
         assertSame('flz_organization', $snapshot['provider'] ?? null);
     });
 
-    TestRunner::test('BQ organization source never falls back to LocalBase', static function (): void
+    TestRunner::test('BQ organization source never falls back to a foreign app', static function (): void
     {
-        Server::$service = new \OCA\LocalBase\PublicApi\V1\OrganizationSnapshotService();
-        $snapshot = (new UnifiedOrganizationSnapshotSource(new BqOrganizationApps(['localbase'])))->snapshot();
+        Server::$service = new \OCA\OtherApp\PublicApi\V1\OrganizationSnapshotService();
+        $snapshot = (new UnifiedOrganizationSnapshotSource(new BqOrganizationApps(['other_app'])))->snapshot();
         assertSame(null, $snapshot);
     });
 
