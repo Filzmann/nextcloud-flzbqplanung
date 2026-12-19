@@ -24,7 +24,7 @@ final class Z17TemplateDropdownLayoutContractTest {
         });
 
         TestRunner::test('Z17 Template: eine Ueberschrift, Dropdown + Meta + Titelfeld in einer Zeile, Planer ohne eigene h2', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             $panelStart = strpos($tpl, 'id="bq-panel-templates"');
             assertTrue($panelStart !== false, 'Vorlagen-Panel fehlt');
             $panel = substr($tpl, $panelStart, strpos($tpl, 'id="bq-panel-lecturers"') - $panelStart);

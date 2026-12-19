@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests;
  */
 
 TestRunner::test('Z60 Template: keine Bearbeiten-Spalte/-Zelle mehr in der Übersichtstabelle', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z60: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);
@@ -32,7 +32,7 @@ TestRunner::test('Z60 Template: keine Bearbeiten-Spalte/-Zelle mehr in der Über
 });
 
 TestRunner::test('Z60 Template: Info-Overlay enthält Bearbeiten-Button, der das Edit-Overlay öffnet', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
 

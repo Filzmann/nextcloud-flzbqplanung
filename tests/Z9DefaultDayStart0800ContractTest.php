@@ -16,7 +16,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z9.2 Zeitachse des Planers startet default um 08:00 (Template-Range + JS-Fallback)', static function (): void {
-                $template = file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = flz_bq_template_source();
                 assertTrue(str_contains($template, '$planerRangeStart = 8 * 60'), 'Template: Default-Bereich der Zeitachse muss 08:00 (480 Min.) sein');
                 assertTrue(str_contains($template, 'max(6 * 60, intdiv($planerDayStartMin, 60) * 60)'), 'Clamp der Achse erlaubt 08:00 als Beginn');
                 assertTrue(str_contains($template, 'DEFAULT_DAY_START'), 'Template-Fallbacks nutzen die Service-Konstante (konfigurierbar)');

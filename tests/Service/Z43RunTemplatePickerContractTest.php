@@ -120,7 +120,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z43.8 Template: Picker + Run-Editor(hidden bei needsTemplate) + Run-Planer mit data-planer-Hooks', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__, 2) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 assertTrue(str_contains($tpl, 'data-run-template-picker='), 'Picker-Container fehlt');
                 assertTrue(str_contains($tpl, 'data-run-template-select='), 'Picker-Select fehlt');
                 assertTrue(str_contains($tpl, 'data-run-template-choose='), 'Button „Vorlage übernehmen“ fehlt');

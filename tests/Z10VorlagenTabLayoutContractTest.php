@@ -77,7 +77,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z10.4 Template: Legacy-Modulformular entfernt, Titelfeld oben, Scroll-Wrapper, Pool als details', static function (): void {
-                $template = file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = flz_bq_template_source();
                 assertTrue(!str_contains($template, 'id="bq-curriculum-template-modules"'), 'Legacy-Modultabelle fehlt noch');
                 assertTrue(!str_contains($template, 'data-add-curriculum-module'), 'Legacy "Modul hinzufügen"-Button fehlt noch');
                 assertTrue(!str_contains($template, 'bq-curriculum-module-template'), 'Legacy <template> fuer Modulzeilen fehlt noch');

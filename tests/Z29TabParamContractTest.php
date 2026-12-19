@@ -41,7 +41,7 @@ namespace FlzBqPlanning\Tests {
                 // ohne Run-Zugriff: Default vorlagen (planning), runs nicht erlaubt
                 $request->tab = 'runs';
                 assertSame('vorlagen', $ref->invoke($controller, $caps, false), 'ohne Run-Zugriff ist runs nicht waehlbar, Default vorlagen');
-                // ohne planning: vorlagen/ibf nicht erlaubt
+                // ohne planning: vorlagen nicht erlaubt
                 $capsNoPlanning = ['admin' => true, 'planning' => false, 'teaching' => false, 'publishing' => false, 'pfkPool' => false];
                 $request->tab = 'vorlagen';
                 assertSame('runs', $ref->invoke($controller, $capsNoPlanning, true), 'ohne planning ist ?tab=vorlagen ungueltig -> runs');
@@ -49,9 +49,9 @@ namespace FlzBqPlanning\Tests {
                 assertSame('settings', $ref->invoke($controller, $capsNoPlanning, true), 'admin darf ?tab=settings');
             });
 
-            TestRunner::test('Z29.2 Template: Tabs/Panels rendern aria-selected/hidden dynamisch aus $activeTab (alle 5 Tabs)', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
-                $tabValues = ['runs' => 'runs', 'templates' => 'vorlagen', 'lecturers' => 'lecturers', 'ibf' => 'ibf', 'settings' => 'settings'];
+            TestRunner::test('Z29.2 Template: Tabs/Panels rendern aria-selected/hidden dynamisch aus $activeTab (alle 4 Tabs)', static function (): void {
+                $template = (string)flz_bq_template_source();
+                $tabValues = ['runs' => 'runs', 'templates' => 'vorlagen', 'lecturers' => 'lecturers', 'settings' => 'settings'];
                 foreach ($tabValues as $id => $value) {
                     assertTrue(str_contains($template, '$activeTab === ' . var_export($value, true) . ' ? \'true\' : \'false\''), "Tab bq-tab-{$id}: aria-selected aus \$activeTab");
                     assertTrue((bool)preg_match('/id="bq-panel-' . $id . '"[\s\S]{0,120}?\$activeTab !== ' . preg_quote(var_export($value, true), '/') . '/', $template), "Panel bq-panel-{$id}: hidden aus \$activeTab");

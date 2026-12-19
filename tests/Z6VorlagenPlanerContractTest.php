@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace FlzBqPlanning\Tests {
     use FlzBqPlanning\Tests\Support\InMemoryDatabase;
     use OCA\FlzBqPlanning\Contract\CurriculumTemplateStore;
-    use OCA\FlzBqPlanning\Repository\IbfSyncRepository;
     use OCA\FlzBqPlanning\Service\CurriculumTemplateService;
-    use OCA\FlzBqPlanning\Service\IbfSyncService;
 
     /**
-     * Feature-Runde Vorlagen-Planer + IBF-Kategorie/Farbe:
-     * - Migration (additiv, idempotent): flz_bq_template_modules.weekday/color,
-     *   flz_bq_ibf_fortbildungen.kategorie/farbe.
+     * Feature-Runde Vorlagen-Planer (IBF-Anteile wurden mit der Auslagerung nach
+     * flzibf entfernt):
+     * - Migration (additiv, idempotent): flz_bq_template_modules.weekday/color.
      * - Vorlagen-Planer serverseitig: Modul anlegen/verschieben/Farbe (Store-Vertrag
      *   + Service-Validierung + CSRF-geschuetzte Controller-Routen mit planning).
-     * - IBF: kategorie/farbe im §4.1-Payload (Vertrag §12 v1.2), Persistenz in NC,
-     *   Sanitizing (Farbe nur #RRGGBB, Kategorie Text bereinigt), LWW via applyEvent.
      */
     final class Z6MemoryTemplateStore implements CurriculumTemplateStore {
         public ?array $value = null;
@@ -115,26 +111,23 @@ namespace FlzBqPlanning\Tests {
     }
     }
 
-    final class Z6VorlagenPlanerIbfKatContractTest {
+    final class Z6VorlagenPlanerContractTest {
         public static function run(): void {
-            TestRunner::test('Migration: additive Spalten weekday/color (template_modules) + kategorie/farbe (ibf_fortbildungen), idempotent', static function (): void {
+            TestRunner::test('Migration: additive Spalten weekday/color (template_modules), idempotent', static function (): void {
                 $root = dirname(__DIR__);
                 $migrations = glob($root . '/lib/Migration/Version*.php') ?: [];
                 $found = null;
                 foreach ($migrations as $file) {
                     $src = (string)file_get_contents($file);
-                    if (str_contains($src, "'weekday'") && str_contains($src, "'farbe'")) {
+                    if (str_contains($src, "'weekday'") && str_contains($src, "'color'")) {
                         $found = $src;
                         break;
                     }
                 }
-                assertTrue($found !== null, 'Migration mit weekday/color/kategorie/farbe existiert');
+                assertTrue($found !== null, 'Migration mit weekday/color existiert');
                 assertTrue(str_contains($found, "hasColumn('weekday')"), 'weekday idempotent guarded');
                 assertTrue(str_contains($found, "hasColumn('color')"), 'color idempotent guarded');
-                assertTrue(str_contains($found, "hasColumn('kategorie')"), 'kategorie idempotent guarded');
-                assertTrue(str_contains($found, "hasColumn('farbe')"), 'farbe idempotent guarded');
                 assertTrue(str_contains($found, "'flz_bq_template_modules'"), 'template_modules Tabelle adressiert');
-                assertTrue(str_contains($found, "'flz_bq_ibf_fortbildungen'"), 'ibf_fortbildungen Tabelle adressiert');
             });
 
             TestRunner::test('Vorlagen-Planer Store-Vertrag: addModule/moveModule/updateModule im CurriculumTemplateStore', static function (): void {
@@ -233,62 +226,8 @@ namespace FlzBqPlanning\Tests {
                 assertTrue((bool)preg_match('/#\[([^\]]*)\]\s*\n\s*public function updateModule\(/', $controller, $mm2) && !str_contains($mm2[1], 'NoCSRFRequired'), 'PUT updateModule: CSRF-Schutz fehlt');
             });
 
-            TestRunner::test('IBF kategorie/farbe: Payload (Vertrag §12) + Persistenz + Sanitizing im Service', static function (): void {
-                $repo = new IbfSyncRepository(new InMemoryDatabase(), new IbfTestClock());
-                $service = new IbfSyncService($repo, new IbfTestLogger());
-
-                $result = $service->createFortbildung([
-                    'title' => 'Kategorie-Test',
-                    'kategorie' => '<b>Pflege</b> & Co',
-                    'farbe' => '#a1B2c3',
-                    'kapazitaet' => 6,
-                ]);
-                assertTrue($result['ok']);
-                assertTrue(array_key_exists('kategorie', $result['payload']), 'kategorie im §4.1-Payload');
-                assertTrue(array_key_exists('farbe', $result['payload']), 'farbe im §4.1-Payload');
-                assertSame('#A1B2C3', $result['payload']['farbe'], 'Farbe normalisiert im Payload');
-                assertSame('Pflege & Co', $result['payload']['kategorie'], 'Kategorie-Tags entfernt, Text bereinigt');
-                $fb = $repo->findFortbildungByWpId((int)$result['wp_post_id']);
-                assertSame('#A1B2C3', $fb['farbe'] ?? null, 'farbe in NC persistiert');
-                assertSame('Pflege & Co', $fb['kategorie'] ?? null, 'kategorie in NC persistiert');
-
-                // Ungültige Farbe -> leere Farbe (kein ungeprüfter Wert persistiert).
-                $bad = $service->createFortbildung(['title' => 'Bad', 'farbe' => 'javascript:alert(1)', 'kategorie' => str_repeat('x', 500)]);
-                assertTrue($bad['ok']);
-                assertSame('', $bad['payload']['farbe'], 'ungültige Farbe wird zu leer sanitized');
-                assertTrue(strlen($bad['payload']['kategorie']) <= 128, 'Kategorie auf 128 Zeichen begrenzt');
-
-                // WP->NC: applyEvent übernimmt kategorie/farbe (LWW-gated), mapFortbildung exponiert sie.
-                $err = $service->applyEvent('fortbildung.created', [
-                    'wp_post_id' => 4242, 'title' => 'Aus WP', 'kategorie' => 'Recht', 'farbe' => '#123456',
-                    'updated_at' => gmdate('c'),
-                ]);
-                assertSame(null, $err, 'applyEvent ok');
-                $fb2 = $repo->findFortbildungByWpId(4242);
-                assertSame('Recht', $fb2['kategorie']);
-                assertSame('#123456', $fb2['farbe']);
-            });
-
-            TestRunner::test('Vertrag ibf-wp-sync-v1: §12 v1.2 dokumentiert kategorie/farbe + WP-Meta _flz_ibf_kategorie/_flz_ibf_farbe', static function (): void {
-                $doc = (string)file_get_contents(dirname(__DIR__) . '/docs/ibf-wp-sync-v1.md');
-                assertTrue(str_contains($doc, '§12') || str_contains($doc, '## 12'), 'Abschnitt §12 fehlt');
-                assertTrue(str_contains($doc, 'kategorie'), 'kategorie im Vertrag dokumentiert');
-                assertTrue(str_contains($doc, 'farbe'), 'farbe im Vertrag dokumentiert');
-                assertTrue(str_contains($doc, '_flz_ibf_kategorie'), 'WP-Meta _flz_ibf_kategorie dokumentiert');
-                assertTrue(str_contains($doc, '_flz_ibf_farbe'), 'WP-Meta _flz_ibf_farbe dokumentiert');
-            });
-
-            TestRunner::test('IbfController: create/update akzeptieren kategorie + farbe', static function (): void {
-                $src = (string)file_get_contents(dirname(__DIR__) . '/lib/Controller/IbfController.php');
-                $posCreate = strpos($src, 'function createFortbildung(');
-                $posUpdate = strpos($src, 'function updateFortbildung(');
-                assertTrue($posCreate !== false && $posUpdate !== false);
-                assertTrue(str_contains(substr($src, $posCreate, $posUpdate - $posCreate), 'kategorie'), 'createFortbildung ohne kategorie-Param');
-                assertTrue(str_contains(substr($src, $posCreate, $posUpdate - $posCreate), 'farbe'), 'createFortbildung ohne farbe-Param');
-                assertTrue(str_contains(substr($src, $posUpdate, 1200), 'kategorie'), 'updateFortbildung ohne kategorie-Param');
-            });
         }
     }
 
-    Z6VorlagenPlanerIbfKatContractTest::run();
+    Z6VorlagenPlanerContractTest::run();
 }

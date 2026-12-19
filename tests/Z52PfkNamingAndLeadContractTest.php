@@ -17,7 +17,7 @@ $stripComments = static function (string $src): string {
 
 TestRunner::test('Z52.1: keine sichtbaren „Haupt-PFK“-Rohtexte mehr in Template und JS (nur noch Kommentare) — überall „Verantwortliche PFK“', static function () use ($stripComments): void {
     $root = dirname(__DIR__);
-    $template = $stripComments((string)file_get_contents($root . '/templates/index.php'));
+    $template = $stripComments((string)flz_bq_template_source());
     assertTrue(!str_contains($template, 'Haupt-PFK'), 'Z52: Template enthaelt noch sichtbaren Rohtext „Haupt-PFK“');
     assertTrue(str_contains($template, 'Verantwortliche PFK'), 'Z52: Template nutzt „Verantwortliche PFK“');
     foreach (glob($root . '/js/*.js') ?: [] as $jsFile) {
@@ -28,7 +28,7 @@ TestRunner::test('Z52.1: keine sichtbaren „Haupt-PFK“-Rohtexte mehr in Templ
 });
 
 TestRunner::test('Z52.2: Button-Label „Verantwortliche PFK festlegen“ + Label „Verantwortliche PFK“ im Run-Editor-Template', static function (): void {
-    $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue((bool)preg_match("/\\\$l->t\('Verantwortliche PFK festlegen'\)/", $template), 'Z52: Button-Label „Verantwortliche PFK festlegen“ fehlt');
     assertTrue((bool)preg_match("/\\\$l->t\('Verantwortliche PFK'\)/", $template), 'Z52: Label „Verantwortliche PFK“ fehlt');
     assertTrue(!str_contains($template, "\$l->t('Haupt-PFK"), 'Z52: alte t()-Keys „Haupt-PFK“ noch im Template');

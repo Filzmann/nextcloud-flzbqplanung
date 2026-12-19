@@ -77,7 +77,7 @@ namespace FlzBqPlanning\Tests {
     });
 
     TestRunner::test('Z7.1 Template: PlanerStartWeekday nicht mehr auf 1-5 geklemmt, Settings-Select mit Samstag', static function (): void {
-        $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+        $tpl = (string)flz_bq_template_source();
         assertTrue(!str_contains($tpl, 'min(5, (int)($settings[\'startWeekday\']'), 'planerStartWeekday darf nicht mehr auf min(5,...) geklemmt sein');
         assertTrue(str_contains($tpl, 'min(6, (int)($settings[\'startWeekday\']'), 'planerStartWeekday klemmt auf 1-6 (Samstag erlaubt)');
         assertTrue(preg_match('/\$weekdayNames\s*=\s*\[[^\]]*6\s*=>\s*\$l->t\(\'Samstag\'\)/s', $tpl) === 1, 'Settings-Select braucht Samstag (6) als Option (l10n via $l->t)');
@@ -110,7 +110,7 @@ namespace FlzBqPlanning\Tests {
     });
 
     TestRunner::test('Z7.3 Template/JS: zentrale Tageszeiten-Eingabe im Planer-Kopf (data-planer-day-time), Shared.ui.Notice + PUT day-times', static function (): void {
-        $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+        $tpl = (string)flz_bq_template_source();
         assertTrue(str_contains($tpl, 'data-planer-day-time="start"'), 'zentraler time-Input Beginn fehlt');
         assertTrue(str_contains($tpl, 'data-planer-day-time="end"'), 'zentraler time-Input Ende fehlt');
         assertTrue(!str_contains($tpl, 'data-planer-time="'), 'keine per-Tag time-Inputs mehr');

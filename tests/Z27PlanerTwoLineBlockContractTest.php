@@ -11,7 +11,7 @@ namespace FlzBqPlanning\Tests;
 final class Z27PlanerTwoLineBlockContractTest {
     public static function register(): void {
         TestRunner::test('Z27 Template: Titel-Span und Zeit-Span getrennt, TITEL vor ZEIT in der module-line', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue(
                 (bool)preg_match('/<span class="bq-planer-module-line"><span class="bq-planer-module-titlerow"><span class="bq-planer-module-title">[\s\S]{0,600}?<span class="bq-planer-module-time">/', $tpl),
                 'Z27: Template muss TITEL-Span vor ZEIT-Span in .bq-planer-module-line rendern'

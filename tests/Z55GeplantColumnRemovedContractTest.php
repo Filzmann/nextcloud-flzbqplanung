@@ -13,7 +13,7 @@ use OCA\FlzBqPlanning\Service\LecturerOverviewService;
  */
 
 TestRunner::test('Z55 Template: keine Geplant-Spalte (data-planned / Spaltenkopf) mehr im Dozentinnen-Panel', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z55: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);

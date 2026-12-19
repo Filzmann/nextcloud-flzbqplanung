@@ -21,7 +21,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z41.2 Template befuellt das Jahresfeld aus currentYear (serverseitig, nicht hartkodiert)', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue(str_contains($template, "\$_['currentYear'] ?? date('Y')"), 'Jahresfeld nutzt nicht currentYear aus dem Controller');
             });
 

@@ -13,7 +13,7 @@ namespace FlzBqPlanning\Tests;
 final class Z24BlockHeightContractTest {
     public static function register(): void {
         TestRunner::test('Z24 Template: Block-Label rendert Start–Ende (blockStart + blockMinutes) + Dauer', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue(
                 (bool)preg_match('/bq-planer-module-time"><\?php p\(\$planerClockOf\(\$blockStart\) \. \'–\' \. \$planerClockOf\(\$blockStart \+ \$blockMinutes\)/', $tpl),
                 'Z24: Zeit-Label im Block muss "Start–Ende · Min." rendern (Ende = blockStart + blockMinutes)'

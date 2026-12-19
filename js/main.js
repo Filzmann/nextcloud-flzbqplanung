@@ -1,7 +1,7 @@
 const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
 // Z23: Deutsches Datumsformat tt.mm.jjjj (z. B. 17.12.2026) für alle sichtbaren
 // Datums-Ausgaben. Reine Ziffern-Umstellung (identisch zu de-DE/tt.mm.jjjj,
-// locale-unabhängig). Als guarded global, damit ibf.js (separates Bundle) mitnutzt.
+// locale-unabhängig). Als guarded global, damit andere Bundles mitnutzen.
 globalThis.flzBqFormatDateDe = globalThis.flzBqFormatDateDe || ((iso) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso || ''))
     if (!m) return String(iso || '')
@@ -441,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setChipLecturer(chip)
         const edit = document.createElement('button')
         edit.type = 'button'
-        edit.className = 'bq-ibf-icon-btn'
+        edit.className = 'bq-icon-btn'
         edit.setAttribute('data-planer-edit', '')
         edit.setAttribute('draggable', 'false') // Z22: Button darf den Block-Drag nicht abfangen
         edit.setAttribute('aria-label', translate('flzbqplanung', 'Modul bearbeiten'))
@@ -1096,7 +1096,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!rowEl) return
             await saveAssignment(rowEl)
         })
-        // Z63: RTE im Tab „Mailvorlagen“ — HTML wird in das versteckte Input gespiegelt (wie IBF-Kurzbeschreibung)
+        // Z63: RTE im Tab „Mailvorlagen“ — HTML wird in das versteckte Input gespiegelt 
         for (const rte of Array.from(app.querySelectorAll('[data-mail-rte]') || [])) {
             const form = rte.closest?.('form')
             const hidden = form ? form.querySelector('input[name="mailTemplate"]') : null
@@ -1121,7 +1121,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const plain = overlay && typeof overlay.querySelector === 'function' ? overlay.querySelector('[data-compose-plain]') : null
             rte.addEventListener('input', () => { if (plain) plain.textContent = htmlToPlain(rte.innerHTML) })
         }
-        // Z65: Toolbar des Compose-RTE (Overlay) — wie IBF/Einstellungen
+        // Z65: Toolbar des Compose-RTE (Overlay) — wie die Einstellungen
         app.addEventListener('click', event => {
             const cmdBtn = event.target?.closest?.('[data-compose-rte-cmd]')
             const linkBtn = event.target?.closest?.('[data-compose-rte-link]')
@@ -1154,7 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (rte) rte.hidden = !showHtml
             if (plain) plain.hidden = showHtml
         })
-        // Z64: Toolbar des Mail-RTE im Tab „Einstellungen“ (wie IBF-Kurzbeschreibung) —
+        // Z64: Toolbar des Mail-RTE im Tab „Einstellungen“  —
         // delegiert, damit sie unabhaengig vom aktiven Tab greift.
         app.addEventListener('click', event => {
             const cmdBtn = event.target?.closest?.('[data-mail-rte-cmd]')
@@ -1606,7 +1606,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         proposalCell.textContent = `${run.label} · ${formatDateDe(run.startsOn)} bis ${formatDateDe(run.endsOn)}`
                         const editBtn = document.createElement('button')
                         editBtn.type = 'button'
-                        editBtn.className = 'bq-ibf-icon-btn'
+                        editBtn.className = 'bq-icon-btn'
                         editBtn.dataset.runEdit = String(run.id)
                         editBtn.setAttribute('aria-label', translate('flzbqplanung', 'Durchlauf bearbeiten'))
                         editBtn.title = translate('flzbqplanung', 'Durchlauf bearbeiten')

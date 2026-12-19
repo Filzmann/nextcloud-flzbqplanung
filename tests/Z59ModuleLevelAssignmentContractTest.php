@@ -160,7 +160,7 @@ TestRunner::test('Z59 Overview: Modul-Level-Zuordnungen mit Titel+Datum; Legacy-
 });
 
 TestRunner::test('Z59 Template: Zuordnungs-Zeilen pro Modul mit Datum (de-DE) + Datenattributen; Info-Overlay mit Modul+Datum', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
     assertTrue(str_contains($panel, 'data-assignment-module'), 'Z59: data-assignment-module pro Zuordnungs-Zeile fehlt');

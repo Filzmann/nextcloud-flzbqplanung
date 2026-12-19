@@ -14,7 +14,7 @@ use OCA\FlzBqPlanning\Service\TeachingService;
 //     interne PFK darf run-level (planned).
 
 TestRunner::test('Z67.1 Template: Run-Level-Zeile (data-assignment-runlevel) wird nur für interne PFKs gerendert', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(
         (bool)preg_match("/\\\$asgRun !== null && \\(\\\$lecturer\\['kind'\\] \\?\\? ''\\) === 'internal'/", $template),
         'Z67: Run-Level-Zeile muss an kind=internal gekoppelt sein (externe Dozentinnen: nur Modul-Zeilen)'

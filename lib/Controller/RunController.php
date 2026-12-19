@@ -13,7 +13,7 @@ use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\TemplateChoiceResolver;
-use OCA\FlzBqPlanning\Sync\IbfHtmlSanitizer;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Html\AllowlistHtmlSanitizer;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -321,12 +321,12 @@ final class RunController extends Controller {
 
     /**
      * Z63: Mail-Template allein speichern (PUT /api/settings/mail-template) —
-     * RTE-HTML wird serverseitig sanitized (IbfHtmlSanitizer), AppConfig-Schlüssel mail_template.
+     * RTE-HTML wird serverseitig sanitized (AllowlistHtmlSanitizer), AppConfig-Schlüssel mail_template.
      */
     #[NoAdminRequired]
     public function updateMailTemplate(string $mailTemplate = ''): JSONResponse {
         return $this->respond(AuthorizationService::ADMIN, fn (): array => [
-            'mailTemplate' => $this->settingsService->updateMailTemplate(IbfHtmlSanitizer::sanitize($mailTemplate)),
+            'mailTemplate' => $this->settingsService->updateMailTemplate(AllowlistHtmlSanitizer::sanitize($mailTemplate)),
         ]);
     }
 

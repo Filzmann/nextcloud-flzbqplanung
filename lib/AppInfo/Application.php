@@ -8,10 +8,12 @@ use OCA\FlzBqPlanning\Listener\ApplicationHiredListener;
 use OCA\FlzBqPlanning\Listener\StandaloneNavigationListener;
 use OCA\FlzRecruitment\PublicApi\V1\ApplicationHiredEvent;
 use OCA\FlzBqPlanning\Contract\BlockedPeriodProvider;
+use OCA\FlzBqPlanning\Contract\ParticipantCountsSource;
 use OCA\FlzBqPlanning\Contract\OrganizationSnapshotSource;
 use OCA\FlzBqPlanning\Contract\RunStore;
 use OCA\FlzBqPlanning\Contract\TeachingStore;
 use OCA\FlzBqPlanning\Service\CalendarBlockedPeriodProvider;
+use OCA\FlzBqPlanning\Service\ParticipantCountsReader;
 use OCA\FlzBqPlanning\Service\UnifiedOrganizationSnapshotSource;
 use OCA\FlzBqPlanning\Privacy\BqPrivacyProviderListener;
 use OCA\FlzBqPlanning\Privacy\BqProcessingMetadataProviderListener;
@@ -86,6 +88,19 @@ final class Application extends App implements IBootstrap
 
         $context->registerServiceAlias(BlockedPeriodProvider::class, CalendarBlockedPeriodProvider::class);
         $context->registerServiceAlias(OrganizationSnapshotSource::class, UnifiedOrganizationSnapshotSource::class);
+        // Z45.3: Teilnehmerzahlen kommen als Aggregate ueber den Capability-Vertrag
+        // ibf-participant-counts-v1 aus flzibf (fail-closed, fehlender Provider => 0).
+        // CapabilitiesManager ist DI-registriert; NC 35 hat keine oeffentliche
+        // OCP-Reader-Schnittstelle (dasselbe Muster wie der Vendor-SuiteMenuReader).
+        $context->registerService(ParticipantCountsReader::class, static function ($c): ParticipantCountsReader {
+            try {
+                $capabilities = $c->get(CapabilitiesManager::class);
+            } catch (Throwable) {
+                $capabilities = null;
+            }
+            return new ParticipantCountsReader($capabilities);
+        });
+        $context->registerServiceAlias(ParticipantCountsSource::class, ParticipantCountsReader::class);
         $context->registerServiceAlias(TeachingStore::class, TeachingRepository::class);
         $context->registerServiceAlias(RunStore::class, RunRepository::class);
         $context->registerServiceAlias(BqPrivacySource::class, NextcloudBqPrivacySource::class);

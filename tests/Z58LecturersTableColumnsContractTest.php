@@ -14,7 +14,7 @@ use OCA\FlzBqPlanning\Service\LecturerOverviewService;
  */
 
 TestRunner::test('Z58 Template: Übersicht hat nur noch Name/Typ/Referenz/Zuordnung/Bearbeiten — keine Kontakt/Angefragt/Bestätigt-Spalten', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z58: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);
@@ -71,7 +71,7 @@ TestRunner::test('Z58 Service: keine toten Keys — requested/confirmed/assignme
     assertSame(['BQ 2027-01'], $overview[0]['confirmed']);
     assertSame(1, count($overview[0]['assignments']));
     // … und werden im Template (Info-Overlay) konsumiert — sonst wären sie tote Keys
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(str_contains($template, "\$ov['requested']"), 'Z58: Info-Overlay konsumiert requested — Key ist nicht tot');
     assertTrue(str_contains($template, "\$ov['confirmed']"), 'Z58: Info-Overlay konsumiert confirmed — Key ist nicht tot');
 });

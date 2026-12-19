@@ -194,7 +194,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z12.3 Template: eine Tabellenzeile, Kurstag day_index 1..workdayCount, Sonntag-Marker ohne day_index', static function (): void {
-                $tplFull = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tplFull = (string)flz_bq_template_source();
                 // Z43: Assertions gelten fuer den Vorlagen-Planer (Tab templates); Run-Planer stehen in bq-panel-runs
                 $tpl = substr($tplFull, (int)strpos($tplFull, 'id="bq-panel-templates"'));
                 assertTrue(!str_contains($tpl, '$planerWeekCount'), 'Wochenzeilen (planerWeekCount) sind obsolet');

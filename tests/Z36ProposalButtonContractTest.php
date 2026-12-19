@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests {
         public static function register(): void {
             TestRunner::test('Z36.1 Template: Vorschlag-Button sitzt im Anlageformular (data-endpoint=/api/runs), nicht in einem Extra-Panel', static function (): void {
                 $root = dirname(__DIR__);
-                $template = (string)file_get_contents($root . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
 
                 assertTrue(!str_contains($template, 'data-proposal-form'), 'standalone Monats-Panel (data-proposal-form) entfernt');
                 assertTrue((bool)preg_match(

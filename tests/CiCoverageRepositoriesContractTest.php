@@ -60,7 +60,6 @@ if (!class_exists(CiRepoAppConfig::class)) {
 }
 use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
-use OCA\FlzBqPlanning\Repository\IbfSyncRepository;
 use OCA\FlzBqPlanning\Repository\RunRepository;
 use OCA\FlzBqPlanning\Repository\TeachingRepository;
 
@@ -223,59 +222,6 @@ TestRunner::test('CI-Cov RunRepository: runs/runIncludingArchived/deleteRun/plac
     assertSame($runId, $repo->runIncludingArchived($runId)['id'], 'CI: archivierter Run via runIncludingArchived sichtbar');
     $deleted = $repo->deleteRun($run2, false, 'planner-a');
     assertSame('deleted', $deleted['mode']);
-});
-
-TestRunner::test('CI-Cov IbfSyncRepository: Fortbildungen/Anmeldungen/Termine/Event-Log runtime', static function (): void {
-    $db = new InMemoryDatabase();
-    $repo = new IbfSyncRepository($db, new CiRepoClock());
-
-    assertSame(false, $repo->eventSeen('evt-1'));
-    $repo->recordEvent('evt-1', '{"a":1}');
-    assertSame(true, $repo->eventSeen('evt-1'));
-
-    $fbId = $repo->upsertFortbildung([
-        'wp_post_id' => 101, 'title' => 'Fortbildung A', 'kurzbeschreibung' => '<p>x</p>',
-        'kapazitaet' => 10, 'sichtbar' => true, 'kategorie' => 'Pflege', 'farbe' => '#ff0000',
-        'felder' => ['zielgruppe' => 'PFK'], 'updated_at' => '2027-01-01T10:00:00+00:00',
-    ]);
-    assertSame(101, $repo->findFortbildungByWpId(101)['wpPostId']);
-    assertSame(null, $repo->findFortbildungByWpId(999));
-    // Upsert aktualisiert statt zu duplizieren
-    $fbIdAgain = $repo->upsertFortbildung(['wp_post_id' => 101, 'title' => 'Fortbildung A v2', 'updated_at' => '2027-01-02T10:00:00+00:00']);
-    assertSame($fbId, $fbIdAgain);
-    assertSame('Fortbildung A v2', $repo->findFortbildungByWpId(101)['title']);
-
-    $repo->replaceTermine($fbId, [
-        ['datum' => '2027-02-01', 'beginn' => '08:00', 'ende' => '12:00'],
-        ['datum' => '2027-02-02', 'beginn' => '08:00', 'ende' => '12:00'],
-    ]);
-    assertSame(2, count($repo->termine($fbId)));
-    $repo->replaceTermine($fbId, [['datum' => '2027-03-01', 'beginn' => '09:00', 'ende' => '13:00']]);
-    assertSame(1, count($repo->termine($fbId)), 'CI: replaceTermine ersetzt alte Termine');
-
-    $anId = $repo->upsertAnmeldung(['wp_anmeldung_id' => 501, 'wp_post_id' => $fbId, 'name' => 'Max', 'email' => 'max@example.invalid', 'status' => 'offen', 'source_updated_at' => '2027-01-01T10:00:00+00:00']);
-    assertSame('Max', $repo->findAnmeldungByWpId(501)['name']);
-    // Fake-Double: innerJoin ist No-Op, daher matcht f.title nie — Methode wird
-    // ausgeführt (Coverage), liefert im Double 0.
-    assertSame(0, $repo->countAnmeldungenByTitle("Fortbildung A v2"));
-    assertSame(true, $repo->setAnmeldungStatus(501, 'geschlossen', '2027-01-03T10:00:00+00:00'));
-    assertSame('geschlossen', $repo->findAnmeldungByWpId(501)['status']);
-    assertSame(1, count($repo->anmeldungen($fbId)));
-    assertSame(1, count($repo->anmeldungen()));
-    assertSame(true, $repo->deleteAnmeldungByWpId(501));
-    assertSame(null, $repo->findAnmeldungByWpId(501));
-
-    assertSame(1, count($repo->fortbildungen()));
-    assertSame(true, $repo->markFortbildungDeleted(101, '2027-01-05 10:00:00'));
-    assertSame(0, count($repo->fortbildungen()), "CI: gelöschte Fortbildung nicht in fortbildungen()");
-    assertSame(1, count($repo->fortbildungen(true)), 'CI: inkl. deleted sichtbar');
-    assertSame(true, $repo->migrateWpPostId(101, 202));
-    assertSame(202, $repo->findFortbildungByWpId(202)['wpPostId']);
-    assertSame(-1, $repo->nextNegativeWpPostId());
-    assertSame(true, $repo->deleteFortbildungByWpId(202));
-    // 1 Termin остался (replaceTermine), Anmeldungen bereits gelöscht
-    assertSame(1, $repo->deleteTermineByFortbildungId($fbId) + $repo->deleteAnmeldungenByFortbildungId($fbId));
-    assertSame(0, $repo->deleteTermineByFortbildungId($fbId), 'CI: Termine idempotent gelöscht');
 });
 
 TestRunner::test('CI-Cov TeachingRepository: setRunAssignment/setModuleAssignment/updateLecturer runtime', static function (): void {

@@ -24,7 +24,6 @@ TestRunner::test('BQ processing metadata publishes only the stable app-owned cat
         'external_lecturer_request_tracking',
         'temporary_admin_full_access',
         'bq_hiring_event_inbox',
-        'ibf_registration_sync',
     ], $catalog->processingIds());
     assertTrue(!array_key_exists('personal_runtime_data', $catalog->toArray()));
     $encodedCatalog=json_encode($catalog->toArray(),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);

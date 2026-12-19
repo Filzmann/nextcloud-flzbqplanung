@@ -241,7 +241,7 @@ TestRunner::test('Z54 Migration Version000019 ergänzt run_id + comment idempote
 });
 
 TestRunner::test('Z54 Template: Zuordnungs-Spalte (Status-Select, Kommentar, Mailto) + Mail-Template in den Einstellungen', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z54: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);

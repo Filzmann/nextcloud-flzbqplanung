@@ -13,7 +13,7 @@ namespace FlzBqPlanning\Tests {
     final class Z35CompactHeaderContractTest {
         public static function register(): void {
             TestRunner::test('Z35.1 Template: Untertitel + Info-Texte entfernt, Tageszeiten-Zeile bleibt', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue(!str_contains($template, 'Termine, Curriculum, Dozentinnen und Praxisreflexionen'), 'Z35: Untertitel unter Basisqualifizierung muss entfernt sein');
                 assertTrue(str_contains($template, 'id="bq-feedback"'), 'Z35: Feedback-Statusmeldung muss bleiben');
                 assertTrue(!str_contains($template, 'bq-planer-help'), 'Z35: Hinweiskasten ueber der Tabelle muss entfallen');
@@ -25,7 +25,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z35.2 Template: Titel-Form inline (Input -> Button) mit unveraendertem Vertrag', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 $formPos = strpos($template, 'id="bq-template-title-form"');
                 assertTrue($formPos !== false, 'Z35: Titelfeld-Form fehlt');
                 $form = substr($template, $formPos, 1200);

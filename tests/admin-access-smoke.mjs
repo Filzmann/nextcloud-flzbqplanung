@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
-const template = readFileSync(new URL('../templates/index.php', import.meta.url), 'utf8')
+const template = [
+    readFileSync(new URL('../templates/index.php', import.meta.url), 'utf8'),
+    ...['hero.php', 'tabs.php', 'panel-settings.php', 'panel-runs.php', 'panel-templates.php', 'panel-lecturers.php', 'admin-access-overlay.php']
+        .map(f => readFileSync(new URL('../templates/partials/frontend/' + f, import.meta.url), 'utf8')),
+].join('\n')
 const style = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8')
 
 const element = () => ({

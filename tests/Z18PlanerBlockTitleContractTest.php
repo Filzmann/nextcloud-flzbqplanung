@@ -11,7 +11,7 @@ namespace FlzBqPlanning\Tests;
 final class Z18PlanerBlockTitleContractTest {
     public static function register(): void {
         TestRunner::test('Z18/Z22 Template: Modul-Block rendert Zeit + Titel in einer Ellipsis-Zeile (Zeit vor Titel, nie abgeschnitten)', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue(
                 (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-title[\s\S]{0,300}?bq-planer-module-time/', $tpl),
                 'Z22: Block braucht eine Zeile .bq-planer-module-line mit TITEL vor ZEIT (zwei Zeilen) (Zeit bleibt voll lesbar)'
@@ -42,7 +42,7 @@ final class Z18PlanerBlockTitleContractTest {
                 'Z18: kompakter Farb-Chip (10px) im Block fehlt'
             );
             assertTrue(
-                (bool)preg_match('/\.bq-planer-block \.bq-ibf-icon-btn\s*\{[^}]*width:\s*22px/s', $css),
+                (bool)preg_match('/\.bq-planer-block \.bq-icon-btn\s*\{[^}]*width:\s*22px/s', $css),
                 'Z18: kompakter Edit-Button (22px) im Block fehlt'
             );
         });

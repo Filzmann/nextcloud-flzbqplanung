@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests {
     final class Z39YearOverviewContractTest {
         public static function register(): void {
             TestRunner::test('Z39.1 Template: eine integrierte Sektion „Jahresübersicht“ mit Run-Liste + Jahrestabelle, keine getrennten Abschnitte', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 $posPanel = strpos($template, 'id="bq-panel-runs"');
                 $posOverview = strpos($template, 'id="bq-year-overview"');
                 $posOverlays = strpos($template, 'class="bq-run-overlays"');
@@ -33,7 +33,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z39.2 Jahresformular traegt id="bq-year-proposal-form" (Auto-Load-Anker) und Default-Jahr aus Datum', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue((bool)preg_match('/<form[^>]*id="bq-year-proposal-form"[^>]*data-year-proposal-form/', $template), 'Jahresformular mit id + data-year-proposal-form fehlt');
                 assertTrue(str_contains($template, "\$_['currentYear'] ?? date('Y')"), 'Default-Jahr serverseitig aus Datum, nicht hartkodiert');
                 assertTrue(str_contains($template, 'Noch keine Jahresvorschau erstellt.'), 'initialer Platzhalter-Status vorhanden (wird durch Auto-Load ersetzt)');

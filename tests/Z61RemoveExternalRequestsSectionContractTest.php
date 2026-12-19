@@ -11,7 +11,7 @@ namespace FlzBqPlanning\Tests;
  */
 
 TestRunner::test('Z61 Template: Sektion „Externe Anfragen“ (Überschrift + Karten + Aktions-Buttons) entfernt', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z61: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);
@@ -29,7 +29,7 @@ TestRunner::test('Z61 Template: Sektion „Externe Anfragen“ (Überschrift + K
 });
 
 TestRunner::test('Z61 Template: keine toten lokalen Variablen der entfernten Sektion mehr', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(!str_contains($template, '$requestStatusNames'), 'Z61: $requestStatusNames wird nur noch von der entfernten Sektion genutzt');
     assertTrue(!str_contains($template, '$moduleLabels'), 'Z61: $moduleLabels wird nur noch von der entfernten Sektion genutzt');
 });

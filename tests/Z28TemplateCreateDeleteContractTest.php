@@ -147,7 +147,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z28.5 Template: Dropdown mit __new, Delete-Button (aria-label/title), bei central disabled, Daten-Attribute an der Bar', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 assertTrue(str_contains($tpl, '<option value="__new">'), 'Option __new fehlt');
                 assertTrue(str_contains($tpl, 'data-template-delete'), 'Delete-Button fehlt');
                 assertTrue(str_contains($tpl, "'Vorlage löschen'"), 'aria-label/title "Vorlage löschen" fehlt');

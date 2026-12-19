@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641
+class ComposerStaticInitFlzBqPlanningFlzShared14305e64161f7e48
 {
     public static $prefixLengthsPsr4 = array (
         'O' => 
@@ -32,8 +32,10 @@ class ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessRepositoryInterface' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessRepositoryInterface.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessService' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessService.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Controller\\ApiResponder' => __DIR__ . '/../..' . '/src/Controller/ApiResponder.php',
+        'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Html\\AllowlistHtmlSanitizer' => __DIR__ . '/../..' . '/src/Html/AllowlistHtmlSanitizer.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Model\\ModelApiTrait' => __DIR__ . '/../..' . '/src/Model/ModelApiTrait.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\AppLogger' => __DIR__ . '/../..' . '/src/Service/AppLogger.php',
+        'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\BrRoleGroupDetector' => __DIR__ . '/../..' . '/src/Service/BrRoleGroupDetector.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\DemoAccountProvisioningService' => __DIR__ . '/../..' . '/src/Service/DemoAccountProvisioningService.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\Service\\GroupProvisioningService' => __DIR__ . '/../..' . '/src/Service/GroupProvisioningService.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\StandaloneNavigationListener' => __DIR__ . '/../..' . '/src/SuiteNavigation/StandaloneNavigationListener.php',
@@ -43,9 +45,9 @@ class ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitFlzBqPlanningFlzSharedfec6ef4140569641::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitFlzBqPlanningFlzShared14305e64161f7e48::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitFlzBqPlanningFlzShared14305e64161f7e48::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitFlzBqPlanningFlzShared14305e64161f7e48::$classMap;
 
         }, null, ClassLoader::class);
     }

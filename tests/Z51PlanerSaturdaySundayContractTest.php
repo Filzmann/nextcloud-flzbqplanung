@@ -10,7 +10,7 @@ namespace FlzBqPlanning\Tests;
 
 /** Template in die beiden Planer-Bereiche aufteilen (Run-Editor vs. Vorlagen-Tab). */
 $planerSections = static function (): array {
-    $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $template = (string)flz_bq_template_source();
     $runStart = strpos($template, 'data-run-editor=');
     $vorlagenStart = strpos($template, 'bq-planer-card');
     assertTrue($runStart !== false && $vorlagenStart !== false && $runStart < $vorlagenStart, 'Z51: Planer-Bereiche im Template nicht gefunden');

@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests;
 final class Z21PlanerRegressionContractTest {
     public static function register(): void {
         TestRunner::test('Z21 Template: Kurstag-Folge ab startWeekday, workdayCount buchbare Tage, Sonntage als Marker ohne day_index', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue((bool)preg_match('/\$planerStartWeekday = max\(1, min\(6,/', $tpl), 'Z21: startWeekday-Clamp 1..6 fehlt (Sonntag kein Start)');
             assertTrue((bool)preg_match('/\$planerWorkdayCount = max\(1, min\(30,/', $tpl), 'Z21: workdayCount-Clamp fehlt');
             assertTrue(

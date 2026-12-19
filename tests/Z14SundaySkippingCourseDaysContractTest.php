@@ -44,7 +44,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z14.2 Template baut die Folge algorithmisch ab startWeekday (Sonntag-Skip, Marker ohne day_index)', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 // Z43: Wochenzeilen-Assertion gilt fuer den Vorlagen-Planer (Tab templates);
                 // Run-Planer (bq-panel-runs) duerfen eine zusaetzliche Woche rendern
                 $tplTemplates = substr($tpl, (int)strpos($tpl, 'id="bq-panel-templates"'));

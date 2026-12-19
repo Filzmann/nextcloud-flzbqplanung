@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests {
     final class Z44RunsTabVisibleContractTest {
         public static function register(): void {
             TestRunner::test('Z44.1 Template: Run-Overlay wird pro Run vollstaendig geschlossen (div-Balance im Foreach)', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 // Block zwischen Overlays-Container und endforeach enthaelt das Run-Overlay;
                 // dort muessen <div und </div> balanciert sein (sonst verschachtelt der Browser
                 // alle folgenden Runs + die Jahrestabelle in das versteckte Overlay).
@@ -28,7 +28,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z44.2 Template: Jahrestabelle liegt hinter dem Overlays-Container (nicht darin)', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 $posContainer = strpos($template, '<div class="bq-run-overlays">');
                 $posForeachEnd = strpos($template, '<?php endforeach; ?>', $posContainer);
                 $posCloseContainer = strpos($template, '</div>', $posForeachEnd); // schliesst bq-run-overlays
@@ -38,7 +38,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z44.3 Runs-Panel/Overlays: Panel hidden nur bei activeTab != runs; Overlays initial hidden; Container nicht hidden', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue((bool)preg_match('/id="bq-panel-runs"[\s\S]{0,200}?\$activeTab !== \'runs\'\)\: \?> hidden/', $template), 'Runs-Panel darf nur bei activeTab != runs hidden sein');
                 assertTrue((bool)preg_match('/<div class="bq-run-overlays">/', $template), 'Overlays-Container fehlt oder ist hidden');
                 assertTrue((bool)preg_match('/data-run-overlay="<\?php[\s\S]{0,200}?hidden/', $template), 'Run-Overlays muessen initial hidden tragen');

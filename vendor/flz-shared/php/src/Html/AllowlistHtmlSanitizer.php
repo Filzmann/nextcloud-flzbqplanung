@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OCA\FlzBqPlanning\Sync;
+namespace OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Html;
 
 /**
- * Serverseitiger HTML-Sanitizer für die IBF-Kurzbeschreibung (Rich-Text-Feld).
+ * Serverseitiger HTML-Sanitizer für Rich-Text-Felder mit strikter Allowlist.
  *
- * Die Kurzbeschreibung wird als HTML gespeichert (Mapping auf WP post_content,
- * Vertrag ibf-wp-sync-v1 §11). Erlaubt ist eine strikte Allowlist; alle anderen
- * Tags, alle Attribute außer a[href] (nur http/https/mailto) sowie Event-Handler
- * und style werden entfernt. Nie ungefiltertes HTML persistieren.
+ * Erlaubt ist eine strikte Tag-Allowlist; alle anderen Tags, alle Attribute
+ * außer a[href] (nur http/https/mailto) sowie Event-Handler und style werden
+ * entfernt. Script-/Style-Inhalte werden inklusive Inhalt entfernt. Nie
+ * ungefiltertes HTML persistieren.
  */
-final class IbfHtmlSanitizer {
+final class AllowlistHtmlSanitizer {
     private const ALLOWED_TAGS = [
         'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's',
         'ul', 'ol', 'li', 'a',

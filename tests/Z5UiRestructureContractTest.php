@@ -18,7 +18,7 @@ namespace FlzBqPlanning\Tests {
      *   Idempotenz fuer exakt denselben Vorschlag bleibt erhalten (200 created=false).
      * - Jahresvorschau kennzeichnet Monate mit vorhandenem Run (runExists).
      * - Vorlagen-Tab: CurriculumTemplateStore::list() als Uebersicht aller Vorlagen.
-     * - Template-Vertrag: Tabs Durchlaeufe|Vorlagen|Dozentinnen|IBF|Einstellungen,
+     * - Template-Vertrag: Tabs Durchlaeufe|Vorlagen|Dozentinnen|Einstellungen,
      *   Default-Tab Durchlaeufe mit Uebersicht zuerst, Zuordnungen im Dozentinnen-Tab.
      */
     final class Z5UiRestructureContractTest {
@@ -138,11 +138,11 @@ namespace FlzBqPlanning\Tests {
 
             TestRunner::test('Template-Vertrag: Vorlagen-Tab, Default-Uebersicht Durchlaeufe, Zuordnungen im Dozentinnen-Tab, data-runs-months', static function (): void {
                 $root = dirname(__DIR__);
-                $template = (string)file_get_contents($root . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
 
                 // Tabs: tab/panel-Paare mit korrekten ARIA-Attributen
                 // Z29: initialer Tab kommt serverseitig aus $activeTab (Default runs) — dynamisch gerendert
-                $tabValues = ['runs' => 'runs', 'templates' => 'vorlagen', 'lecturers' => 'lecturers', 'ibf' => 'ibf', 'settings' => 'settings'];
+                $tabValues = ['runs' => 'runs', 'templates' => 'vorlagen', 'lecturers' => 'lecturers', 'settings' => 'settings'];
                 foreach ($tabValues as $tab => $value) {
                     $needle = '$activeTab === ' . "'" . $value . "'" . ' ? ' . "'true'" . ' : ' . "'false'";
                     assertTrue(str_contains($template, $needle), "Tab {$tab}: aria-selected dynamisch aus \$activeTab");

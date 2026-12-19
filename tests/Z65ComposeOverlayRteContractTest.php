@@ -33,16 +33,16 @@ TestRunner::test('Z65.1 MailTemplateService::buildPreview liefert html + plain (
     assertTrue(substr_count($plain, "\n") >= 2, 'Z65: plain hat mehrere Zeilen (Termine zeilenweise)');
 });
 
-TestRunner::test('Z65.2 Template: Compose-Overlay mit RTE (data-compose-rte, bq-ibf-rte, contenteditable, volle Breite) + Toolbar + HTML/Plain-Toggle; keine Textarea mehr', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+TestRunner::test('Z65.2 Template: Compose-Overlay mit RTE (data-compose-rte, bq-rte, contenteditable, volle Breite) + Toolbar + HTML/Plain-Toggle; keine Textarea mehr', static function (): void {
+    $template = (string)flz_bq_template_source();
     $ovStart = strpos($template, 'data-overlay="mail-compose"');
     assertTrue($ovStart !== false, 'Z65: Compose-Overlay fehlt');
     $overlay = substr($template, $ovStart, 4000);
     // RTE statt Textarea
     assertTrue(!str_contains($overlay, 'data-mail-compose-text'), 'Z65: alte Textarea (data-mail-compose-text) muss entfernt sein');
-    assertTrue((bool)preg_match('/class="[^"]*bq-ibf-rte[^"]*"[^>]*data-compose-rte[^>]*contenteditable="true"|data-compose-rte[^>]*contenteditable="true"/', $overlay), 'Z65: RTE (bq-ibf-rte + data-compose-rte + contenteditable) im Overlay fehlt');
-    // Toolbar wie IBF/Einstellungen
-    assertTrue(str_contains($overlay, 'bq-ibf-rte-toolbar'), 'Z65: RTE-Toolbar im Overlay fehlt');
+    assertTrue((bool)preg_match('/class="[^"]*bq-rte[^"]*"[^>]*data-compose-rte[^>]*contenteditable="true"|data-compose-rte[^>]*contenteditable="true"/', $overlay), 'Z65: RTE (bq-rte + data-compose-rte + contenteditable) im Overlay fehlt');
+    // Toolbar wie in den Einstellungen
+    assertTrue(str_contains($overlay, 'bq-rte-toolbar'), 'Z65: RTE-Toolbar im Overlay fehlt');
     assertTrue(str_contains($overlay, 'data-compose-rte-cmd="bold"'), 'Z65: Toolbar-Button data-compose-rte-cmd="bold" fehlt');
     assertTrue(str_contains($overlay, 'data-compose-rte-link'), 'Z65: Toolbar-Link data-compose-rte-link fehlt');
     // HTML/Plain-Toggle + Plain-Anzeige
