@@ -5,12 +5,14 @@ declare(strict_types=1);
 use OCA\FlzBqPlanning\AppInfo\Application;
 
 script(Application::APP_ID, 'admin-settings');
+script(Application::APP_ID, 'admin-demo');
 style(Application::APP_ID, 'style');
 
 $canConfigure = (bool)($_['canConfigurePermissions'] ?? false);
 $settings = is_array($_['permissionSettings'] ?? null) ? $_['permissionSettings'] : [];
 $selection = is_array($_['roleSelection'] ?? null) ? $_['roleSelection'] : [];
 $options = is_array($selection['options'] ?? null) ? $selection['options'] : [];
+$demoActive = (bool)($_['demoActive'] ?? false);
 $permissionSections = [
     'planningRoles[]' => ['planningRoles', $l->t('Durchläufe planen'), $l->t('Plant Durchläufe und pflegt Curriculum-Snapshots.')],
     'teachingRoles[]' => ['teachingRoles', $l->t('Lehre verwalten'), $l->t('Verwaltet Lehrzuordnungen sowie externe Dozentinnen und Anfragen.')],
@@ -72,4 +74,6 @@ $permissionSections = [
             <p id="flz-bq-permission-settings-status" role="status" aria-live="polite"></p>
         </form>
     <?php endif; ?>
+
+    <?php require __DIR__ . '/partials/backend/panel-demo.php'; ?>
 </section>

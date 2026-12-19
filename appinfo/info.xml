@@ -20,6 +20,10 @@ Bestandteil der Filzmann Full Suite fuer Nextcloud (Open Source, AGPL).</descrip
         <php min-version="8.3"/>
         <nextcloud min-version="33" max-version="35"/>
     </dependencies>
+    <commands>
+        <command>OCA\FlzBqPlanning\Command\SeedDemoCommand</command>
+        <command>OCA\FlzBqPlanning\Command\CleanupDemoCommand</command>
+    </commands>
     <settings>
         <admin>OCA\FlzBqPlanning\Settings\Admin</admin>
         <admin-section>OCA\FlzBqPlanning\Settings\AdminSection</admin-section>

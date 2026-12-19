@@ -910,6 +910,7 @@ assert.match(feedback.textContent, /HTTP 400/)
 await import('./admin-access-smoke.mjs')
 await import('./shared-bundle-runtime-smoke.mjs')
 await import('./admin-settings-smoke.mjs')
+await import('./admin-demo-smoke.mjs')
 
 console.log('Filzmann BQ-Planer JavaScript/UI contracts passed')
 

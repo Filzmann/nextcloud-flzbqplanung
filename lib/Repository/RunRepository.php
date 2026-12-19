@@ -118,6 +118,28 @@ final class RunRepository implements RunStore {
         }
     }
 
+    /**
+     * DC-01 Demo-Support: alle aktiven (nicht archivierten) Runs eines Erstellers,
+     * z. B. des Demokontos flz-demo-bq-planung. Additiv; bestehende Signaturen bleiben.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function runsByCreator(string $createdBy): array {
+        $qb = $this->db->getQueryBuilder();
+        $result = $qb->select('*')
+            ->from('flz_bq_runs')
+            ->where($qb->expr()->eq('created_by', $qb->createNamedParameter($createdBy)))
+            ->andWhere($qb->expr()->isNull('deleted_at'))
+            ->orderBy('starts_on', 'ASC')
+            ->addOrderBy('id', 'ASC')
+            ->executeQuery();
+        try {
+            return array_map([$this, 'mapRun'], $result->fetchAllAssociative());
+        } finally {
+            $result->closeCursor();
+        }
+    }
+
     public function run(int $runId): array {
         $qb = $this->db->getQueryBuilder();
         $result = $qb->select('*')

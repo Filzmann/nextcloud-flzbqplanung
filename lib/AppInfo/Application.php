@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OCA\FlzBqPlanning\AppInfo;
 
 use OCA\FlzBqPlanning\Listener\ApplicationHiredListener;
+use OCA\FlzBqPlanning\Listener\DemoContentStateChangedListener;
 use OCA\FlzBqPlanning\Listener\StandaloneNavigationListener;
+use OCA\FlzBqPlanning\Service\BqDemoPackService;
 use OCA\FlzRecruitment\PublicApi\V1\ApplicationHiredEvent;
 use OCA\FlzBqPlanning\Contract\BlockedPeriodProvider;
 use OCA\FlzBqPlanning\Contract\ParticipantCountsSource;
@@ -31,6 +33,8 @@ use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessMan
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManagerPolicy;
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessRepositoryInterface;
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessService;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterface;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent;
 use OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent;
@@ -103,6 +107,11 @@ final class Application extends App implements IBootstrap
         $context->registerServiceAlias(ParticipantCountsSource::class, ParticipantCountsReader::class);
         $context->registerServiceAlias(TeachingStore::class, TeachingRepository::class);
         $context->registerServiceAlias(RunStore::class, RunRepository::class);
+        // Gemeinsamer Demo-Content-Vertrag V1 (DC-01): das app-eigene Pack ist als
+        // Interface alias-registriert; der zentrale Aktiv-/Deaktivierungs-Status
+        // wird app-eigen über den Listener abgebildet.
+        $context->registerServiceAlias(DemoContentPackInterface::class, BqDemoPackService::class);
+        $context->registerEventListener(DemoContentStateChangedEvent::class, DemoContentStateChangedListener::class);
         $context->registerServiceAlias(BqPrivacySource::class, NextcloudBqPrivacySource::class);
         $context->registerServiceAlias(BqPermissionSourceInterface::class, NextcloudBqPermissionSource::class);
         // App-lokaler Admin-Vollzugriff (ADR 0004) kommt aus dem Kategorie-A-Bundle;

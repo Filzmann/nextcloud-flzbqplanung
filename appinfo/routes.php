@@ -51,6 +51,9 @@ return [
         ['name' => 'teaching#setModuleAssignment', 'url' => '/api/runs/{id}/modules/{moduleId}/assignment', 'verb' => 'POST'],
         ['name' => 'teaching#setModuleAssignments', 'url' => '/api/runs/{id}/modules/assignment', 'verb' => 'POST'],
         ['name' => 'teaching#mailPreview', 'url' => '/api/mail-preview', 'verb' => 'POST'],
+        // DC-01: Demo-Pack über die Admin-Oberfläche (CSRF-geschützt, serverseitiger Admin-Check im Controller)
+        ['name' => 'demo_admin#install', 'url' => '/api/admin/demo-pack/install', 'verb' => 'POST'],
+        ['name' => 'demo_admin#cleanup', 'url' => '/api/admin/demo-pack/cleanup', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#status', 'url' => '/api/admin/full-access', 'verb' => 'GET'],
         ['name' => 'temporary_admin_access#activate', 'url' => '/api/admin/full-access', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#revoke', 'url' => '/api/admin/full-access/{targetUid}', 'verb' => 'DELETE'],
