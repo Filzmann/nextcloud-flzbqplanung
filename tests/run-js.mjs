@@ -18,6 +18,29 @@ assert.match(template, /<main[^>]+aria-labelledby=/)
 assert.match(template, /<section[^>]+aria-label=/)
 assert.match(template, /data-endpoint=/)
 assert.match(template, /max="10"/)
+
+// ---------- flz-icon-btn (browser 0.7.0): Klassen- und Icon-Vertraege ----------
+{
+    // Templates: jeder bq-icon-btn traegt zusaetzlich flz-icon-btn, Danger-Variante zusaetzlich flz-icon-btn--danger
+    assert.doesNotMatch(template, /class="bq-icon-btn[ "]/, 'flz-icon-btn: Template-Button ohne flz-icon-btn-Basisathe fehlt')
+    assert.match(template, /class="flz-icon-btn bq-icon-btn bq-icon-btn-danger flz-icon-btn--danger/, 'flz-icon-btn: Danger-Button ohne flz-icon-btn--danger')
+    assert.ok((template.match(/class="flz-icon-btn bq-icon-btn[ "]/g) || []).length >= 8, 'flz-icon-btn: zu wenige Template-Buttons mit flz-icon-btn bq-icon-btn')
+    // Kanonische Icon-Namen: bearbeiten -> icon-rename, loeschen -> icon-delete (kein ad-hoc icon-edit mehr)
+    assert.doesNotMatch(template, /icon icon-edit/, 'flz-icon-btn: ad-hoc icon-edit darf nicht mehr verwendet werden')
+    assert.match(template, /icon icon-rename/, 'flz-icon-btn: Bearbeiten-Icon muss icon-rename sein')
+    assert.match(template, /icon icon-delete/, 'flz-icon-btn: Loeschen-Icon muss icon-delete sein')
+    // JS: serverseitig erzeugte Buttons tragen ebenfalls die Basisklasse + kanonische Icons
+    assert.doesNotMatch(script, /className = 'bq-icon-btn'/, 'flz-icon-btn: JS-Button ohne flz-icon-btn-Basis fehlt')
+    assert.ok((script.match(/className = 'flz-icon-btn bq-icon-btn'/g) || []).length >= 2, 'flz-icon-btn: zu wenige JS-Buttons mit flz-icon-btn bq-icon-btn')
+    assert.doesNotMatch(script, /icon icon-edit/, 'flz-icon-btn: ad-hoc icon-edit im JS darf nicht mehr verwendet werden')
+    assert.match(script, /className = 'icon icon-rename'/, 'flz-icon-btn: JS-Bearbeiten-Icon muss icon-rename sein')
+    // CSS: Basisdeklarationen kommen aus dem Bundle, App-Regel ist auf .flz-icon-btn.bq-icon-btn rescoped und schlank
+    assert.match(css, /\.flz-icon-btn\.bq-icon-btn\s*\{[^}]*width:\s*34px/s, 'flz-icon-btn: App-Ueberschreibung (34px) als .flz-icon-btn.bq-icon-btn fehlt')
+    assert.doesNotMatch(css, /\.flz-icon-btn\.bq-icon-btn\s*\{[^}]*cursor:\s*pointer/s, 'flz-icon-btn: cursor darf nicht mehr app-seitig gesetzt werden (kommt aus der Basis)')
+    assert.doesNotMatch(css, /\.bq-icon-btn:focus-visible/, 'flz-icon-btn: focus-visible-Outlien darf nicht mehr app-seitig gesetzt werden')
+    assert.doesNotMatch(css, /\.bq-icon-btn-danger:hover/, 'flz-icon-btn: Danger-Hover darf nicht mehr app-seitig gesetzt werden')
+    console.log('flz-icon-btn (browser 0.7.0) Klassen- und Icon-Vertraege passed')
+}
 assert.match(template, /keine Warteliste/i)
 assert.match(template, /Nachholplätze/)
 assert.match(template, /Dozentinnenpool/)

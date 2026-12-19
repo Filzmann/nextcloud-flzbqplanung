@@ -41,6 +41,8 @@ assert.ok(shared?.ui?.Overlay && shared?.ui?.AdminAccessOverlay, 'Overlay-Primit
 assert.equal(typeof shared?.ui?.Tabs, 'function', `Tabs fehlt im Browser-Bundle ${browserLock.version}.`)
 assert.ok(shared?.appShell?.css?.includes('.flz-app-shell') && shared.appShell.css.includes('.flz-tabs'), 'appShell-Basis-CSS fehlt im Browser-Bundle.')
 assert.ok(shared?.components?.css?.includes('.flz-table') && shared.components.css.includes('.flz-box'), 'components-Basis-CSS (flz-table/flz-box) fehlt im Browser-Bundle.')
+assert.ok(shared?.components?.css?.includes('.flz-icon-btn') && shared.components.css.includes('.flz-icon-btn--danger'), 'components-Basis-CSS (flz-icon-btn/flz-icon-btn--danger) fehlt im Browser-Bundle.')
+assert.ok(Array.isArray(shared?.components?.icons) && shared.components.icons.includes('delete') && shared.components.icons.includes('rename'), 'components.icons (kanonische icon-*-Namen) fehlt im Browser-Bundle.')
 // Modul-Cache (run-js.mjs importiert app-shell.js vor diesem Smoke) — Inject explizit ausfuehren.
 shared.appShell.inject()
 shared.appShell.inject()

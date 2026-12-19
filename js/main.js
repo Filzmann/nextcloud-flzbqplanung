@@ -441,13 +441,13 @@ document.addEventListener('DOMContentLoaded', () => {
         setChipLecturer(chip)
         const edit = document.createElement('button')
         edit.type = 'button'
-        edit.className = 'bq-icon-btn'
+        edit.className = 'flz-icon-btn bq-icon-btn'
         edit.setAttribute('data-planer-edit', '')
         edit.setAttribute('draggable', 'false') // Z22: Button darf den Block-Drag nicht abfangen
         edit.setAttribute('aria-label', translate('flzbqplanung', 'Modul bearbeiten'))
         edit.title = translate('flzbqplanung', 'Modul bearbeiten')
         const editIcon = document.createElement('span')
-        editIcon.className = 'icon icon-edit'
+        editIcon.className = 'icon icon-rename'
         editIcon.setAttribute('aria-hidden', 'true')
         edit.append(editIcon)
         chip.append(badge, line, edit)
@@ -1606,12 +1606,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         proposalCell.textContent = `${run.label} · ${formatDateDe(run.startsOn)} bis ${formatDateDe(run.endsOn)}`
                         const editBtn = document.createElement('button')
                         editBtn.type = 'button'
-                        editBtn.className = 'bq-icon-btn'
+                        editBtn.className = 'flz-icon-btn bq-icon-btn'
                         editBtn.dataset.runEdit = String(run.id)
                         editBtn.setAttribute('aria-label', translate('flzbqplanung', 'Durchlauf bearbeiten'))
                         editBtn.title = translate('flzbqplanung', 'Durchlauf bearbeiten')
                         const icon = document.createElement('span')
-                        icon.className = 'icon icon-edit'
+                        icon.className = 'icon icon-rename'
                         icon.setAttribute('aria-hidden', 'true')
                         editBtn.append(icon)
                         proposalCell.append(document.createElement('br'), editBtn)
