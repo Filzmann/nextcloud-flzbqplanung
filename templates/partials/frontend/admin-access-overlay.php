@@ -6,7 +6,6 @@ echo \OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Ui\AdminAccessOverlay::render([
     'id_prefix' => 'flz-bq',
     'title' => $l->t('Zeitlich begrenzter Admin-Vollzugriff'),
     'close_label' => $l->t('Schließen'),
-    'close_icon' => '×',
     'warning_html' => '<p><strong>' . htmlspecialchars($l->t('Kein fachlicher Admin-Vollzugriff.'), ENT_QUOTES, 'UTF-8') . '</strong></p>'
         . '<p>' . htmlspecialchars($l->t('Native Nextcloud-Administration erteilt keinen fachlichen Vollzugriff. Es fehlt eine aktive app-lokale Freigabe.'), ENT_QUOTES, 'UTF-8') . '</p>'
         . '<p>' . htmlspecialchars($l->t('Freigaben können ausschließlich Mitglieder von Datenschutzbeauftragte erteilen oder widerrufen, höchstens für 24 Stunden.'), ENT_QUOTES, 'UTF-8') . '</p>',
