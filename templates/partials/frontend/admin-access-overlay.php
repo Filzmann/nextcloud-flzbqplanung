@@ -9,7 +9,7 @@ echo \OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Ui\AdminAccessOverlay::render([
     'warning_html' => '<p><strong>' . htmlspecialchars($l->t('Kein fachlicher Admin-Vollzugriff.'), ENT_QUOTES, 'UTF-8') . '</strong></p>'
         . '<p>' . htmlspecialchars($l->t('Native Nextcloud-Administration erteilt keinen fachlichen Vollzugriff. Es fehlt eine aktive app-lokale Freigabe.'), ENT_QUOTES, 'UTF-8') . '</p>'
         . '<p>' . htmlspecialchars($l->t('Freigaben können ausschließlich Mitglieder von Datenschutzbeauftragte erteilen oder widerrufen, höchstens für 24 Stunden.'), ENT_QUOTES, 'UTF-8') . '</p>',
-    'section_class' => 'bq-card bq-access-card',
+    'section_class' => 'bq-card bq-access-card flz-box',
     'section_content_wrap_class' => 'bq-access-card__content',
     'manage_heading' => 'Freigabesteuerung',
     'manage_text' => $l->t('Ausschließlich Mitglieder der Gruppe Datenschutzbeauftragte dürfen aktuellen Nextcloud-Administrationskonten fachlichen Vollzugriff erteilen. Maximal 24 Stunden sind zulässig.'),
@@ -20,9 +20,9 @@ echo \OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Ui\AdminAccessOverlay::render([
     'field_enabled_label' => $l->t('Vollzugriff für diesen Zeitraum aktivieren'),
     'submit_label' => $l->t('Freigabe aktivieren'),
     'button_class' => 'primary',
-    'table_wrap_class' => 'bq-table-wrap',
+    'table_wrap_class' => 'bq-table-wrap flz-table-wrap',
     'table_wrap_extra_attrs' => ' tabindex="0" role="region" aria-label="' . htmlspecialchars($l->t('Protokollierte Admin-Vollzugriffszeiträume'), ENT_QUOTES, 'UTF-8') . '"',
-    'table_class' => '',
+    'table_class' => 'flz-table',
     'table_caption' => $l->t('Protokollierte Admin-Vollzugriffszeiträume'),
     'table_headers' => [$l->t('Ziel-Admin'), $l->t('Freigegeben von'), 'Von', 'Geplant bis', $l->t('Tatsächlich bis / Status'), 'Aktion'],
     'table_loading' => $l->t('Freigaben werden geladen.'),

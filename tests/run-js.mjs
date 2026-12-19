@@ -30,7 +30,7 @@ assert.match(template, /<form[^>]*data-endpoint="\/api\/runs"[^>]*>[\s\S]*?name=
 assert.doesNotMatch(template, /id="bq-proposal-accept"/, 'Z36.1: separater Accept-Button entfaellt (direktes Anlegen)')
 assert.match(template, /Bezeichnung wird automatisch vergeben/)
 {
-    const createForm = /<form class="bq-card bq-form" data-endpoint="\/api\/runs" data-method="POST"[^>]*>(?:(?!<\/form>)[\s\S])*<\/form>/.exec(template)
+    const createForm = /<form class="[^"]*bq-card[^"]*bq-form[^"]*" data-endpoint="\/api\/runs" data-method="POST"[^>]*>(?:(?!<\/form>)[\s\S])*<\/form>/.exec(template)
     assert.ok(createForm, 'Anlegen-Formular gefunden')
     assert.equal(createForm[0].includes('name="label"'), false, 'Anlegen-Formular ohne manuelles Label-Feld (auto-generiert)')
 }
@@ -84,6 +84,8 @@ for (const tab of ['runs', 'lecturers', 'settings']) {
     assert.match(template, new RegExp(`id="bq-panel-${tab}"[^>]+role="tabpanel"[^>]+aria-labelledby="bq-tab-${tab}"`))
 }
 assert.ok(template.includes("script(Application::APP_ID, 'shared/app-shell')"), 'shared/app-shell fehlt in der Vorlage.')
+assert.ok(template.includes("script(Application::APP_ID, 'shared/components')"), 'shared/components fehlt in der Vorlage.')
+assert.ok(template.includes("script(Application::APP_ID, 'shared/app-shell');\nscript(Application::APP_ID, 'shared/components');"), 'shared/components muss direkt nach shared/app-shell registriert werden.')
 assert.ok(template.includes('class="bq-app flz-app-shell"'), 'App-Root traegt die flz-app-shell-Klasse.')
 assert.match(template, /class="bq-tabs flz-tabs" role="tablist"/, 'Tablist traegt die flz-tabs-Klasse.')
 assert.ok(template.includes("script(Application::APP_ID, 'shared/tabs')"), 'shared/tabs fehlt in der Vorlage.')
@@ -1320,7 +1322,7 @@ assert.ok(templatePanel.indexOf('id="bq-template-title-form"') < templatePanel.i
 assert.match(template, /class="bq-planer-scroll"[^>]*tabindex="0"[^>]*role="region"/, 'Scroll-Wrapper (tabindex/role=region) fehlt')
 assert.ok(templatePanel.indexOf('class="bq-planer-scroll"') < templatePanel.indexOf('data-planer-week'), 'Scroll-Wrapper muss die Wochentabelle umschliessen')
 assert.ok(templatePanel.indexOf('data-planer-week') < templatePanel.indexOf('class="bq-planer-scroll"') + templatePanel.slice(templatePanel.indexOf('class="bq-planer-scroll"')).indexOf('</div>'), 'Wochentabelle nicht innerhalb des Scroll-Wrappers')
-assert.match(template, /<details class="bq-planer-pool"[^>]*data-planer-pool[^>]*>\s*<summary>/, 'Modul-Pool als details/summary fehlt')
+assert.match(template, /<details class="[^"]*bq-planer-pool[^"]*"[^>]*data-planer-pool[^>]*>\s*<summary>/, 'Modul-Pool als details/summary fehlt')
 // (b) CSS: horizontal nur im inneren Wrapper, sticky Zeitachse, sichtbarer Fokus
 assert.match(css, /\.bq-planer-scroll\s*\{[^}]*overflow-x:\s*auto/, 'Scroll-Wrapper ohne overflow-x:auto')
 assert.match(css, /\.bq-planer-scroll:focus-visible/, 'Scroll-Wrapper ohne sichtbaren Fokus')
@@ -1452,7 +1454,7 @@ assert.ok(templatePanel.indexOf('class="bq-planer-side"') > templatePanel.indexO
 assert.ok(templatePanel.indexOf('data-planer-new') > templatePanel.indexOf('class="bq-planer-side"'), 'Z15: Neu-Button muss innerhalb der Side-Spalte liegen')
 assert.ok(templatePanel.indexOf('data-planer-new') < templatePanel.indexOf('data-planer-pool'), 'Z15: Neu-Button muss oberhalb des Modul-Pools liegen')
 assert.ok(templatePanel.indexOf('data-planer-new') > templatePanel.indexOf('class="bq-planer"') && templatePanel.indexOf('data-planer-new') < templatePanel.indexOf('class="bq-planer-scroll"'), 'Z15: Neu-Button muss links neben dem Planer liegen')
-assert.match(template, /<details class="bq-planer-pool"[^>]*aria-expanded="true"/, 'Z15: Pool-details mit initialem aria-expanded="true" fehlt')
+assert.match(template, /<details class="[^"]*bq-planer-pool[^"]*"[^>]*aria-expanded="true"/, 'Z15: Pool-details mit initialem aria-expanded="true" fehlt')
 // (b) CSS: Side-Spalte + Collapse-Leiste (schmal, volle Hoehe, vertikaler Text)
 assert.match(css, /\.bq-planer-side\s*\{[^}]*flex:\s*0 0 220px[^}]*flex-direction:\s*column/s, 'Z15: Side-Spalte (Button oben, Pool darunter) fehlt im CSS')
 assert.match(css, /\.bq-planer-side-collapsed[^{]*\{[^}]*flex-basis:\s*44px/, 'Z15: kollabierte Side-Spalte auf 44px fehlt')
@@ -1719,7 +1721,7 @@ assert.match(script, /dragenter[\s\S]{0,200}?bq-planer-dragover/, 'Z20: dragente
 assert.match(css, /\[data-planer-zone\]\.bq-planer-dragover\s*\{[^}]*outline:\s*2px dashed/s, 'Z20: CSS-Highlight fuer Drop-Zone fehlt')
 assert.match(css, /\.bq-planer-module:not\(\.bq-planer-block\) \.bq-planer-time-btn\s*\{[^}]*display:\s*none/s, 'Z20: Chevron-Streifen duerfen im Pool nicht sichtbar sein (CSS)')
 // (g) Template: Pool ist data-planer-zone mit day-index="" und Zaehler-Span
-assert.match(template, /<details class="bq-planer-pool" data-planer-zone data-day-index=""/, 'Z20: Pool-Details fehlt data-planer-zone/data-day-index')
+assert.match(template, /<details class="[^"]*bq-planer-pool[^"]*" data-planer-zone data-day-index=""/, 'Z20: Pool-Details fehlt data-planer-zone/data-day-index')
 assert.match(template, /data-planer-pool-count/, 'Z20: Pool-Zaehler-Span fehlt im Template')
 // (h) funktional: Drop eines Tages-Chips auf den Pool -> Request dayIndex null + startsAt null, Chip im Pool, Block-Klasse weg
 const chipZ20 = makePlanerChip(planerZones[1], 40, '1', '')
@@ -3821,10 +3823,10 @@ console.log('Z36.3 Ferien-Fallback in Monats-/Jahresvorschau JS contracts passed
     assert.match(tbody, /bq-lecturer-cell[\s\S]*?data-lecturer-info/, 'Z58: Name + Info-Button bleiben')
     assert.match(tbody, /data-assignments/, 'Z58: Zuordnung bleibt')
     assert.doesNotMatch(tbody, /data-open-overlay="lecturer-edit-</, 'Z60: Bearbeiten-Button darf nicht mehr im Tabellen-Body stehen (Info-Overlay enthält ihn)')
-    assert.match(panel, /<table class="bq-lecturers-table">/, 'Z58: Tabelle traegt bq-lecturers-table')
+    assert.match(panel, /<table class="[^"]*bq-lecturers-table[^"]*"/, 'Z58: Tabelle traegt bq-lecturers-table')
 
     // (b) CSS-Vertrag: vertical-align top fuer th/td der Uebersicht
-    assert.match(css, /\.bq-lecturers-table th,\s*\.bq-lecturers-table td\s*\{[^}]*vertical-align:\s*top/s, 'Z58: vertical-align: top fehlt im CSS')
+    assert.match(panel, /<table class="[^"]*flz-table[^"]*"/, 'Z58: flz-table fehlt (vertical-align: top via Shared-Basis .flz-table th/td)')
 
     // (c) Service-Daten ohne tote Keys: requested/confirmed werden im Info-Overlay konsumiert
     assert.ok(panel.includes("$ov['requested']") && panel.includes("$ov['confirmed']"), 'Z58: requested/confirmed bleiben im Info-Overlay konsumiert (keine toten Keys)')

@@ -24,7 +24,7 @@
             </div>
             <?php endif; ?>
         </section>
-        <section class="bq-card bq-planer-card" data-planer aria-labelledby="bq-templates-title">
+        <section class="bq-card flz-box bq-planer-card" data-planer aria-labelledby="bq-templates-title">
             <div class="bq-planer-day-times">
                 <label><?php p($l->t('Tagesbeginn (alle Tage)')); ?> <input type="time" data-planer-day-time="start" value="<?php p($planerDayTimes['start']); ?>" aria-label="<?php p($l->t('Tagesbeginn (alle Tage)')); ?>"></label>
                 <span aria-hidden="true">–</span>
@@ -33,7 +33,7 @@
             <div class="bq-planer">
                 <div class="bq-planer-side">
                 <button type="button" data-planer-new class="button bq-planer-new-btn"><?php p($l->t('Neues Modul')); ?></button>
-                <details class="bq-planer-pool" data-planer-zone data-day-index="" data-planer-pool open aria-expanded="true">
+                <details class="bq-planer-pool flz-details" data-planer-zone data-day-index="" data-planer-pool open aria-expanded="true">
                     <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span> <span class="bq-planer-pool-count" data-planer-pool-count><?php p((string)count($poolModules ?? [])); ?></span></summary>
                     <?php foreach (($poolModules ?? []) as $module): ?><?php if (($module['id'] ?? 0) > 0): ?>
                     <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-global-module-id="<?php p((string)($module['moduleId'] ?? $module['id'] ?? 0)); ?>" data-day-index="" data-starts-at="" data-color="<?php p((string)($module['color'] ?? '')); ?>" data-title="<?php p((string)($module['title'] ?? '')); ?>" data-minutes="<?php p((string)($module['minutes'] ?? 0)); ?>" data-lecturer-mode="<?php p((string)($module['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($module['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($module['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
@@ -114,7 +114,7 @@
             </div>
         </section>
         <div id="bq-planer-dialog" data-planer-dialog role="dialog" aria-modal="true" aria-labelledby="bq-planer-dialog-title" hidden>
-            <form class="bq-card bq-form" data-planer-form data-endpoint="/api/curriculum-template/modules" data-method="POST">
+            <form class="bq-card flz-box bq-form" data-planer-form data-endpoint="/api/curriculum-template/modules" data-method="POST">
                 <h3 id="bq-planer-dialog-title"><?php p($l->t('Neues Modul')); ?></h3>
                 <p><label for="bq-planer-new-title"><?php p($l->t('Modultitel')); ?></label>
                 <input type="text" id="bq-planer-new-title" name="title" required maxlength="128"></p>
@@ -134,7 +134,7 @@
                     <option value="" selected><?php p($l->t('Keiner (Pool)')); ?></option>
                     <?php for ($dayIdx = 1; $dayIdx <= $planerWorkdayCount; $dayIdx++): ?><option value="<?php p((string)$dayIdx); ?>"><?php p($l->t('Tag %s', [(string)$dayIdx])); ?></option><?php endfor; ?>
                 </select></p>
-                <p class="bq-inline-actions">
+                <p class="bq-inline-actions flz-buttonset">
                     <button type="submit" class="primary"><?php p($l->t('Modul anlegen')); ?></button>
                     <button type="button" data-planer-dialog-close><?php p($l->t('Abbrechen')); ?></button>
                     <button type="button" class="bq-icon-btn" data-planer-module-delete hidden aria-label="<?php p($l->t('Modul löschen')); ?>" title="<?php p($l->t('Modul löschen')); ?>"><span class="icon icon-delete" aria-hidden="true"></span></button>

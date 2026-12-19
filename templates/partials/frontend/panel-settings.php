@@ -1,7 +1,7 @@
     <?php if ($capabilities['admin']): ?>
     <section id="bq-panel-settings" class="bq-tab-panel" role="tabpanel" aria-labelledby="bq-tab-settings"<?php if ($activeTab !== 'settings'): ?> hidden<?php endif; ?>>
         <section class="bq-grid" aria-label="BQ-Konfiguration">
-        <form class="bq-card bq-form" data-endpoint="/api/settings" data-method="PUT">
+        <form class="bq-card flz-box bq-form" data-endpoint="/api/settings" data-method="PUT">
             <h2>Planungsregeln</h2>
             <label>Arbeitstage
                 <input name="workdayCount" type="number" min="1" max="30" required value="<?php p((string)($settings['workdayCount'] ?? 10)); ?>">
@@ -25,7 +25,7 @@
             <button type="submit" class="primary"><?php p($l->t('Regeln speichern')); ?></button>
         </form>
         <?php /* Z63/Z64: Mail-Template für Dozentinnen-Anfragen — breiter RTE mit Toolbar , volle Kartenbreite; Speichern: PUT /api/settings/mail-template (sanitized) */ ?>
-        <form class="bq-card bq-form bq-mail-template-card" data-endpoint="/api/settings/mail-template" data-method="PUT" data-mail-template-form>
+        <form class="bq-card flz-box bq-form bq-mail-template-card" data-endpoint="/api/settings/mail-template" data-method="PUT" data-mail-template-form>
             <h2><?php p($l->t('Mail-Template für Anfragen')); ?></h2>
             <div class="bq-field-full">
                 <span class="bq-rte-toolbar" role="toolbar" aria-label="<?php p($l->t('Textformatierung')); ?>">

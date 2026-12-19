@@ -86,7 +86,8 @@ namespace FlzBqPlanning\Tests {
                 $posPlaner = strpos($template, 'data-planer aria-labelledby');
                 assertTrue($posTitle !== false && $posPlaner !== false && $posTitle < $posPlaner, 'Titelfeld muss oberhalb des Planers stehen');
                 assertTrue(str_contains($template, 'bq-planer-scroll'), 'Scroll-Wrapper um die Wochentabelle fehlt');
-                assertTrue(str_contains($template, '<details class="bq-planer-pool"'), 'Pool muss als <details> einklappbar sein');
+                assertTrue((bool)preg_match('/<details class="[^"]*\bbq-planer-pool\b[^"]*"/', $template), 'Pool muss als <details> einklappbar sein');
+                assertTrue((bool)preg_match('/<details class="[^"]*\bflz-details\b[^"]*"/', $template), 'Pool-details traegt die Shared-Basis-Klasse flz-details');
                 assertTrue(str_contains($template, 'data-planer-pool'), 'Pool-Details mit data-planer-pool fehlt');
             });
         }

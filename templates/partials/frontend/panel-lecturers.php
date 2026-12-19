@@ -20,7 +20,7 @@
                 <?php endif; ?>
                 <?php if ($capabilities['pfkPool']): ?>
                 <div data-lecturer-new-panel="internal">
-                <form class="bq-card bq-form" data-endpoint="/api/lecturers" data-method="POST">
+                <form class="bq-card flz-box bq-form" data-endpoint="/api/lecturers" data-method="POST">
                     <h3><?php p($l->t('Interne PFK aufnehmen')); ?></h3>
                     <input name="kind" type="hidden" value="internal">
                     <input name="displayName" type="hidden" value="">
@@ -34,7 +34,7 @@
                 <?php endif; ?>
                 <?php if ($capabilities['teaching']): ?>
                 <div data-lecturer-new-panel="external"<?php if ($bothLecturerKinds): ?> hidden<?php endif; ?>>
-                <form class="bq-card bq-form" data-endpoint="/api/lecturers" data-method="POST">
+                <form class="bq-card flz-box bq-form" data-endpoint="/api/lecturers" data-method="POST">
                     <h3><?php p($l->t('Externe Dozentin aufnehmen')); ?></h3>
                     <input name="kind" type="hidden" value="external">
                     <input name="nextcloudUid" type="hidden" value="">
@@ -53,7 +53,7 @@
             <?php if ($lecturers !== []): ?>
                 <?php /* Z63: Mail-Template liegt im Tab „Mailvorlagen“ (RTE); Z59: de-DE-Datumsformat (d.m.Y) für sichtbare Modul-Termine */ ?>
                 <?php $fmtDateDe = static fn (string $iso): string => (($dt = \DateTimeImmutable::createFromFormat('Y-m-d', substr($iso, 0, 10))) !== false ? $dt->format('d.m.Y') : $iso); ?>
-                <div class="bq-table-wrap"><table class="bq-lecturers-table">
+                <div class="bq-table-wrap flz-table-wrap"><table class="bq-lecturers-table flz-table">
                     <caption><?php p($l->t('Dozentinnenstatus. Aktiv bedeutet für neue Zuordnungen auswählbar; inaktiv bewahrt bestehende Planungsbezüge, verhindert aber neue Zuordnungen.')); ?></caption>
                     <?php /* Z58/Z60: nur Name(+Info)/Typ/Referenz/Zuordnung — Kontakt/Angefragt/Bestätigt/Bearbeiten sind über die Overlays (Z57/Z60) erreichbar */ ?>
                     <thead><tr><th><?php p($l->t('Name')); ?></th><th><?php p($l->t('Typ')); ?></th><th><?php p($l->t('Referenz')); ?></th><?php /* Z55: keine Geplant-Spalte mehr — Status läuft über die Zuordnungs-Spalte (Z54) */ ?><th><?php p($l->t('Zuordnung')); ?></th></tr></thead>
@@ -155,8 +155,8 @@
                     <div class="bq-rte bq-compose-rte" data-compose-rte contenteditable="true" role="textbox" aria-multiline="true" aria-label="<?php p($l->t('Nachricht')); ?>"></div>
                     <pre class="bq-compose-plain" data-compose-plain hidden></pre>
                 </div>
-                <div class="bq-inline-actions">
-                    <span class="bq-compose-view-toggle" role="group" aria-label="<?php p($l->t('Ansicht')); ?>">
+                <div class="bq-inline-actions flz-buttonset">
+                    <span class="bq-compose-view-toggle flz-buttonset" role="group" aria-label="<?php p($l->t('Ansicht')); ?>">
                         <button type="button" class="primary" data-compose-view="html"><?php p($l->t('HTML')); ?></button>
                         <button type="button" data-compose-view="plain"><?php p($l->t('Plain')); ?></button>
                     </span>

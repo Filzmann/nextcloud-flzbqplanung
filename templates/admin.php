@@ -18,7 +18,7 @@ $permissionSections = [
     'pfkPoolRoles[]' => ['pfkPoolRoles', $l->t('Internen PFK-Pool verwalten'), $l->t('Nimmt ausschließlich Mitglieder der Organigrammrolle Pflegefachkräfte in den internen Pool auf.')],
 ];
 ?>
-<section id="flz-bq-admin" class="section bq-card" aria-labelledby="flz-bq-admin-heading">
+<section id="flz-bq-admin" class="section bq-card flz-box" aria-labelledby="flz-bq-admin-heading">
     <h2 id="flz-bq-admin-heading"><?php p($l->t('Filzmann BQ-Planer')); ?></h2>
     <p><?php p($l->t('Hier ordnest du die vier fachlichen BQ-Berechtigungen den passenden Organigrammrollen zu. Die Berechtigungsmatrix zeigt Berechtigungen als Zeilen und Organigrammrollen als Spalten. Gruppen werden nicht als Berechtigungen gespeichert; ihre aktuellen Nextcloud-IDs werden aus dem öffentlichen V1-Vertrag von flz_organization ermittelt.')); ?></p>
     <p><strong><?php p($l->t('Standard:')); ?></strong><?php p($l->t(' Die Stellvertretende Pflegedienstleitung erhält alle vier Berechtigungen. Pflegedienstleitung und Pflegefachkräfte können je Berechtigung zusätzlich ausgewählt werden. Keine der Rollen erhält automatisch eine andere Berechtigung.')); ?></p>
@@ -30,8 +30,8 @@ $permissionSections = [
             <p role="alert"><?php p((string)$selection['message']); ?></p>
         <?php endif; ?>
         <form id="flz-bq-permission-settings" class="bq-form">
-            <div class="bq-table-wrap">
-                <table class="bq-matrix">
+            <div class="bq-table-wrap flz-table-wrap">
+                <table class="bq-matrix flz-table">
                     <caption><?php p($l->t('Berechtigungsmatrix')); ?></caption>
                     <thead><tr>
                         <th scope="col"><?php p($l->t('Berechtigung')); ?></th>

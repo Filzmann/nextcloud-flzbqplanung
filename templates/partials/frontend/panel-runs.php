@@ -57,7 +57,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </label>
-                        <p class="bq-inline-actions">
+                        <p class="bq-inline-actions flz-buttonset">
                             <button type="button" class="primary" data-run-template-choose="<?php p((string)$run['id']); ?>"><?php p($l->t('Vorlage übernehmen')); ?></button>
                             <button type="button" data-run-template-empty="<?php p((string)$run['id']); ?>"><?php p($l->t('Leere Vorlage')); ?></button>
                         </p>
@@ -114,7 +114,7 @@
                         <div class="bq-planer bq-run-planer" data-planer data-run-planer="<?php p((string)$run['id']); ?>" data-run-version="<?php p((string)$run['version']); ?>" data-run-start="<?php p((string)($run['startsOn'] ?? '')); ?>">
                             <div class="bq-planer-side">
                                 <button type="button" data-planer-new class="button bq-planer-new-btn"><?php p($l->t('Neues Modul')); ?></button>
-                                <details class="bq-planer-pool" data-planer-pool data-planer-zone data-day-index="" open aria-expanded="true">
+                                <details class="bq-planer-pool flz-details" data-planer-pool data-planer-zone data-day-index="" open aria-expanded="true">
                                     <summary><span class="bq-planer-pool-title"><?php p($l->t('Modul-Pool (ungeplant)')); ?></span> <span class="bq-planer-pool-count" data-planer-pool-count><?php p((string)count($runPoolModules)); ?></span></summary>
                                     <?php foreach ($runPoolModules as $poolModule): ?>
                                     <div class="bq-planer-module" draggable="true" tabindex="0" data-planer-module data-module-id="<?php p((string)$poolModule['id']); ?>" data-day-index="" data-starts-at="" data-module-version="<?php p((string)($poolModule['version'] ?? 0)); ?>" data-date="<?php p((string)($poolModule['date'] ?? '')); ?>" data-additional-capacity="<?php p((string)($poolModule['additionalCapacity'] ?? 0)); ?>" data-color="<?php p((string)($poolModule['color'] ?? '')); ?>" data-title="<?php p((string)$poolModule['title']); ?>" data-minutes="<?php p((string)$poolModule['minutes']); ?>" data-lecturer-mode="<?php p((string)($poolModule['lecturerMode'] ?? '')); ?>" data-lecturer-id="<?php p((string)($poolModule['lecturerId'] ?? '')); ?>" data-lecturer-external="<?php p((string)($poolModule['lecturerExternal'] ?? '')); ?>" title="<?php p($l->t('Pfeiltasten ←/→: Tag wechseln, ↑/↓: Startzeit um 15 Minuten')); ?>">
@@ -183,7 +183,7 @@
                             </div>
                         </div>
                         <div class="bq-run-planer-dialog" data-planer-dialog role="dialog" aria-modal="true" aria-labelledby="bq-run-planer-dialog-title-<?php p((string)$run['id']); ?>" hidden>
-                            <form class="bq-card bq-form" data-planer-form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules" data-method="POST">
+                            <form class="bq-card flz-box bq-form" data-planer-form data-endpoint="/api/runs/<?php p((string)$run['id']); ?>/modules" data-method="POST">
                                 <input name="runVersion" type="hidden" value="<?php p((string)$run['version']); ?>">
                                 <h3 id="bq-run-planer-dialog-title-<?php p((string)$run['id']); ?>"><?php p($l->t('Neues Modul')); ?></h3>
                                 <p><label><?php p($l->t('Modultitel')); ?></label>
@@ -199,7 +199,7 @@
                                     <option value="lead"><?php p($l->t('Verantwortliche PFK')); ?><?php $runLeadLecturer = $lecturersById[(int)($run['leadLecturerId'] ?? 0)] ?? null; if ($runLeadLecturer !== null): ?> (<?php p($lecturerLabel($runLeadLecturer)); ?>)<?php endif; ?></option>
                                     <?php foreach ($externalLecturers as $lecturer): ?><option value="<?php p((string)$lecturer['id']); ?>"><?php p($lecturerLabel($lecturer)); ?></option><?php endforeach; ?>
                                 </select></p>
-                                <p class="bq-inline-actions">
+                                <p class="bq-inline-actions flz-buttonset">
                                     <button type="submit" class="primary"><?php p($l->t('Modul anlegen')); ?></button>
                                     <button type="button" data-planer-dialog-close><?php p($l->t('Abbrechen')); ?></button>
                                     <button type="button" class="bq-icon-btn" data-planer-module-delete hidden aria-label="<?php p($l->t('Modul löschen')); ?>" title="<?php p($l->t('Modul löschen')); ?>"><span class="icon icon-delete" aria-hidden="true"></span></button>
@@ -232,7 +232,7 @@
         <div class="bq-overlay" data-overlay="bq-create-overlay" role="dialog" aria-modal="true" aria-label="<?php p($l->t('Neuen Durchlauf anlegen')); ?>" hidden>
             <div class="bq-overlay-dialog">
             <button type="button" class="bq-overlay-close" data-close-overlay aria-label="<?php p($l->t('Overlay schließen')); ?>" title="<?php p($l->t('Overlay schließen')); ?>">×</button>
-        <form class="bq-card bq-form" data-endpoint="/api/runs" data-method="POST" id="bq-run-create-form">
+        <form class="bq-card flz-box bq-form" data-endpoint="/api/runs" data-method="POST" id="bq-run-create-form">
             <h2><?php p($l->t('Durchlauf anlegen')); ?></h2>
             <p class="bq-hint"><?php p($l->t('Bezeichnung wird automatisch vergeben (Schema: BQ JJJJ-MM).')); ?></p>
             <?php /* Z36.1: Terminvorschlag direkt im Anlageformular — Monat + Button zusammen */ ?>
@@ -279,7 +279,7 @@
                     <option value=""><?php p($l->t('Leere Vorlage')); ?></option>
                 </select>
             </label>
-            <p class="bq-inline-actions">
+            <p class="bq-inline-actions flz-buttonset">
                 <?php /* Z49: Annehmen (primary) sendet accept mit templateKey; Abbrechen/ESC/x schliessen ohne Request */ ?>
                 <button type="button" class="primary" data-accept-confirm><?php p($l->t('Annehmen')); ?></button>
                 <button type="button" data-accept-cancel><?php p($l->t('Abbrechen')); ?></button>
@@ -299,8 +299,8 @@
                 <button type="submit"><?php p($l->t('Jahr vollständig prüfen')); ?></button>
             </form>
             <p id="bq-year-proposal-status" role="status" aria-live="polite"><?php p($l->t('Noch keine Jahresvorschau erstellt.')); ?></p>
-            <div class="bq-table-wrap">
-                <table>
+            <div class="bq-table-wrap flz-table-wrap">
+                <table class="flz-table">
                     <thead><tr><th><?php p($l->t('Monat')); ?></th><th>Vorschlag</th><th><?php p($l->t('Teilnehmer')); ?></th><th><?php p($l->t('Konflikte/Status')); ?></th></tr></thead>
                     <tbody id="bq-year-proposal-rows"></tbody>
                 </table>

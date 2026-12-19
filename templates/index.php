@@ -5,6 +5,7 @@ declare(strict_types=1);
 use OCA\FlzBqPlanning\AppInfo\Application;
 
 script(Application::APP_ID, 'shared/app-shell');
+script(Application::APP_ID, 'shared/components');
 script(Application::APP_ID, 'shared/overlay');
 script(Application::APP_ID, 'admin-access');
 // Z66: main.js/style.css mit Cache-Buster (?v=filemtime) laden — script()/style() liefern

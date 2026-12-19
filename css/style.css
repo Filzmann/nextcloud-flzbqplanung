@@ -32,13 +32,18 @@
     gap: 16px;
 }
 
-.bq-card,
 .bq-notice,
 .bq-run {
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius-large);
     padding: 20px;
     background: var(--color-main-background);
+}
+
+/* flz-box (shared base) liefert border/background; app-spezifische Radius/Padding muessen die Base out-specifizieren */
+.flz-box.bq-card {
+    border-radius: var(--border-radius-large);
+    padding: 20px;
 }
 
 .bq-state {
@@ -70,7 +75,6 @@
 }
 
 .bq-access-card > summary {
-    cursor: pointer;
     font-size: 1.25rem;
     font-weight: 700;
 }
@@ -129,7 +133,8 @@
 }
 
 .bq-inline-form,
-.bq-inline-actions {
+/* flz-buttonset-Basis (inline-flex/8px) wird per .flz-buttonset.bq-inline-actions out-specifiziert */
+.flz-buttonset.bq-inline-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
@@ -225,7 +230,6 @@
 
 .bq-table-wrap {
     max-width: 100%;
-    overflow-x: auto;
     margin: 12px 0;
 }
 
@@ -243,22 +247,11 @@
     display: none;
 }
 
-.bq-table-wrap table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
 .bq-table-wrap th,
 .bq-table-wrap td {
     padding: 8px;
     border-bottom: 1px solid var(--color-border);
     text-align: start;
-}
-
-/* Z58: Dozentinnen-Übersicht — alle Zellen oben ausrichten (mehrzeilige Zuordnungs-Zellen) */
-.bq-lecturers-table th,
-.bq-lecturers-table td {
-    vertical-align: top;
 }
 
 .bq-module-form {
@@ -419,7 +412,6 @@ div.bq-rte[contenteditable="true"] {
     white-space: nowrap;
 }
 .bq-planer-pool > summary {
-    cursor: pointer;
     list-style: none;
     padding: 2px 0;
     border-radius: 4px;
