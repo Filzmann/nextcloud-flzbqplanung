@@ -24,13 +24,13 @@ beim direkten Öffnen dieses App-Repositories.
   BQ-Zuordnungen, Eignungsentscheidungen und Einstellungsfreigaben. Es gibt
   keine direkten Zugriffe auf dessen Tabellen, Controller, Assets oder
   private Konfiguration.
-- Die App verwendet den öffentlichen LocalBase-Produktkatalog und dessen
+- Die App verwendet den öffentlichen OrgSuite-Produktkatalog und dessen
   Standalone-Navigationsdienst als mitgelieferte Suite-Infrastruktur. Sie
   kopiert keine Suite-Linkliste und leitet aus Navigation keine Rechte ab.
   Fehlende oder ungültige Katalogdaten dürfen keinen zusätzlichen Einstieg
   und keine Berechtigung erzeugen.
 - Kalender-Sperrperioden werden über einen app-eigenen Port verarbeitet. Der
-  LocalBase-Jahresvertrag Version 1 liefert Schulferien und gesetzliche
+  Jahresvertrag Version 1 von `flz_organization` liefert Schulferien und gesetzliche
   Feiertage; konfigurierte Brückentage bleiben BQ-eigene Planungsregeln.
   `stale` ist nur mit sichtbarer Aktualitätseinschränkung nutzbar,
   `unavailable` oder inkompatible Daten erzeugen keinen automatischen
@@ -84,8 +84,7 @@ beim direkten Öffnen dieses App-Repositories.
   ausschließlich die stabilen Organigrammrollen `deputy_pdl`, `pdl`
   und `pfk` zugeordnet; standardmäßig ist jeweils nur `deputy_pdl` aktiv. Die
   aktuellen Nextcloud-Gruppen werden beim Zugriff aus dem öffentlichen
-  V1-Organisationssnapshot von `flz_organization` aufgelöst. LocalBase ist
-  dafür keine zweite Organisationsquelle. Ein fehlender oder ungültiger
+  V1-Organisationssnapshot von `flz_organization` aufgelöst. Ein fehlender oder ungültiger
   Snapshot, eine fehlende Gruppe oder ein unbekannter Rollenschlüssel erteilt
   kein Recht. Die fachliche Eignung als interne PFK bleibt unabhängig davon
   fest an die semantische Rolle `pfk` gebunden. Native
