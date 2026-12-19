@@ -83,6 +83,9 @@ for (const tab of ['runs', 'lecturers', 'settings']) {
     assert.match(template, new RegExp(`id="bq-tab-${tab}"[^>]+role="tab"[^>]+aria-controls="bq-panel-${tab}"`))
     assert.match(template, new RegExp(`id="bq-panel-${tab}"[^>]+role="tabpanel"[^>]+aria-labelledby="bq-tab-${tab}"`))
 }
+assert.ok(template.includes("script(Application::APP_ID, 'shared/app-shell')"), 'shared/app-shell fehlt in der Vorlage.')
+assert.ok(template.includes('class="bq-app flz-app-shell"'), 'App-Root traegt die flz-app-shell-Klasse.')
+assert.match(template, /class="bq-tabs flz-tabs" role="tablist"/, 'Tablist traegt die flz-tabs-Klasse.')
 assert.ok(template.includes("script(Application::APP_ID, 'shared/tabs')"), 'shared/tabs fehlt in der Vorlage.')
 assert.ok(
     template.indexOf("script(Application::APP_ID, 'shared/tabs')") < template.indexOf("link_to(Application::APP_ID, 'js/main.js')"), // Z66: main.js versioniert via linkTo
@@ -91,7 +94,8 @@ assert.ok(
 assert.match(css, /overflow-y:\s*auto/)
 assert.match(css, /min-height:\s*0/)
 assert.match(css, /\.bq-tab\[aria-selected="true"\]/)
-assert.match(css, /\.bq-tab:focus-visible/)
+assert.doesNotMatch(css, /\.bq-tab:focus-visible/, 'Tab-Fokus kommt aus der .flz-tabs-Basis (app-shell.js).')
+assert.doesNotMatch(css, /\.bq-tab-panel\[hidden\]/, '[hidden] wird von .flz-app-shell abgedeckt.')
 assert.match(css, /\.app-horizontal-scroll-proxy\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0[^}]*overflow-x:\s*auto/s)
 assert.match(css, /\.app-horizontal-scroll-proxy\[hidden\]/)
 assert.match(script, /className = 'app-horizontal-scroll-proxy'/)
@@ -575,6 +579,7 @@ globalThis.fetch = async (url, options) => {
     return { ok: true, status: 200, json: async () => ({ data: { id: 1 }, fortbildungen: 2, anmeldungen: 3, mode: 'deleted' }) }
 }
 globalThis.window = globalThis
+await import('../js/shared/app-shell.js')
 await import('../js/shared/tabs.js')
 await import('../js/shared/ui.js')
 await import('../js/color-swatches.js')

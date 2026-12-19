@@ -1,4 +1,4 @@
-    <nav class="bq-tabs" role="tablist" aria-label="BQ-Planungsbereiche">
+    <nav class="bq-tabs flz-tabs" role="tablist" aria-label="BQ-Planungsbereiche">
         <?php if ($hasRunAccess): ?>
         <button type="button" id="bq-tab-runs" class="bq-tab" role="tab" aria-controls="bq-panel-runs" aria-selected="<?php p($activeTab === 'runs' ? 'true' : 'false'); ?>" tabindex="<?php p($activeTab === 'runs' ? '0' : '-1'); ?>" data-tab-target="bq-panel-runs">Durchläufe</button>
         <?php endif; ?>

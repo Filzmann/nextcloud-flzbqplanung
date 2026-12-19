@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use OCA\FlzBqPlanning\AppInfo\Application;
 
+script(Application::APP_ID, 'shared/app-shell');
 script(Application::APP_ID, 'shared/overlay');
 script(Application::APP_ID, 'admin-access');
 // Z66: main.js/style.css mit Cache-Buster (?v=filemtime) laden — script()/style() liefern
@@ -167,7 +168,7 @@ foreach ($runs as $run) {
 }
 $runsMonthsJson = (string)json_encode(array_keys($runsMonths), JSON_UNESCAPED_UNICODE);
 ?>
-<main id="flzbqplanung-app" class="bq-app" aria-labelledby="bq-page-title" data-lecturer-labels='<?php p((string)json_encode($lecturerLabelMap)); ?>'>
+<main id="flzbqplanung-app" class="bq-app flz-app-shell" aria-labelledby="bq-page-title" data-lecturer-labels='<?php p((string)json_encode($lecturerLabelMap)); ?>'>
 <?php require __DIR__ . '/partials/frontend/hero.php'; ?>
     <?php if ($hasBqAccess): ?>
 <?php require __DIR__ . '/partials/frontend/tabs.php'; ?>

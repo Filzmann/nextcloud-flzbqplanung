@@ -11,15 +11,15 @@ assert.strictEqual(lock.app_namespace, 'FlzBqPlanning')
 assert.strictEqual(lock.packages.browser.name, browserLock.name)
 assert.strictEqual(lock.packages.browser.version, browserLock.version, 'Browser-Bundle-Version weicht vom gebündelten Vendor-Lock ab.')
 assert.strictEqual(lock.packages.browser.sha256, browserLock.sha256, 'Browser-Bundle-Digest weicht vom gebündelten Vendor-Lock ab.')
-const expectedBundleFiles = ['LICENSE', 'api-client.js', 'flz-shared.lock.json', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js'].sort()
+const expectedBundleFiles = ['LICENSE', 'api-client.js', 'app-shell.js', 'flz-shared.lock.json', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js'].sort()
 assert.deepStrictEqual(readdirSync(new URL('../js/shared', import.meta.url)).sort(), expectedBundleFiles, 'Dateiliste des Browser-Bundles stimmt nicht.')
 
 globalThis.window = globalThis
 globalThis.document = {
     documentElement: { dataset: {}, lang: 'de-DE' },
     getElementById(id) {
-        if (id === 'flz-shared-overlay-styles') return this.head.children[0] ?? null;
-        return id === 'smoke-notice' ? this._notice ?? null : null;
+        if (id === 'smoke-notice') return this._notice ?? null;
+        return this.head.children.find(child => child.id === id) ?? null;
     },
     createElement: () => ({ id: '', textContent: '', children: [], append(child) { this.children.push(child) } }),
     querySelectorAll: () => [],
@@ -28,7 +28,7 @@ globalThis.document = {
 }
 globalThis.OC = { generateUrl: (path) => `/index.php${path}`, requestToken: 'smoke-token' }
 
-for (const file of ['api-client.js', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js']) {
+for (const file of ['api-client.js', 'app-shell.js', 'l10n.js', 'model.js', 'overlay.js', 'pdfjs-loader.js', 'repository.js', 'tabs.js', 'ui.js']) {
     await import(`../js/shared/${file}`)
 }
 
@@ -39,6 +39,11 @@ assert.ok(shared?.repositories?.Repository, 'Repository fehlt im Bundle.')
 assert.ok(shared?.ui?.Notice, 'Notice fehlt im Bundle.')
 assert.ok(shared?.ui?.Overlay && shared?.ui?.AdminAccessOverlay, 'Overlay-Primitives fehlen im Bundle.')
 assert.equal(typeof shared?.ui?.Tabs, 'function', `Tabs fehlt im Browser-Bundle ${browserLock.version}.`)
+assert.ok(shared?.appShell?.css?.includes('.flz-app-shell') && shared.appShell.css.includes('.flz-tabs'), 'appShell-Basis-CSS fehlt im Browser-Bundle.')
+// Modul-Cache (run-js.mjs importiert app-shell.js vor diesem Smoke) — Inject explizit ausfuehren.
+shared.appShell.inject()
+shared.appShell.inject()
+assert.strictEqual(globalThis.document.head.children.filter(child => child.id === 'flz-shared-app-shell-styles').length, 1, 'App-Shell-Styles werden genau einmal injiziert.')
 assert.ok(!('LocalBase' in globalThis.window), 'Das Bundle erzeugt weiterhin window.LocalBase.')
 
 const requests = []
@@ -84,8 +89,7 @@ assert.strictEqual(noticeElement.hidden, true)
 
 shared.ui.injectOverlayStyles()
 shared.ui.injectOverlayStyles()
-assert.strictEqual(globalThis.document.head.children.length, 1, 'Overlay-Styles werden genau einmal injiziert.')
-assert.strictEqual(globalThis.document.head.children[0].id, 'flz-shared-overlay-styles')
+assert.strictEqual(globalThis.document.head.children.filter(child => child.id === 'flz-shared-overlay-styles').length, 1, 'Overlay-Styles werden genau einmal injiziert.')
 
 const makeSmokeTab = (name, panelId, selected) => ({
     id: `smoke-tab-${name}`,
