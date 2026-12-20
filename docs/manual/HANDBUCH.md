@@ -12,6 +12,8 @@ Die wichtigsten Bedienschritte im Überblick:
 
 ![Bedienung mit synthetischen Demo-Daten](screenshots/bedienung.png)
 
+![Dozentinnen-Uebersicht mit synthetischen Demo-Daten](screenshots/dozenten.png)
+
 ## Für Administratorinnen und Administratoren
 
 Die App wird in der App-Verwaltung von Nextcloud aktiviert und im eigenen
