@@ -21,7 +21,7 @@ final class Z22PlanerTimePositionContractTest {
         });
 
         TestRunner::test('Z22 Template: workdayCount-Default 10 (Planer + Settings-Feld)', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue(
                 substr_count($tpl, "\$settings['workdayCount'] ?? 10") >= 2,
                 'Z22: Template braucht workdayCount-Default 10 an Planer UND Settings-Feld'
@@ -29,7 +29,7 @@ final class Z22PlanerTimePositionContractTest {
         });
 
         TestRunner::test('Z22 Template: Block rendert ZEIT vor TITEL; Block-Buttons draggable="false"', static function (): void {
-            $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+            $tpl = (string)flz_bq_template_source();
             assertTrue(
                 (bool)preg_match('/bq-planer-module bq-planer-block[\s\S]{0,1600}?bq-planer-module-line[\s\S]{0,300}?bq-planer-module-title[\s\S]{0,300}?bq-planer-module-time/', $tpl),
                 'Z27: Block-Zeile muss TITEL vor ZEIT rendern (zwei Zeilen, Zeit nie abgeschnitten)'

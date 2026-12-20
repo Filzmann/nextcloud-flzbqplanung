@@ -23,15 +23,6 @@ final class NextcloudBqPrivacySource implements BqPrivacySource {
         return $records;
     }
 
-    public function forRegistration(string $email, int $limit): array {
-        if ($limit < 1) return [];
-        $qb = $this->db->getQueryBuilder();
-        return $this->all($qb->select('a.id', 'a.wp_anmeldung_id', 'a.status', 'a.notiz', 'a.felder', 'a.source_created_at', 'a.source_updated_at', 'f.title', 'f.wp_post_id')
-            ->from('flz_bq_ibf_anmeldungen', 'a')
-            ->innerJoin('a', 'flz_bq_ibf_fortbildungen', 'f', $qb->expr()->eq('f.id', 'a.fortbildung_id'))
-            ->where($qb->expr()->eq('a.email', $qb->createNamedParameter($email)))
-            ->orderBy('a.id', 'ASC')->setMaxResults($limit));
-    }
 
     private function adminAccess(string $uid, int $limit): array {
         if ($limit < 1) return [];

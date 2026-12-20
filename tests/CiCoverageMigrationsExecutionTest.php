@@ -218,7 +218,7 @@ namespace FlzBqPlanning\Tests {
         \OCP\Server::$service = $serverFake;
 
         $files = glob(dirname(__DIR__) . '/lib/Migration/Version*.php') ?: [];
-        assertTrue(count($files) >= 22, 'CI-Cov: Migrationen fehlen (erwartet >= 22, gefunden ' . count($files) . ')');
+        assertTrue(count($files) >= 23, 'CI-Cov: Migrationen fehlen (erwartet >= 23, gefunden ' . count($files) . ')');
         sort($files);
 
         $executed = 0;
@@ -261,8 +261,11 @@ namespace FlzBqPlanning\Tests {
         assertTrue($schema->hasTable('flz_bq_module_library'), 'CI-Cov: Z30 globale Modul-Bibliothek fehlt im Schema');
         assertTrue($schema->hasTable('flz_bq_lecturers'));
         assertTrue($schema->hasTable('flz_bq_lecturer_requests'));
-        assertTrue($schema->hasTable('flz_bq_ibf_fortbildungen'));
-        assertTrue($schema->hasTable('flz_bq_ibf_anmeldungen'));
+        // E1: IBF-Tabellen wurden durch Version000023 drop-migriert (flzibf owns IBF)
+        assertTrue(!$schema->hasTable('flz_bq_ibf_fortbildungen'), 'E1: flz_bq_ibf_fortbildungen muss gedroppt sein');
+        assertTrue(!$schema->hasTable('flz_bq_ibf_termine'), 'E1: flz_bq_ibf_termine muss gedroppt sein');
+        assertTrue(!$schema->hasTable('flz_bq_ibf_anmeldungen'), 'E1: flz_bq_ibf_anmeldungen muss gedroppt sein');
+        assertTrue(!$schema->hasTable('flz_bq_ibf_sync_state'), 'E1: flz_bq_ibf_sync_state muss gedroppt sein');
         assertTrue($schema->getTable('flz_bq_runs')->hasColumn('template_assigned'), 'CI-Cov: Z43 template_assigned fehlt');
         assertTrue($schema->getTable('flz_bq_modules')->hasColumn('color'), 'CI-Cov: Z43 color-Spalte fehlt');
     });

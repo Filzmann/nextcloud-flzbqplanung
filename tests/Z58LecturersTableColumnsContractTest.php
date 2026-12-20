@@ -14,7 +14,7 @@ use OCA\FlzBqPlanning\Service\LecturerOverviewService;
  */
 
 TestRunner::test('Z58 Template: Übersicht hat nur noch Name/Typ/Referenz/Zuordnung/Bearbeiten — keine Kontakt/Angefragt/Bestätigt-Spalten', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z58: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);
@@ -44,12 +44,15 @@ TestRunner::test('Z58 Template: Übersicht hat nur noch Name/Typ/Referenz/Zuordn
     assertTrue(str_contains($tbody, 'data-assignments'), 'Z58: Zuordnungs-Spalte fehlt');
     assertTrue(!str_contains($tbody, 'data-open-overlay="lecturer-edit-'), 'Z60: Bearbeiten-Button darf nicht mehr im Tabellen-Body stehen (liegt im Info-Overlay)');
     // Tabelle traegt die Klasse fuer vertical-align
-    assertTrue((bool)preg_match('/<table class="bq-lecturers-table">/', $panel), 'Z58: Tabelle braucht class="bq-lecturers-table"');
+    assertTrue((bool)preg_match('/<table class="[^"]*\bbq-lecturers-table\b[^"]*"/', $panel), 'Z58: Tabelle braucht class="bq-lecturers-table"');
+    assertTrue((bool)preg_match('/<table class="[^"]*\bflz-table\b[^"]*"/', $panel), 'Z58: Tabelle traegt die Shared-Basis-Klasse flz-table');
 });
 
 TestRunner::test('Z58 CSS: Zellen der Dozentinnen-Übersicht oben ausgerichtet (vertical-align: top für th/td)', static function (): void {
     $css = (string)file_get_contents(__DIR__ . '/../css/style.css');
-    assertTrue((bool)preg_match('/\.bq-lecturers-table th,\s*\.bq-lecturers-table td\s*\{[^}]*vertical-align:\s*top/s', $css), 'Z58: .bq-lecturers-table th/td mit vertical-align: top fehlt');
+    // vertical-align: top kommt ueber die Shared-Basis (.flz-table th/td) — die Tabelle muss flz-table tragen
+    $panel = (string)file_get_contents(__DIR__ . '/../templates/partials/frontend/panel-lecturers.php');
+    assertTrue((bool)preg_match('/<table class="[^"]*\bflz-table\b[^"]*"/', $panel), 'Z58: flz-table auf der Uebersichtstabelle fehlt (vertical-align: top via Shared-Basis)');
 });
 
 TestRunner::test('Z58 Service: keine toten Keys — requested/confirmed/assignments werden weiterhin von den Overlays konsumiert', static function (): void {
@@ -71,7 +74,7 @@ TestRunner::test('Z58 Service: keine toten Keys — requested/confirmed/assignme
     assertSame(['BQ 2027-01'], $overview[0]['confirmed']);
     assertSame(1, count($overview[0]['assignments']));
     // … und werden im Template (Info-Overlay) konsumiert — sonst wären sie tote Keys
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(str_contains($template, "\$ov['requested']"), 'Z58: Info-Overlay konsumiert requested — Key ist nicht tot');
     assertTrue(str_contains($template, "\$ov['confirmed']"), 'Z58: Info-Overlay konsumiert confirmed — Key ist nicht tot');
 });

@@ -12,7 +12,7 @@ use OCA\FlzBqPlanning\Exception\ConflictException;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
 use OCA\FlzBqPlanning\Service\CalendarProposalService;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
-use OCA\FlzBqPlanning\Repository\IbfSyncRepository;
+use OCA\FlzBqPlanning\Contract\ParticipantCountsSource;
 use OCA\FlzBqPlanning\Repository\CurriculumTemplateRepository;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\TemplateChoiceResolver;
@@ -36,7 +36,7 @@ final class ProposalController extends Controller {
         private RunService $runService,
         private RunStore $runStore,
         private ?IL10N $l10n = null,
-        private ?IbfSyncRepository $ibfSync = null,
+        private ?ParticipantCountsSource $ibfParticipantCounts = null,
         private ?CurriculumTemplateRepository $curriculumTemplates = null,
     ) {
         parent::__construct(Application::APP_ID, $request);
@@ -154,7 +154,9 @@ final class ProposalController extends Controller {
                         'capacity' => (int)$run['capacity'],
                         'status' => (string)$run['status'],
                         // Z45.3: Teilnehmerzahl (aktive IBF-Anmeldungen zur BQ-Fortbildung)
-                        'participants' => $this->ibfSync?->countAnmeldungenByTitle((string)$run['label']) ?? 0,
+                        // ueber den Capability-Vertrag ibf-participant-counts-v1 (Provider flzibf,
+                        // nur Aggregate); fail-closed: fehlender Provider => 0 (Standalone gueltig).
+                        'participants' => $this->ibfParticipantCounts?->countForTitle((string)$run['label']) ?? 0,
                     ];
                 }
                 return $months;

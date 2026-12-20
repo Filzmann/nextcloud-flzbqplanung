@@ -51,18 +51,9 @@ return [
         ['name' => 'teaching#setModuleAssignment', 'url' => '/api/runs/{id}/modules/{moduleId}/assignment', 'verb' => 'POST'],
         ['name' => 'teaching#setModuleAssignments', 'url' => '/api/runs/{id}/modules/assignment', 'verb' => 'POST'],
         ['name' => 'teaching#mailPreview', 'url' => '/api/mail-preview', 'verb' => 'POST'],
-        // IBF-WP-Sync (Vertrag ibf-wp-sync-v1): Webhook/Health sind Maschinen-Endpunkte
-        // mit HMAC-Signatur statt CSRF (dokumentierte Ausnahme im Controller).
-        ['name' => 'ibfWebhook#webhook', 'url' => '/api/ibf-sync/webhook', 'verb' => 'POST'],
-        ['name' => 'ibfWebhook#health', 'url' => '/api/ibf-sync/health', 'verb' => 'POST'],
-        // IBF-Planungs-API (CSRF-geschützt, Planungs-Berechtigung serverseitig).
-        ['name' => 'ibf#fortbildungen', 'url' => '/api/ibf/fortbildungen', 'verb' => 'GET'],
-        ['name' => 'ibf#anmeldungen', 'url' => '/api/ibf/anmeldungen', 'verb' => 'GET'],
-        ['name' => 'ibf#createFortbildung', 'url' => '/api/ibf/fortbildungen', 'verb' => 'POST'],
-        ['name' => 'ibf#updateFortbildung', 'url' => '/api/ibf/fortbildungen/{wpPostId}', 'verb' => 'PUT'],
-        ['name' => 'ibf#deleteFortbildung', 'url' => '/api/ibf/fortbildungen/{wpPostId}', 'verb' => 'DELETE'],
-        ['name' => 'ibf#updateAnmeldungStatus', 'url' => '/api/ibf/anmeldungen/{wpAnmeldungId}/status', 'verb' => 'POST'],
-        ['name' => 'ibf#pullInitial', 'url' => '/api/ibf/sync/pull', 'verb' => 'POST'],
+        // DC-01: Demo-Pack über die Admin-Oberfläche (CSRF-geschützt, serverseitiger Admin-Check im Controller)
+        ['name' => 'demo_admin#install', 'url' => '/api/admin/demo-pack/install', 'verb' => 'POST'],
+        ['name' => 'demo_admin#cleanup', 'url' => '/api/admin/demo-pack/cleanup', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#status', 'url' => '/api/admin/full-access', 'verb' => 'GET'],
         ['name' => 'temporary_admin_access#activate', 'url' => '/api/admin/full-access', 'verb' => 'POST'],
         ['name' => 'temporary_admin_access#revoke', 'url' => '/api/admin/full-access/{targetUid}', 'verb' => 'DELETE'],

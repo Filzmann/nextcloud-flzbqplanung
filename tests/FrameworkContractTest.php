@@ -37,7 +37,7 @@ namespace OCP {
 }
 
 namespace OCP\AppFramework {
-    class Http { public const STATUS_FORBIDDEN = 403; public const STATUS_CREATED = 201; public const STATUS_OK = 200; public const STATUS_CONFLICT = 409; }
+    class Http { public const STATUS_FORBIDDEN = 403; public const STATUS_CREATED = 201; public const STATUS_OK = 200; public const STATUS_CONFLICT = 409; public const STATUS_BAD_REQUEST = 400; public const STATUS_INTERNAL_SERVER_ERROR = 500; }
 
     class App {
         public function __construct(public string $appId, public array $urlParams = []) {
@@ -126,6 +126,8 @@ namespace OCP\AppFramework\Http {
     class JSONResponse {
         public function __construct(public array $data, public int $status = 200) {
         }
+        public function getData(): array { return $this->data; }
+        public function getStatus(): int { return $this->status; }
     }
 }
 

@@ -13,7 +13,7 @@
     g.OCA = g.OCA || {}
     g.OCA.FlzBqPlanning = g.OCA.FlzBqPlanning || {}
 
-    // gleiches Muster wie main.js/ibf.js: globales NC-t, sonst lokale Interpolation
+    // gleiches Muster wie main.js: globales NC-t, sonst lokale Interpolation
     const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
     const tr = (key, params) => translate('flzbqplanung', key, params)
 

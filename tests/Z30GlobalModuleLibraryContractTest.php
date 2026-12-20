@@ -203,7 +203,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z30.7 Template: Pool rendert $poolModules mit data-global-module-id, Blöcke ebenfalls, Lösch-Button im Dialog', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 assertTrue(str_contains($tpl, 'count($poolModules ?? [])'), 'Pool-Zaehler aus $poolModules fehlt');
                 assertTrue(str_contains($tpl, '($poolModules ?? []) as $module'), 'Pool-Rendering aus $poolModules fehlt');
                 assertTrue(str_contains($tpl, 'data-global-module-id='), 'data-global-module-id fehlt');

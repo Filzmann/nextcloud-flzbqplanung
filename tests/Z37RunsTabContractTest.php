@@ -11,7 +11,7 @@ namespace FlzBqPlanning\Tests {
     final class Z37RunsTabContractTest {
         public static function register(): void {
             TestRunner::test('Z37.1 BQ-Liste steht an erster Stelle des Runs-Panels und traegt Edit-Icon-Buttons', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 $posPanel = strpos($template, 'id="bq-panel-runs"');
                 // Z39: eine integrierte Sektion „Jahresübersicht" (statt getrennter Abschnitte)
                 $posRuns = strpos($template, 'id="bq-year-overview"');
@@ -27,7 +27,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z37.1 Run-Curriculum-Editor liegt in einem Overlay (role=dialog) pro Run, nicht als sichtbarer details-Block', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue((bool)preg_match('/class="bq-overlay"[\s\S]{0,120}?data-run-overlay="<\?php[\s\S]{0,200}?role="dialog"/', $template), 'Run-Overlay mit role=dialog fehlt');
                 assertTrue((bool)preg_match('/data-run-overlay="<\?php[\s\S]{0,200}?hidden/', $template), 'Run-Overlay ist initial hidden');
                 assertTrue((bool)preg_match('/data-run-overlay[^>]*>.*?data-run-planer="/s', $template), 'Run-Planer (Z36.2) liegt im Overlay');
@@ -35,14 +35,14 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z37.2 Jahresvorschau: Default-Jahr ist das aktuelle Jahr (serverseitig aus Datum), plus Vor/Zurueck-Navigation', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue(str_contains($template, "date('Y')") && str_contains($template, "\$_['currentYear']"), 'Default-Jahr serverseitig aus Datum (currentYear/date(Y)), nicht hartkodiert');
                 assertTrue(str_contains($template, 'data-year-prev'), 'Zurueck-Button (data-year-prev) fehlt');
                 assertTrue(str_contains($template, 'data-year-next'), 'Vor-Button (data-year-next) fehlt');
             });
 
             TestRunner::test('Z37.3 Weitere Optionen in Overlays: Anlageformular + Notices hinter data-open-overlay-Buttons', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue((bool)preg_match('/data-open-overlay="bq-create-overlay"/', $template), 'Button zum Oeffnen des Anlage-Overlays fehlt');
                 assertTrue((bool)preg_match('/data-overlay="bq-create-overlay"[\s\S]{0,200}?role="dialog"/', $template), 'Anlage-Overlay (dialog) fehlt');
                 assertTrue((bool)preg_match('/data-overlay="bq-create-overlay"[\s\S]{0,300}?hidden/', $template), 'Anlage-Overlay ist initial hidden');

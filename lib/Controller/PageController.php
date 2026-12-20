@@ -11,7 +11,6 @@ use OCA\FlzBqPlanning\Repository\TeachingRepository;
 use OCA\FlzBqPlanning\Service\PlanningSettingsService;
 use OCA\FlzBqPlanning\Service\RunService;
 use OCA\FlzBqPlanning\Service\AuthorizationService;
-use OCA\FlzBqPlanning\Service\IbfSyncService;
 use OCA\FlzBqPlanning\Service\LecturerOverviewService;
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManager;
 use OCP\AppFramework\Controller;
@@ -32,7 +31,6 @@ final class PageController extends Controller {
         private RunService $runService,
         private AuthorizationService $authorization,
         private TemporaryAdminAccessManager $temporaryAdminAccess,
-        private IbfSyncService $ibfSync,
         private LecturerOverviewService $lecturerOverview,
     ) {
         parent::__construct(Application::APP_ID, $request);
@@ -58,7 +56,7 @@ final class PageController extends Controller {
 
     /**
      * Z29: Aktiver Sekundär-Tab per GET-Param ?tab=<name> (runs|vorlagen|
-     * lecturers|ibf|settings), gegen die Berechtigungen validiert. Default:
+     * lecturers|settings), gegen die Berechtigungen validiert. Default:
      * erster verfügbarer Tab (mit Run-Zugriff "runs", sonst z. B. "vorlagen").
      */
     private function activeTab(array $capabilities, bool $hasRunAccess): string {
@@ -71,9 +69,6 @@ final class PageController extends Controller {
         }
         if ($capabilities['teaching'] || $capabilities['pfkPool']) {
             $allowed[] = 'lecturers';
-        }
-        if ($capabilities['planning']) {
-            $allowed[] = 'ibf';
         }
         if ($capabilities['admin']) {
             $allowed[] = 'settings';
@@ -163,8 +158,6 @@ final class PageController extends Controller {
             // gewaehlten Jahr bleiben und die Jahrestabelle nicht zurueckspringt.
             'currentYear' => $this->requestedYear(),
             'hasRunAccess' => $hasRunAccess,
-            'ibfFortbildungen' => $capabilities['planning'] ? $this->ibfSync->listFortbildungen() : [],
-            'ibfAnmeldungen' => $capabilities['planning'] ? $this->ibfSync->listAnmeldungen() : [],
         ]);
     }
 

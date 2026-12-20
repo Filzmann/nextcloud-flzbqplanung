@@ -125,7 +125,7 @@ TestRunner::test('Z56 Route + Controller: createLecturer mit phone, updateLectur
 });
 
 TestRunner::test('Z56 Template: Telefonfeld im Aufnahme-/Edit-Overlay + Info-Overlay (ⓘ, data-open-overlay) in der Übersicht (Z57)', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z56: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);

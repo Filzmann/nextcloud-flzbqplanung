@@ -141,7 +141,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z11.3 Template: Spalten ab startWeekday ueber die Kurstag-Folge (Default Fr=5)', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 assertTrue(str_contains($tpl, 'foreach ($planerColumns as $col)'), 'Spalten iterieren nicht ueber die Kurstag-Folge $planerColumns');
                 assertTrue(!str_contains($tpl, 'foreach ($planerWeekdays as $wdNum'), 'keine starre Mo-So-Reihenfolge mehr');
                 assertTrue(!str_contains($tpl, '$planerWeekdayOrder'), 'altes zyklisches $planerWeekdayOrder entfernt');
@@ -150,7 +150,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z11.3 Template: zentrale Tageszeiten-Eingabe im Planer-Kopf, keine per-Tag time-Inputs', static function (): void {
-                $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $tpl = (string)flz_bq_template_source();
                 assertTrue(str_contains($tpl, 'data-planer-day-time="start"'), 'zentraler Beginn fehlt');
                 assertTrue(str_contains($tpl, 'data-planer-day-time="end"'), 'zentrales Ende fehlt');
                 assertTrue(!str_contains($tpl, 'data-planer-time="'), 'per-Tag time-Inputs entfernt');

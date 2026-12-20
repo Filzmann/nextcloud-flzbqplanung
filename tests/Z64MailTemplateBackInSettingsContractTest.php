@@ -6,11 +6,11 @@ namespace FlzBqPlanning\Tests;
 
 // Z64: Rückbau/Korrektur zu Z63 — der eigene Tab „Mailvorlagen“ wird entfernt; das Mail-Template
 // lebt wieder im Tab „Einstellungen“, dort als breiter RTE (contenteditable + Toolbar wie die
-// IBF-Kurzbeschreibung, volle Kartenbreite). Speichern unverändert: PUT /api/settings/mail-template
-// mit IbfHtmlSanitizer, AppConfig-Schlüssel mail_template.
+// RTE-Kurzbeschreibung, volle Kartenbreite). Speichern unverändert: PUT /api/settings/mail-template
+// mit AllowlistHtmlSanitizer, AppConfig-Schlüssel mail_template.
 
 TestRunner::test('Z64.1 Kein Mailvorlagen-Tab mehr: Template ohne bq-tab/bq-panel-mailtemplates, PageController ohne mailtemplates', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(!str_contains($template, 'bq-tab-mailtemplates'), 'Z64: Tab-Button bq-tab-mailtemplates darf nicht mehr existieren');
     assertTrue(!str_contains($template, 'bq-panel-mailtemplates'), 'Z64: Panel bq-panel-mailtemplates darf nicht mehr existieren');
     $page = (string)file_get_contents(__DIR__ . '/../lib/Controller/PageController.php');
@@ -20,7 +20,7 @@ TestRunner::test('Z64.1 Kein Mailvorlagen-Tab mehr: Template ohne bq-tab/bq-pane
 });
 
 TestRunner::test('Z64.2 Einstellungen-Panel enthält den breiten RTE mit Toolbar, hidden Input, Platzhalter-Doku und PUT-Endpunkt', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $settingsStart = strpos($template, 'id="bq-panel-settings"');
     assertTrue($settingsStart !== false, 'Z64: Settings-Panel fehlt');
     $nextPanel = strpos($template, '<section id="bq-panel-', $settingsStart + 10);
@@ -28,8 +28,8 @@ TestRunner::test('Z64.2 Einstellungen-Panel enthält den breiten RTE mit Toolbar
     // RTE im Settings-Panel
     assertTrue((bool)preg_match('/data-mail-rte[\s\S]*?contenteditable="true"/', $settings), 'Z64: RTE (data-mail-rte contenteditable) im Einstellungen-Panel fehlt');
     assertTrue(str_contains($settings, 'name="mailTemplate"'), 'Z64: hidden Input name="mailTemplate" im Settings-Panel fehlt');
-    // Toolbar wie IBF-Kurzbeschreibung
-    assertTrue(str_contains($settings, 'bq-ibf-rte-toolbar'), 'Z64: RTE-Toolbar (bq-ibf-rte-toolbar) im Settings-Panel fehlt');
+    // Toolbar wie die Kurzbeschreibung in den Einstellungen
+    assertTrue(str_contains($settings, 'bq-rte-toolbar'), 'Z64: RTE-Toolbar (bq-rte-toolbar) im Settings-Panel fehlt');
     assertTrue(str_contains($settings, 'data-mail-rte-cmd="bold"'), 'Z64: Toolbar-Button data-mail-rte-cmd="bold" fehlt');
     assertTrue(str_contains($settings, 'data-mail-rte-link'), 'Z64: Toolbar-Button data-mail-rte-link fehlt');
     // eigener Save-Endpunkt unverändert
@@ -42,9 +42,9 @@ TestRunner::test('Z64.2 Einstellungen-Panel enthält den breiten RTE mit Toolbar
 
 TestRunner::test('Z64.3 CSS: RTE volle Breite per Klasse — NC-Core setzt div[contenteditable]{width:130px}, Klassen-Regel muss greifen', static function (): void {
     $css = (string)file_get_contents(__DIR__ . '/../css/style.css');
-    assertTrue((bool)preg_match('/\.bq-ibf-rte[\[\{][^}]*width:\s*100%/m', $css), 'Z64: klassenbasierte width:100%-Regel für .bq-ibf-rte fehlt (nur ID-Scope reicht nicht, Z63-RTE war 130px breit)');
-    assertTrue((bool)preg_match('/\.bq-ibf-rte[\[\{][^}]*min-height:/m', $css), 'Z64: .bq-ibf-rte braucht min-height');
-    assertTrue((bool)preg_match('/div\.bq-ibf-rte\[contenteditable="true"\]/', $css), 'Z64: Spezifitaet (0,2,1) gegen NC-Core div[contenteditable]{width:130px} fehlt');
+    assertTrue((bool)preg_match('/\.bq-rte[\[\{][^}]*width:\s*100%/m', $css), 'Z64: klassenbasierte width:100%-Regel für .bq-rte fehlt (nur ID-Scope reicht nicht, Z63-RTE war 130px breit)');
+    assertTrue((bool)preg_match('/\.bq-rte[\[\{][^}]*min-height:/m', $css), 'Z64: .bq-rte braucht min-height');
+    assertTrue((bool)preg_match('/div\.bq-rte\[contenteditable="true"\]/', $css), 'Z64: Spezifitaet (0,2,1) gegen NC-Core div[contenteditable]{width:130px} fehlt');
     assertTrue(str_contains($css, '130px'), 'Z64: Doku-Kommentar zum NC-Core-Override (130px) sollte erhalten bleiben');
 });
 
@@ -57,12 +57,12 @@ TestRunner::test('Z64.4 JS: RTE-Init + Toolbar-Delegation (data-mail-rte-cmd/lin
     assertTrue(str_contains($js, 'execCommand'), 'Z64: execCommand für Toolbar-Befehle fehlt');
 });
 
-TestRunner::test('Z64.5 Serverseitig unverändert: PUT /api/settings/mail-template + IbfHtmlSanitizer + AppConfig mail_template', static function (): void {
+TestRunner::test('Z64.5 Serverseitig unverändert: PUT /api/settings/mail-template + AllowlistHtmlSanitizer + AppConfig mail_template', static function (): void {
     $routes = (string)file_get_contents(__DIR__ . '/../appinfo/routes.php');
     assertTrue((bool)preg_match("#run\\#updateMailTemplate.*?/api/settings/mail-template.*?verb' => 'PUT'#s", $routes), 'Z64: Route PUT /api/settings/mail-template muss erhalten bleiben');
     $run = (string)file_get_contents(__DIR__ . '/../lib/Controller/RunController.php');
     assertTrue(str_contains($run, 'updateMailTemplate'), 'Z64: RunController::updateMailTemplate fehlt');
-    assertTrue(str_contains($run, 'IbfHtmlSanitizer'), 'Z64: Sanitizer (IbfHtmlSanitizer) muss erhalten bleiben');
+    assertTrue(str_contains($run, 'AllowlistHtmlSanitizer'), 'Z64: Sanitizer (AllowlistHtmlSanitizer) muss erhalten bleiben');
     $service = (string)file_get_contents(__DIR__ . '/../lib/Service/PlanningSettingsService.php');
     assertTrue(str_contains($service, 'updateMailTemplate') && str_contains($service, 'getMailTemplate'), 'Z64: PlanningSettingsService update/getMailTemplate fehlen');
     assertTrue((bool)preg_match("/updateMailTemplate[\s\S]*?'mail_template'/", $service), 'Z64: AppConfig-Schlüssel mail_template muss geschrieben werden');

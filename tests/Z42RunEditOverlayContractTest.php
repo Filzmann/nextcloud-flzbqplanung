@@ -12,7 +12,7 @@ namespace FlzBqPlanning\Tests {
     final class Z42RunEditOverlayContractTest {
         public static function register(): void {
             TestRunner::test('Z42.1 Overlays-Container ist NICHT hidden; jedes Run-Overlay traegt eigenes hidden', static function (): void {
-                $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = (string)flz_bq_template_source();
                 assertTrue((bool)preg_match('/<div class="bq-run-overlays">/', $template), 'Container bq-run-overlays fehlt oder ist hidden');
                 assertTrue(!str_contains($template, '<div class="bq-run-overlays" hidden>'), 'Container hidden — Overlays waeren unsichtbar');
                 assertTrue((bool)preg_match('/data-run-overlay="<\?php[\s\S]{0,200}?hidden/', $template), 'Run-Overlays muessen individuell hidden sein');

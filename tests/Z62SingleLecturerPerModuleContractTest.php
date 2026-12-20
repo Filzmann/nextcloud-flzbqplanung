@@ -111,7 +111,7 @@ TestRunner::test('Z62 Controller: ConflictException wird als HTTP 409 gemappt', 
 });
 
 TestRunner::test('Z62 Template: Modul-Zeilen nur bei tatsächlich zugeordneter Dozentin (lecturerId bzw. lead+leadLecturerId bzw. Zuordnung)', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
     $tbody = substr($panel, (int)strpos($panel, '<tbody>'), (int)strpos($panel, '</tbody>') - (int)strpos($panel, '<tbody>'));

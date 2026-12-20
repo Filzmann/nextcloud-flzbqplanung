@@ -1,7 +1,7 @@
 const translate = typeof t === 'function' ? t : (_app, text, params) => Object.entries(params || {}).reduce((s, [k, v]) => s.split('{' + k + '}').join(String(v)), text)
 // Z23: Deutsches Datumsformat tt.mm.jjjj (z. B. 17.12.2026) für alle sichtbaren
 // Datums-Ausgaben. Reine Ziffern-Umstellung (identisch zu de-DE/tt.mm.jjjj,
-// locale-unabhängig). Als guarded global, damit ibf.js (separates Bundle) mitnutzt.
+// locale-unabhängig). Als guarded global, damit andere Bundles mitnutzen.
 globalThis.flzBqFormatDateDe = globalThis.flzBqFormatDateDe || ((iso) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso || ''))
     if (!m) return String(iso || '')
@@ -441,13 +441,13 @@ document.addEventListener('DOMContentLoaded', () => {
         setChipLecturer(chip)
         const edit = document.createElement('button')
         edit.type = 'button'
-        edit.className = 'bq-ibf-icon-btn'
+        edit.className = 'flz-icon-btn bq-icon-btn'
         edit.setAttribute('data-planer-edit', '')
         edit.setAttribute('draggable', 'false') // Z22: Button darf den Block-Drag nicht abfangen
         edit.setAttribute('aria-label', translate('flzbqplanung', 'Modul bearbeiten'))
         edit.title = translate('flzbqplanung', 'Modul bearbeiten')
         const editIcon = document.createElement('span')
-        editIcon.className = 'icon icon-edit'
+        editIcon.className = 'icon icon-rename'
         editIcon.setAttribute('aria-hidden', 'true')
         edit.append(editIcon)
         chip.append(badge, line, edit)
@@ -1096,7 +1096,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!rowEl) return
             await saveAssignment(rowEl)
         })
-        // Z63: RTE im Tab „Mailvorlagen“ — HTML wird in das versteckte Input gespiegelt (wie IBF-Kurzbeschreibung)
+        // Z63: RTE im Tab „Mailvorlagen“ — HTML wird in das versteckte Input gespiegelt 
         for (const rte of Array.from(app.querySelectorAll('[data-mail-rte]') || [])) {
             const form = rte.closest?.('form')
             const hidden = form ? form.querySelector('input[name="mailTemplate"]') : null
@@ -1121,7 +1121,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const plain = overlay && typeof overlay.querySelector === 'function' ? overlay.querySelector('[data-compose-plain]') : null
             rte.addEventListener('input', () => { if (plain) plain.textContent = htmlToPlain(rte.innerHTML) })
         }
-        // Z65: Toolbar des Compose-RTE (Overlay) — wie IBF/Einstellungen
+        // Z65: Toolbar des Compose-RTE (Overlay) — wie die Einstellungen
         app.addEventListener('click', event => {
             const cmdBtn = event.target?.closest?.('[data-compose-rte-cmd]')
             const linkBtn = event.target?.closest?.('[data-compose-rte-link]')
@@ -1154,7 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (rte) rte.hidden = !showHtml
             if (plain) plain.hidden = showHtml
         })
-        // Z64: Toolbar des Mail-RTE im Tab „Einstellungen“ (wie IBF-Kurzbeschreibung) —
+        // Z64: Toolbar des Mail-RTE im Tab „Einstellungen“  —
         // delegiert, damit sie unabhaengig vom aktiven Tab greift.
         app.addEventListener('click', event => {
             const cmdBtn = event.target?.closest?.('[data-mail-rte-cmd]')
@@ -1434,7 +1434,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // (shared.ui.Tabs). Tabs werden nicht dynamisch neu erzeugt (Neuladen der
     // Seite via location.reload()), daher ist keine refresh()-Nachbehandlung noetig.
     new globalThis.OCA.FlzBqPlanning.Shared.ui.Tabs({
-        root: app,
+        root: document,
         tabSelector: '[role="tab"][data-tab-target]',
         onChange: () => bindPersistentHorizontalScroll(),
     })
@@ -1606,12 +1606,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         proposalCell.textContent = `${run.label} · ${formatDateDe(run.startsOn)} bis ${formatDateDe(run.endsOn)}`
                         const editBtn = document.createElement('button')
                         editBtn.type = 'button'
-                        editBtn.className = 'bq-ibf-icon-btn'
+                        editBtn.className = 'flz-icon-btn bq-icon-btn'
                         editBtn.dataset.runEdit = String(run.id)
                         editBtn.setAttribute('aria-label', translate('flzbqplanung', 'Durchlauf bearbeiten'))
                         editBtn.title = translate('flzbqplanung', 'Durchlauf bearbeiten')
                         const icon = document.createElement('span')
-                        icon.className = 'icon icon-edit'
+                        icon.className = 'icon icon-rename'
                         icon.setAttribute('aria-hidden', 'true')
                         editBtn.append(icon)
                         proposalCell.append(document.createElement('br'), editBtn)

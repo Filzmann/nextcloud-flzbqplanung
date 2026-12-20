@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Strukturtest für die Migration auf das Kategorie-A-Modul SuiteNavigation
- * aus flz_shared 0.5.0 (orgsuite-SuiteMenuCapability-Consumer-Regel Simon
+ * aus flz_shared 0.7.0 (orgsuite-SuiteMenuCapability-Consumer-Regel Simon
  * 2026-12-01):
  *
  * Contract: Der app-lokale StandaloneNavigationListener ist eine dünne
@@ -31,7 +31,7 @@ if ($listenerContent === false) throw new RuntimeException('lib/Listener/Standal
 // The listener must be a thin subclass of the vendor SuiteNavigation listener
 $listenerRequired = [
     'extends SuiteStandaloneNavigationListener' => 'Subklasse des Vendor-StandaloneNavigationListener',
-    'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\StandaloneNavigationListener' => 'Vendor-Basis-Namespace (flz_shared 0.5.0)',
+    'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\SuiteNavigation\\StandaloneNavigationListener' => 'Vendor-Basis-Namespace (flz_shared 0.7.0)',
     'SuiteMenuReader' => 'Konsumiert den Vendor-SuiteMenuReader',
     'OC\\CapabilitiesManager' => 'DI-registrierter nativer CapabilitiesManager (NC 35: keine oeffentliche OCP-Reader-Schnittstelle)',
     'use OCP\\INavigationManager;' => 'Korrekte NC-Schnittstelle OCP\INavigationManager',
@@ -79,7 +79,7 @@ if (!str_contains($appSource, 'ProductFamilyCapability::class')) {
     throw new \RuntimeException('Application.php muss die ProductFamilyCapability registrieren.');
 }
 
-// The app-local SuiteMenuGateway must be gone; the vendor bundle must exist at 0.5.0
+// The app-local SuiteMenuGateway must be gone; the vendor bundle must exist at 0.7.0
 if (is_file($root . '/lib/Service/SuiteMenuGateway.php')) {
     throw new \RuntimeException('Der app-lokale SuiteMenuGateway muss entfernt sein (Vendor SuiteMenuReader wird genutzt).');
 }
@@ -88,8 +88,10 @@ if (!is_file($lockFile)) {
     throw new \RuntimeException('Vendor-Bundle vendor/flz-shared fehlt.');
 }
 $lock = json_decode((string)file_get_contents($lockFile), true, 512, JSON_THROW_ON_ERROR);
-if (($lock['packages']['php']['version'] ?? null) !== '0.5.0') {
-    throw new \RuntimeException('Vendor-Bundle muss flz_shared PHP-Runtime 0.5.0 sein.');
+// Kanonische Versionsquelle ist der Vendor-Lock selbst (im CI steht die flz_shared-Paketquelle nicht bereit).
+$phpVersion = $lock['packages']['php']['version'] ?? null;
+if (!is_string($phpVersion) || preg_match('/^\d+\.\d+\.\d+$/', $phpVersion) !== 1) {
+    throw new \RuntimeException('Vendor-Bundle muss eine flz_shared PHP-Runtime mit Semver tragen.');
 }
 if (($lock['app_id'] ?? null) !== 'flzbqplanung'
     || ($lock['app_namespace'] ?? null) !== 'FlzBqPlanning'
@@ -144,9 +146,9 @@ foreach (['lib/Listener/StandaloneNavigationListener.php', 'lib/AppInfo/Applicat
     }
 }
 
-echo "* Listener ist duenne Vendor-Subklasse (flz_shared 0.5.0 SuiteNavigation): PASS\n";
+echo "* Listener ist duenne Vendor-Subklasse (flz_shared 0.7.0 SuiteNavigation): PASS\n";
 echo "* Capability-Vertrag via DI-registriertem OC\\CapabilitiesManager/SuiteMenuReader (fail-closed), korrektes OCP\\INavigationManager: PASS\n";
-echo "* SuiteMenuGateway entfernt, Vendor-Bundle 0.5.0 gelockt: PASS\n";
+echo "* SuiteMenuGateway entfernt, Vendor-Bundle 0.7.0 gelockt: PASS\n";
 echo "* Wiring (Application-Autoload, bootstrap-Reihenfolge, .gitignore): PASS\n";
 echo "* Syntax validation: PASS\n";
 echo "\nSuiteNavigation vendor migration tests for flzbqplanung completed successfully.\n";

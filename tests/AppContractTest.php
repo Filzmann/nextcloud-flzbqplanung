@@ -23,7 +23,7 @@ TestRunner::test('app metadata and route keep the approved identity', static fun
 TestRunner::test('initial page remains centrally protected and documents calendar completeness', static function (): void {
     $root = dirname(__DIR__);
     $controller = (string)file_get_contents($root . '/lib/Controller/PageController.php');
-    $template = (string)file_get_contents($root . '/templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(str_contains($controller, 'use OCP\\AppFramework\\Http\\Attribute\\NoAdminRequired;'));
     assertTrue(str_contains($controller, '#[NoAdminRequired]'));
     assertTrue(str_contains($controller, 'hasAnyAccess'));

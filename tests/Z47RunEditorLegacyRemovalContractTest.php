@@ -16,7 +16,7 @@ $runOverlayRegion = static function (string $tpl): string {
 };
 
 TestRunner::test('Z47a: Run-Overlay ohne Legacy-Modul-Tabelle (bq-table-wrap + reorder-Formulare)', static function () use ($runOverlayRegion): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     $region = $runOverlayRegion($tpl);
     assertTrue(!str_contains($region, '<div class="bq-table-wrap">'), 'Z47: Legacy-Modul-Tabelle (bq-table-wrap) im Run-Overlay noch vorhanden');
     assertTrue(!str_contains($region, '/modules/reorder'), 'Z47: reorder-Formular (Nach oben/unten) im Run-Overlay noch vorhanden');
@@ -24,7 +24,7 @@ TestRunner::test('Z47a: Run-Overlay ohne Legacy-Modul-Tabelle (bq-table-wrap + r
 });
 
 TestRunner::test('Z47b: Run-Overlay ohne gestapelte "Modul bearbeiten"-Karten (bq-module-editor)', static function () use ($runOverlayRegion): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     $region = $runOverlayRegion($tpl);
     assertTrue(!str_contains($region, 'class="bq-module-editor"'), 'Z47: bq-module-editor-Karten noch im Run-Overlay');
     assertTrue(!str_contains($region, "Modul bearbeiten:"), 'Z47: "Modul bearbeiten:"-Ueberschriften noch im Run-Overlay');
@@ -32,7 +32,7 @@ TestRunner::test('Z47b: Run-Overlay ohne gestapelte "Modul bearbeiten"-Karten (b
 });
 
 TestRunner::test('Z47c: Run-Overlay ohne Legacy-"Modul hinzufügen"-Formular (Modulschlüssel) und ohne teaching-requests-Formulare', static function () use ($runOverlayRegion): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     $region = $runOverlayRegion($tpl);
     assertTrue(!str_contains($region, 'name="moduleKey"'), 'Z47: Legacy-Modulschlüssel-Formular noch im Run-Overlay');
     assertTrue(!str_contains($region, 'Modul hinzufügen'), 'Z47: Legacy-"Modul hinzufügen"-Button noch im Run-Overlay');
@@ -41,7 +41,7 @@ TestRunner::test('Z47c: Run-Overlay ohne Legacy-"Modul hinzufügen"-Formular (Mo
 });
 
 TestRunner::test('Z47d: Haupt-PFK-Form in der Kopfzeile des Run-Editors (neben Schliessen), nicht unter dem Planer', static function () use ($runOverlayRegion): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     $region = $runOverlayRegion($tpl);
     // Kopfzeile mit Schliessen-Button + PFK-Form
     assertTrue((bool)preg_match('/class="bq-run-overlay-head"[\\s\\S]{0,2000}?data-close-overlay[\\s\\S]{0,2000}?data-run-lead-form=/', $region)
@@ -58,7 +58,7 @@ TestRunner::test('Z47d: Haupt-PFK-Form in der Kopfzeile des Run-Editors (neben S
 });
 
 TestRunner::test('Z47e: Planer bleibt im Run-Editor (data-run-planer + Planer-Dialog + Edit-Hooks)', static function () use ($runOverlayRegion): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     $region = $runOverlayRegion($tpl);
     assertTrue((bool)preg_match('/data-run-planer="<\\?php/', $region), 'Z47: data-run-planer fehlt im Run-Overlay');
     assertTrue((bool)preg_match('/data-planer-dialog/', $region), 'Z47: Planer-Edit-Dialog fehlt im Run-Overlay');

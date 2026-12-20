@@ -7,7 +7,7 @@ namespace FlzBqPlanning\Tests;
 TestRunner::test('BQ permission mapping lives only in the Nextcloud admin section', static function (): void {
     $root = dirname(__DIR__);
     $admin = (string)file_get_contents($root . '/templates/admin.php');
-    $workspace = (string)file_get_contents($root . '/templates/index.php');
+    $workspace = (string)flz_bq_template_source();
     $settings = (string)file_get_contents($root . '/lib/Settings/Admin.php');
 
     foreach (['planningRoles[]', 'teachingRoles[]', 'publishingRoles[]', 'pfkPoolRoles[]'] as $field) {

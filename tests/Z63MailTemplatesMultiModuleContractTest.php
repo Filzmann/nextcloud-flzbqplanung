@@ -70,7 +70,7 @@ final class Z63MemoryTeachingStore implements \OCA\FlzBqPlanning\Contract\Teachi
 TestRunner::test('Z63/Z64 Rückbau: KEIN Mailvorlagen-Tab mehr — RTE liegt wieder im Settings-Panel (breiter RTE)', static function (): void {
     $page = (string)file_get_contents(__DIR__ . '/../lib/Controller/PageController.php');
     assertTrue(!str_contains($page, "'mailtemplates'"), 'Z64: PageController.activeTab darf „mailtemplates“ nicht mehr erlauben');
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(!str_contains($template, 'bq-tab-mailtemplates'), 'Z64: Tab-Button bq-tab-mailtemplates darf nicht mehr existieren');
     assertTrue(!str_contains($template, 'bq-panel-mailtemplates'), 'Z64: Panel bq-panel-mailtemplates darf nicht mehr existieren');
     // Settings-Panel (Slice bis zum naechsten Panel) enthält den RTE + hidden Input
@@ -81,12 +81,12 @@ TestRunner::test('Z63/Z64 Rückbau: KEIN Mailvorlagen-Tab mehr — RTE liegt wie
     assertTrue(str_contains($settings, 'name="mailTemplate"'), 'Z64: verstecktes Input name="mailTemplate" fehlt im Settings-Panel');
 });
 
-TestRunner::test('Z63.1 Serverseitig: dedizierter Mail-Template-Endpoint (PUT), sanitize via IbfHtmlSanitizer, AppConfig mail_template', static function (): void {
+TestRunner::test('Z63.1 Serverseitig: dedizierter Mail-Template-Endpoint (PUT), sanitize via AllowlistHtmlSanitizer, AppConfig mail_template', static function (): void {
     $routes = (string)file_get_contents(__DIR__ . '/../appinfo/routes.php');
     assertTrue((bool)preg_match("#run\\#updateMailTemplate.*?/api/settings/mail-template.*?verb' => 'PUT'#s", $routes), 'Z63: Route PUT /api/settings/mail-template fehlt');
     $run = (string)file_get_contents(__DIR__ . '/../lib/Controller/RunController.php');
     assertTrue(str_contains($run, 'updateMailTemplate'), 'Z63: RunController::updateMailTemplate fehlt');
-    assertTrue(str_contains($run, 'IbfHtmlSanitizer'), 'Z63: Mail-Template muss serverseitig sanitized werden (IbfHtmlSanitizer)');
+    assertTrue(str_contains($run, 'AllowlistHtmlSanitizer'), 'Z63: Mail-Template muss serverseitig sanitized werden (AllowlistHtmlSanitizer)');
     $service = (string)file_get_contents(__DIR__ . '/../lib/Service/PlanningSettingsService.php');
     assertTrue(str_contains($service, 'updateMailTemplate'), 'Z63: PlanningSettingsService::updateMailTemplate fehlt');
     assertTrue((bool)preg_match("/updateMailTemplate[\s\S]*?'mail_template'/", $service), 'Z63: updateMailTemplate muss AppConfig-Schlüssel mail_template schreiben');
@@ -136,7 +136,7 @@ TestRunner::test('Z63.3 MailTemplateService: Render mit mehreren Modul-Terminen 
 });
 
 TestRunner::test('Z63.3 Template: Compose-Overlay mit editierbarem Mailtext + Checkbox-Mehrfachauswahl in der Zuordnung', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
     // Compose-Overlay (einmalig) mit editierbarem Textfeld + mailto-Button

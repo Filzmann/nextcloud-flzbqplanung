@@ -6,7 +6,7 @@ inhaltliche Planung von Basisqualifizierungen.
 Offene app-lokale Aufgaben stehen in [ROADMAP.md](ROADMAP.md); der geltende
 Produkt- und Architekturvertrag steht in `AGENTS.md` und diesem README.
 
-Er ist über den kanonischen LocalBase-Produktkatalog in die Filzmann Nextcloud Plugins-Navigation
+Er ist über den kanonischen OrgSuite-Produktkatalog in die Filzmann Nextcloud Plugins-Navigation
 eingeordnet. Der aktuelle Entwicklungsstand wird noch nicht in Full-Suite-
 oder Einzelprodukt-Bundles ausgeliefert.
 
@@ -24,7 +24,7 @@ Der erste Planungskern umfasst:
   terminiert werden können; und
 - eine Haupt-PFK mit optionalen abweichenden Dozentinnen je Modul.
 
-Monatliche Vorschläge beziehen den versionierten LocalBase-Jahreskalender für
+Monatliche Vorschläge beziehen den versionierten Jahreskalender von `flz_organization` für
 Schulferien und gesetzliche Feiertage ein. Brückentage werden als
 kommagetrennte ISO-Daten konfiguriert. Ein veralteter Kalenderstand bleibt mit
 sichtbarer Einschränkung nutzbar; bei fehlenden oder inkompatiblen Daten wird
@@ -93,8 +93,7 @@ Organisationszugehörigkeit. Im Nextcloud-Adminbereich werden je Berechtigung
 stabile Rollen-Keys aus dem Organigramm von `flz_organization` gewählt. Standardmäßig ist
 jeweils nur die stellvertretende PDL aktiviert; PDL und PFK können einzeln
 hinzugenommen werden. Die aktuellen Nextcloud-Gruppen werden erst beim Zugriff
-aus dessen öffentlichem V1-Snapshot aufgelöst. LocalBase ist keine zweite
-Organisationsquelle. Fehlende oder ungültige Snapshots,
+aus dessen öffentlichem V1-Snapshot aufgelöst. Fehlende oder ungültige Snapshots,
 fehlende Gruppen und unbekannte Rollen erteilen kein Recht. Die Eignung als
 interne PFK bleibt unabhängig von diesen Aktionsrechten fest an `pfk`
 gebunden. Ein ausschließlich für den internen PFK-Pool berechtigtes Konto

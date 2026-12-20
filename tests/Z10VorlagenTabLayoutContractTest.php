@@ -77,7 +77,7 @@ namespace FlzBqPlanning\Tests {
             });
 
             TestRunner::test('Z10.4 Template: Legacy-Modulformular entfernt, Titelfeld oben, Scroll-Wrapper, Pool als details', static function (): void {
-                $template = file_get_contents(dirname(__DIR__) . '/templates/index.php');
+                $template = flz_bq_template_source();
                 assertTrue(!str_contains($template, 'id="bq-curriculum-template-modules"'), 'Legacy-Modultabelle fehlt noch');
                 assertTrue(!str_contains($template, 'data-add-curriculum-module'), 'Legacy "Modul hinzufügen"-Button fehlt noch');
                 assertTrue(!str_contains($template, 'bq-curriculum-module-template'), 'Legacy <template> fuer Modulzeilen fehlt noch');
@@ -86,7 +86,8 @@ namespace FlzBqPlanning\Tests {
                 $posPlaner = strpos($template, 'data-planer aria-labelledby');
                 assertTrue($posTitle !== false && $posPlaner !== false && $posTitle < $posPlaner, 'Titelfeld muss oberhalb des Planers stehen');
                 assertTrue(str_contains($template, 'bq-planer-scroll'), 'Scroll-Wrapper um die Wochentabelle fehlt');
-                assertTrue(str_contains($template, '<details class="bq-planer-pool"'), 'Pool muss als <details> einklappbar sein');
+                assertTrue((bool)preg_match('/<details class="[^"]*\bbq-planer-pool\b[^"]*"/', $template), 'Pool muss als <details> einklappbar sein');
+                assertTrue((bool)preg_match('/<details class="[^"]*\bflz-details\b[^"]*"/', $template), 'Pool-details traegt die Shared-Basis-Klasse flz-details');
                 assertTrue(str_contains($template, 'data-planer-pool'), 'Pool-Details mit data-planer-pool fehlt');
             });
         }

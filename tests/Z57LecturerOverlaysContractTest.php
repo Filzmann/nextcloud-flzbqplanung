@@ -17,7 +17,7 @@ namespace FlzBqPlanning\Tests;
  */
 
 TestRunner::test('Z57 Template: keine Aufnahme-Karten (.bq-grid) mehr, ein Neu-Button + Neu-Overlay mit PFK/Extern-Umschalter', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     assertTrue($panelStart !== false, 'Z57: Dozentinnen-Panel fehlt');
     $panel = substr($template, $panelStart);
@@ -44,7 +44,7 @@ TestRunner::test('Z57 Template: keine Aufnahme-Karten (.bq-grid) mehr, ein Neu-B
 });
 
 TestRunner::test('Z57 Template: keine Status-Spalte mehr in der Übersicht, stattdessen Bearbeiten-Button + Edit-Overlay pro Zeile', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
 
@@ -69,7 +69,7 @@ TestRunner::test('Z57 Template: keine Status-Spalte mehr in der Übersicht, stat
 });
 
 TestRunner::test('Z57 Template: Info als echtes Overlay (role=dialog) außerhalb der Tabelle, kein Tooltip-Span in der Zelle, kein hidden-Ancestor', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
 
@@ -89,7 +89,7 @@ TestRunner::test('Z57 Template: Info als echtes Overlay (role=dialog) außerhalb
 });
 
 TestRunner::test('Z57 l10n: neue sichtbare Texte sind über Kataloge abgedeckt', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     $panelStart = strpos($template, 'id="bq-panel-lecturers"');
     $panel = substr($template, $panelStart);
     foreach (["'Neu PFK / Extern'", "'Art der Dozentin'", "'Interne PFK'", "'Externe Dozentin'", "'Bearbeiten'", "'Aktiv'", "'Inaktiv'"] as $key) {

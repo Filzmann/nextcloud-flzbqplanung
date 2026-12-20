@@ -11,13 +11,13 @@ use OCA\FlzBqPlanning\Service\LecturerOverviewService;
 // (geplant / angefragt / bestätigt, jeweils mit BQ-Labels).
 
 TestRunner::test('Z53.1: Template — Zuordnungstabelle (bq-lecturer-assignments) ist entfernt', static function (): void {
-    $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(!str_contains($template, 'bq-lecturer-assignments'), 'Z53: Zuordnungstabelle noch im Template');
     assertTrue(!str_contains($template, 'Dozentinnen-Zuordnungen'), 'Z53: Überschrift „Dozentinnen-Zuordnungen“ noch im Template');
 });
 
 TestRunner::test('Z53.2: Template — Dozentinnenpool listet alle Dozentinnen mit Statusspalten Geplant/Angefragt/Bestätigt', static function (): void {
-    $template = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(str_contains($template, "lecturerOverview"), 'Z53: Template erwartet lecturerOverview-Daten');
     assertTrue((bool)preg_match("/\\\$l->t\('Geplant'\)/", $template), 'Z53: Spalte „Geplant“ fehlt');
     assertTrue((bool)preg_match("/\\\$l->t\('Angefragt'\)/", $template), 'Z53: Spalte „Angefragt“ fehlt');

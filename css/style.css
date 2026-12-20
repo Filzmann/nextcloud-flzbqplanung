@@ -4,14 +4,9 @@
     min-height: 0;
 }
 
+/* Shell-Basis (Breite, Hintergrund, Scrolling, Fokus) kommt aus .flz-app-shell (js/shared/app-shell.js). */
 .bq-app {
-    box-sizing: border-box;
-    height: 100%;
-    min-height: 0;
-    overflow-y: auto;
     padding: 32px clamp(16px, 4vw, 48px);
-    background: var(--color-main-background);
-    color: var(--color-main-text);
 }
 
 .bq-hero {
@@ -37,13 +32,18 @@
     gap: 16px;
 }
 
-.bq-card,
 .bq-notice,
 .bq-run {
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius-large);
     padding: 20px;
     background: var(--color-main-background);
+}
+
+/* flz-box (shared base) liefert border/background; app-spezifische Radius/Padding muessen die Base out-specifizieren */
+.flz-box.bq-card {
+    border-radius: var(--border-radius-large);
+    padding: 20px;
 }
 
 .bq-state {
@@ -75,7 +75,6 @@
 }
 
 .bq-access-card > summary {
-    cursor: pointer;
     font-size: 1.25rem;
     font-weight: 700;
 }
@@ -111,32 +110,20 @@
     white-space: nowrap;
 }
 
-.bq-tabs {
-    display: flex;
-    gap: 8px;
+/* Tablist-Basis (flex, gap, border-bottom) kommt aus .flz-tabs; nur app-spezifische Abweichungen bleiben. */
+.bq-app .bq-tabs {
     overflow-x: auto;
     margin-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
 }
 
-.bq-tab {
+.bq-app .bq-tabs .bq-tab {
     flex: 0 0 auto;
-    margin: 0;
     border-radius: var(--border-radius) var(--border-radius) 0 0;
 }
 
-.bq-tab[aria-selected="true"] {
+.bq-app .bq-tabs .bq-tab[aria-selected="true"] {
     background: var(--color-primary-element-light);
     font-weight: 700;
-}
-
-.bq-tab:focus-visible {
-    outline: 2px solid var(--color-primary-element);
-    outline-offset: 2px;
-}
-
-.bq-tab-panel[hidden] {
-    display: none;
 }
 
 .bq-form,
@@ -146,7 +133,8 @@
 }
 
 .bq-inline-form,
-.bq-inline-actions {
+/* flz-buttonset-Basis (inline-flex/8px) wird per .flz-buttonset.bq-inline-actions out-specifiziert */
+.flz-buttonset.bq-inline-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
@@ -242,7 +230,6 @@
 
 .bq-table-wrap {
     max-width: 100%;
-    overflow-x: auto;
     margin: 12px 0;
 }
 
@@ -260,22 +247,11 @@
     display: none;
 }
 
-.bq-table-wrap table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
 .bq-table-wrap th,
 .bq-table-wrap td {
     padding: 8px;
     border-bottom: 1px solid var(--color-border);
     text-align: start;
-}
-
-/* Z58: Dozentinnen-Übersicht — alle Zellen oben ausrichten (mehrzeilige Zuordnungs-Zellen) */
-.bq-lecturers-table th,
-.bq-lecturers-table td {
-    vertical-align: top;
 }
 
 .bq-module-form {
@@ -296,80 +272,7 @@
 }
 .flz-room-title-row,.recr-title-row,.bq-title-row,.data-protection-title-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 
-/* IBF-Stammdatenformular: klar gegliederte semantische Gruppen (fieldset/legend),
-   volle Breite je Gruppe. Bestehende IDs/Labels/data-Attribute unverändert. */
-#bq-ibf-fortbildung-form {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-}
-
-#bq-ibf-fortbildung-form .bq-ibf-group {
-    margin: 0;
-    padding: 0.6em 1em 1em;
-    border: 1px solid var(--color-border-dark, #ccc);
-    border-radius: var(--border-radius, 4px);
-}
-
-#bq-ibf-fortbildung-form .bq-ibf-group legend {
-    font-weight: bold;
-    padding: 0 0.4em;
-}
-
-#bq-ibf-fortbildung-form .bq-ibf-field-full {
-    grid-column: 1 / -1;
-}
-
-#bq-ibf-fortbildung-form .bq-ibf-group p {
-    margin: 0 0 0.6em;
-}
-
-#bq-ibf-fortbildung-form .bq-ibf-group p:last-child {
-    margin-bottom: 0;
-}
-
-/* Rahmendaten: kompakte Zeile schmaler Felder, gleiche Höhe */
-.bq-ibf-rahmendaten {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 0 1em;
-    align-items: end;
-}
-
-.bq-ibf-rahmendaten p {
-    margin: 0;
-}
-
-.bq-ibf-sichtbar label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-}
-
-/* Terminblöcke: volle Breite, jeder Block EINE Zeile (Datum | Beginn | Ende | Entfernen) */
-.bq-ibf-termin-row {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0.5em;
-    align-items: flex-end;
-    margin-bottom: 0.5em;
-}
-
-.bq-ibf-termin-row label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3em;
-    margin: 0;
-}
-
-.bq-ibf-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5em;
-}
-
-.bq-ibf-rte-toolbar {
+.bq-rte-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25em;
@@ -379,7 +282,7 @@
 /* Z64: NC-Core (server.css) setzt div[contenteditable="true"] { width: 130px } —
    Spezifität (0,1,1) schlägt reine Klasse (0,1,0). Deshalb Regel für ALLE RTEs mit
    hoeherer Spezifitaet (0,2,1) (Z63-RTE im eigenen Tab war dadurch nur 130px breit). */
-div.bq-ibf-rte[contenteditable="true"] {
+div.bq-rte[contenteditable="true"] {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -395,79 +298,26 @@ div.bq-ibf-rte[contenteditable="true"] {
     grid-column: 1 / -1;
 }
 
-.bq-ibf-rte:focus-visible,
-.bq-ibf-rte-toolbar button:focus-visible,
-.bq-ibf-termin-row button:focus-visible,
-.bq-ibf-termin-row input:focus-visible {
+.bq-rte:focus-visible,
+.bq-rte-toolbar button:focus-visible {
     outline: 3px solid var(--color-primary, #2271b1);
     outline-offset: 1px;
 }
 
-@media (max-width: 700px) {
-    .bq-ibf-rahmendaten {
-        grid-template-columns: 1fr;
-    }
-
-    .bq-ibf-termin-row {
-        flex-wrap: wrap;
-    }
-}
-
-/* IBF-Tab: Ansichts-Umschaltung (Übersicht/Formular/Teilnehmerverwaltung/Anmeldungen) */
-.bq-ibf-topnav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5em;
-}
-
-#bq-panel-ibf section[data-ibf-view-panel][hidden] {
-    display: none;
-}
-
-#bq-panel-ibf tr[hidden] {
-    display: none;
-}
-
-/* IBF-Übersicht: platzsparende Icon-Buttons (Bedeutung per aria-label/title, nicht nur Farbe) */
-.bq-ibf-actions-cell {
-    white-space: nowrap;
-}
-
-.bq-ibf-icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+/* Basis (display/align/justify/padding/cursor, focus-visible, danger-hover)
+   kommt aus flz_shared browser 0.7.0 (.flz-icon-btn / .flz-icon-btn--danger). */
+.flz-icon-btn.bq-icon-btn {
     width: 34px;
     height: 34px;
     margin-right: 4px;
-    padding: 0;
     border: 1px solid transparent;
     border-radius: var(--border-radius, 4px);
     background: transparent;
-    cursor: pointer;
 }
 
-.bq-ibf-icon-btn:hover {
+.bq-icon-btn:hover {
     border-color: var(--color-border-dark, #ccc);
     background: var(--color-background-hover, #f5f5f5);
-}
-
-.bq-ibf-icon-btn:focus-visible {
-    outline: 3px solid var(--color-primary, #2271b1);
-    outline-offset: 1px;
-}
-
-.bq-ibf-icon-btn-danger:hover {
-    background: var(--color-error-background, #f9e5e5);
-}
-
-/* Archiv-Markierung in der Anmeldungs-Gesamtübersicht (nach Soft-Delete) */
-.bq-ibf-anmeldung-archived {
-    opacity: 0.65;
-}
-.bq-ibf-anmeldung-archived td:first-child {
-    font-style: italic;
 }
 
 /* Vorlagen-Planer: Wochenansicht + Modul-Pool (Drag & Drop + Tastatur) */
@@ -550,7 +400,6 @@ div.bq-ibf-rte[contenteditable="true"] {
     white-space: nowrap;
 }
 .bq-planer-pool > summary {
-    cursor: pointer;
     list-style: none;
     padding: 2px 0;
     border-radius: 4px;
@@ -880,7 +729,7 @@ div.bq-ibf-rte[contenteditable="true"] {
     width: 10px;
     height: 10px;
 }
-.bq-planer-block .bq-ibf-icon-btn {
+.bq-planer-block .bq-icon-btn {
     width: 22px;
     height: 22px;
     min-height: 0; /* NC-Core setzt min-height auf <button> — Icon-Button im Block bleibt schmal */
@@ -943,16 +792,6 @@ div.bq-ibf-rte[contenteditable="true"] {
     background: var(--color-main-background, #fff);
 }
 
-/* IBF: Kategorie-Chip mit Farbe in der Übersicht (Bedeutung nicht nur Farbe) */
-.bq-ibf-kat-chip {
-    display: inline-block;
-    padding: 1px 8px;
-    border-radius: 10px;
-    border: 1px solid var(--color-border-dark, #ccc);
-    font-size: 0.85em;
-    color: var(--color-main-text, #222);
-    background: var(--color-background-hover, #f5f5f5);
-}
 
 /* Vorlagen-Planer: BQ-Spanne markieren, Sonntag dünn/abgesetzt (kein Drop-Ziel) */
 .bq-planer-day-span {

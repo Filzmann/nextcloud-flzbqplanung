@@ -8,7 +8,7 @@ use DomainException;
 use OCA\FlzBqPlanning\Service\TeachingService;
 
 TestRunner::test('Z45.4a: Run-Editor-Template hat Haupt-PFK-Form mit preselektiertem leadLecturerId', static function (): void {
-    $tpl = (string)file_get_contents(dirname(__DIR__) . '/templates/index.php');
+    $tpl = (string)flz_bq_template_source();
     assertTrue((bool)preg_match('/data-run-lead-form="<\?php p\(\(string\)\$run\[.id.\]\); \?>"/', $tpl), 'Z45.4: Form data-run-lead-form fehlt');
     assertTrue((bool)preg_match('/data-run-lead-select="<\?php/', $tpl), 'Z45.4: Select data-run-lead-select fehlt');
     assertTrue((bool)preg_match('/\$run\[.leadLecturerId.\] \?\? 0\) === \(int\)\$lecturer\[.id.\]\)\: \?> selected/', $tpl), 'Z45.4: Option des aktuellen leadLecturerId muss selected sein');

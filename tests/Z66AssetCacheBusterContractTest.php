@@ -10,7 +10,7 @@ namespace FlzBqPlanning\Tests;
 // URL (?v=<filemtime>), damit jede Aenderung an den Assets den Browser-Cache bricht.
 
 TestRunner::test('Z66.1 Template: main.js wird mit Cache-Buster (?v=) geladen, nicht nacktes script()', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     // nacktes script(Application::APP_ID, 'main') ohne Version darf nicht mehr vorkommen
     assertTrue(!str_contains($template, "script(Application::APP_ID, 'main')"), 'Z66: script(Application::APP_ID, \'main\') ohne Cache-Buster ist die Regression — versioniertes Script-Tag noetig');
     // versioniertes Script-Tag: linkTo(APP_ID, 'js/main.js') . '?v=' . filemtime
@@ -18,7 +18,7 @@ TestRunner::test('Z66.1 Template: main.js wird mit Cache-Buster (?v=) geladen, n
 });
 
 TestRunner::test('Z66.2 Template: style.css wird mit Cache-Buster (?v=) geladen', static function (): void {
-    $template = (string)file_get_contents(__DIR__ . '/../templates/index.php');
+    $template = (string)flz_bq_template_source();
     assertTrue(!str_contains($template, "style(Application::APP_ID, 'style')"), 'Z66: style(Application::APP_ID, \'style\') ohne Cache-Buster muss durch versioniertes link-Tag ersetzt werden');
     assertTrue((bool)preg_match("#<link[\\s\\S]{0,300}?link_to\\(Application::APP_ID, 'css/style\\.css'\\)\\s*\\.\\s*'\\?v='#", $template), 'Z66: <link rel="stylesheet" href="...css/style.css?v=<filemtime>"> fehlt im Template');
 });
