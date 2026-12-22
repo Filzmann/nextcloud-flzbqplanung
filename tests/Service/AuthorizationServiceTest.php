@@ -93,6 +93,37 @@ namespace FlzBqPlanning\Tests {
         return new OrganizationRolePolicy($source, $groups);
     }
 
+    TestRunner::test('OrgSuite prüft das Zielkonto unabhängig von der Sitzung', static function (): void {
+        $l10n = new class implements \OCP\IL10N
+        {
+            public function t(string $text, array $parameters = []): string
+            {
+                return $text;
+            }
+        };
+        $groups = new AuthorizationGroups(['planner' => ['flz-StvPDL']], ['admin'], ['flz-StvPDL']);
+        $session = new AuthorizationSession(new AuthorizationUser('admin'));
+        $config = new AuthorizationConfig();
+        $authorization = new AuthorizationService($session, $groups, $config, new AuthorizationGrants(['admin']), authorizationRolePolicy($groups));
+        $manager = new class implements \OCA\FlzBqPlanning\Vendor\Filzmann\Shared\AdminAccess\TemporaryAdminAccessManagerPolicy
+        {
+            public function canManageGrants(string $uid): bool
+            {
+                return $uid === 'dpo';
+            }
+        };
+        $preview = new \OCA\FlzBqPlanning\Service\SuiteViewProvider($authorization, $manager, $l10n);
+        assertSame(false, $preview->view(new AuthorizationUser('other'), true)['visible']);
+        assertSame([], $preview->view(new AuthorizationUser('planner'), false)['sections']);
+        $view = $preview->view(new AuthorizationUser('planner'), true);
+        assertSame(['Durchläufe', 'Vorlagen', 'Dozentinnen'], array_column($view['sections'], 'label'));
+        assertSame(false, $view['complete']);
+        assertSame(['Zeitlich begrenzter Admin-Vollzugriff'], array_column($preview->view(new AuthorizationUser('dpo'), true)['sections'], 'label'));
+        assertSame('Einstellungen', $preview->view($session->user, true)['sections'][3]['label']);
+        assertSame('admin', $session->user->getUID());
+        assertSame(0, $config->writes);
+    });
+
     TestRunner::test('authorization denies anonymous and unassigned users by default', static function (): void {
         $config = new AuthorizationConfig();
         $groups = new AuthorizationGroups();

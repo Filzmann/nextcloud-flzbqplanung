@@ -1,4 +1,9 @@
 OC.L10N.register("flzbqplanung", {
+    "Durchlauf anlegen": "Durchlauf anlegen",
+    "Durchläufe": "Durchläufe",
+    "Dozentinnen": "Dozentinnen",
+    "Einstellungen": "Einstellungen",
+    "Planungsregeln": "Planungsregeln",
     "Telefonnummer": "Telefonnummer",
     "Telefon": "Telefon",
     "Info": "Info",

@@ -1,5 +1,10 @@
 {
     "translations": {
+        "Durchlauf anlegen": "Create course",
+        "Durchläufe": "Courses",
+        "Dozentinnen": "Lecturers",
+        "Einstellungen": "Settings",
+        "Planungsregeln": "Planning rules",
         " Die Stellvertretende Pflegedienstleitung erhält alle vier Berechtigungen. Pflegedienstleitung und Pflegefachkräfte können je Berechtigung zusätzlich ausgewählt werden. Keine der Rollen erhält automatisch eine andere Berechtigung.": " The deputy head of nursing receives all four permissions. Head of nursing and nursing staff can additionally be selected per permission. None of the roles automatically receives another permission.",
         "%1$s: %2$s": "%1$s: %2$s",
         "%s Module": "%s modules",

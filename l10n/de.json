@@ -1,5 +1,10 @@
 {
     "translations": {
+        "Durchlauf anlegen": "Durchlauf anlegen",
+        "Durchläufe": "Durchläufe",
+        "Dozentinnen": "Dozentinnen",
+        "Einstellungen": "Einstellungen",
+        "Planungsregeln": "Planungsregeln",
         " Die Stellvertretende Pflegedienstleitung erhält alle vier Berechtigungen. Pflegedienstleitung und Pflegefachkräfte können je Berechtigung zusätzlich ausgewählt werden. Keine der Rollen erhält automatisch eine andere Berechtigung.": " Die Stellvertretende Pflegedienstleitung erhält alle vier Berechtigungen. Pflegedienstleitung und Pflegefachkräfte können je Berechtigung zusätzlich ausgewählt werden. Keine der Rollen erhält automatisch eine andere Berechtigung.",
         "%1$s: %2$s": "%1$s: %2$s",
         "%s Module": "%s Module",

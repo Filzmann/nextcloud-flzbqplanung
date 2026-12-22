@@ -1,4 +1,9 @@
 OC.L10N.register("flzbqplanung", {
+    "Durchlauf anlegen": "Create course",
+    "Durchläufe": "Courses",
+    "Dozentinnen": "Lecturers",
+    "Einstellungen": "Settings",
+    "Planungsregeln": "Planning rules",
     "Telefonnummer": "Phone number",
     "Telefon": "Phone",
     "Info": "Info",
