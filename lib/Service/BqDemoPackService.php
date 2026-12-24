@@ -12,7 +12,7 @@ use OCP\IAppConfig;
 
 /**
  * Zweck: Installiert die synthetischen Demo-BQ-Durchläufe des Demokontos
- * flz-demo-bq-planung (Gruppe flz-demo-bq) und räumt sie vollständig wieder auf.
+ * flz-demo-bq-planung (Gruppe Buero) und räumt sie vollständig wieder auf.
  * Vertrag: Bestehende fremde Konten und schreibgeschützte Gruppen werden vom
  * Provisioning-Preflight vor jeder Änderung abgewiesen.
  * Demo-Content-Vertrag V1 (DC-01): install()/cleanup() wirken ausschließlich auf
@@ -25,7 +25,8 @@ use OCP\IAppConfig;
  */
 final class BqDemoPackService implements DemoContentPackInterface {
     public const PACK_ID = 'flzbqplanung-demo';
-    public const DEMO_GROUP = 'flz-demo-bq';
+    // Reale Rollengruppe statt Demo-Gruppe, damit sie produktiv weiterverwendet wird.
+    public const DEMO_GROUP = 'Buero';
     public const DEMO_UID = 'flz-demo-bq-planung';
     private const ACTIVE_KEY = 'demo_content_active';
 

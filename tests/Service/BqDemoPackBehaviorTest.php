@@ -177,8 +177,8 @@ namespace FlzBqPlanning\Tests {
         assertTrue($config->getValueBool('flzbqplanung', 'demo_content_active', false), 'setActive setzt den app-eigenen AppConfig-Status');
 
         assertTrue($users->get('flz-demo-bq-planung') !== null, 'Demokonto flz-demo-bq-planung fehlt');
-        assertTrue($groups->get('flz-demo-bq') === null, 'Demo-Gruppe flz-demo-bq darf nicht automatisch angelegt werden');
-        assertTrue(in_array('flz-demo-bq', $result['accounts']['proposedGroups'] ?? [], true), 'Demo-Gruppe flz-demo-bq muss als Neuanlage-Vorschlag gemeldet werden');
+        assertTrue($groups->get('Buero') === null, 'Demo-Gruppe Buero darf nicht automatisch angelegt werden');
+        assertTrue(in_array('Buero', $result['accounts']['proposedGroups'] ?? [], true), 'Demo-Gruppe Buero muss als Neuanlage-Vorschlag gemeldet werden');
 
         $runs = $db->rows['flz_bq_runs'] ?? [];
         assertSame(2, count($runs), 'Es duerfen nur app-eigene Demo-Runs existieren');
