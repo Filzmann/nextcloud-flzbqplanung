@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OCA\FlzBqPlanning\AppInfo;
 
+use OCA\FlzBqPlanning\Listener\SuiteViewListener;
+use OCA\OrgSuite\PublicApi\V1\RegisterSuiteViewProvidersEvent;
 use OCA\FlzBqPlanning\Listener\ApplicationHiredListener;
 use OCA\FlzBqPlanning\Listener\DemoContentStateChangedListener;
 use OCA\FlzBqPlanning\Listener\StandaloneNavigationListener;
@@ -66,6 +68,7 @@ final class Application extends App implements IBootstrap
 
     public function register(IRegistrationContext $context): void
     {
+        $context->registerEventListener(RegisterSuiteViewProvidersEvent::class, SuiteViewListener::class);
         $context->registerCapability(\OCA\FlzBqPlanning\Capability\ProductFamilyCapability::class);
         $context->registerEventListener(LoadAdditionalEntriesEvent::class, StandaloneNavigationListener::class);
 

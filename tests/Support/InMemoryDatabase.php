@@ -110,7 +110,17 @@ final class InMemoryDatabase implements IDBConnection {
 
     /** CI-Cov: Roh-SQL-Zugriff (z. B. information_schema-Checks in Migrationen) — leeres Ergebnis. */
     public function executeQuery(string $sql = '', array $params = []): InMemoryResult {
+        $this->queries[] = $sql;
         return new InMemoryResult([]);
+    }
+
+    /** CI-Cov: Plattform-Double — Vorgabe via $platform, Default Nicht-MySQL (MySQL-Migrationen no-oppen). */
+    public ?object $platform = null;
+    /** @var list<string> aufgezeichnete Roh-SQL-Queries */
+    public array $queries = [];
+
+    public function getDatabasePlatform(): object {
+        return $this->platform ?? new \stdClass();
     }
 
     public function executeStatement(string $sql = '', array $params = []): int {

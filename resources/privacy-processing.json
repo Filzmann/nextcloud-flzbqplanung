@@ -48,8 +48,17 @@
       "Kleiner optionaler versionierter Vertrag",
       "Keine Bewerbungsakte oder Teilnehmerkopie"
      ]
-    }
-   ],
+    },
+      {
+       "category": "OrgSuite für Navigation und berechtigte Kontovorschau",
+       "allowed_disclosures": [
+        "Nur Sichtbarkeit, Prüfumfang und statische Bezeichnungen sichtbarer Bereiche und Bedienelemente"
+       ],
+       "conditions": [
+        "OrgSuite prüft den Zugriff gemäß orgsuite/suite_access_preview. Die App prüft für das Zielkonto: BQ-Fähigkeiten und Berechtigung zur Freigabeverwaltung."
+       ]
+      }
+     ],
    "data_sources": [
     "Eingaben berechtigter BQ-Planungsverantwortlicher",
     "App-eigene Tabellen flz_bq_templates, flz_bq_template_modules, flz_bq_runs und flz_bq_modules",
@@ -117,7 +126,8 @@
     "Deny-by-default und getrennte Fähigkeiten",
     "Optimistische Versionierung",
     "Fehlende Kalenderabdeckung erzeugt keinen automatischen Vorschlag",
-    "Keine Bewerbungs- oder Teilnehmerkopie"
+    "Keine Bewerbungs- oder Teilnehmerkopie",
+    "Die Sichtprüfung für orgsuite/suite_access_preview verarbeitet die Zielkennung nur während der Anfrage. Sie gibt keine Fachdaten aus, wechselt keine Sitzung und führt keine Fachaktion aus."
    ],
    "systems": [
     "Nextcloud",

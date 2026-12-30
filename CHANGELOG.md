@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Capability-Brücke (2026-12-29): Neue Konstantenklasse `lib/Permission/BqCapability.php` verknüpft die Runtime-Capabilities der `AuthorizationService` (`planning`, `teaching`, `publishing`, `pfkPool`) über `RUNTIME_KEY_MAP` mit genau den Matrix-Keys (`bq.*`), die `BqPermissionProvider` projiziert; Settings- und Admin-Access-Keys kommen ebenfalls aus der Konstantenklasse. Vertragstest `tests/Z68BqCapabilityContractTest.php` sichert die vollständige Abdeckung beider Richtungen. PHP- und JS-Suite grün.
+
+- - Graduelle Berechtigungen (2026-12-29, Simon): Admin-Vollzugriff aufgeteilt — `bq.admin_access.manage` (Freigaben erteilen/widerrufen) und `bq.admin_access.read` (Historie lesen). Test: PermissionProviderTest, PHP-Suite grün.
+
 - info.xml: Marketing-Positionierung (DSGVO/Self-Hosted/AGPL, Filzmann-Brand) in summary/description; website/bugs-URL ergaenzt; l10n-Kataloge synchronisiert.
 - Browser-Bundle `js/shared` auf `flz_shared` 0.4.0 neu gebaut (inkl. `tabs.js`, Lock-Version 0.4.0). Die Tab-Logik in `js/main.js` nutzt statt lokaler Handler `shared.ui.Tabs` (`root` = App-Wurzel, `tabSelector` = `[role="tab"][data-tab-target]`, `onChange` aktualiert die horizontale Scroll-Proxy); `templates/index.php` lädt `shared/tabs` vor `main.js`. Verhalten (Klick, ArrowLeft/Right/Home/End, `aria-selected`, Roving-Tabindex, Panel-Umschaltung über `aria-controls`) unverändert. Tote Admin-Grant-Warnungs-CSS-Blöcke mit Fremdpräfixen (`flz-room-`/`recr-`/`data-protection-admin-grant-warning` inkl. `summary`/`__details`) aus `css/style.css` entfernt. Vertragstests auf Bundle 0.4.0/Dateiliste/`tabs.js` angepasst (`tests/run-js.mjs`, `tests/shared-bundle-runtime-smoke.mjs`); `php tests/run.php` und `node tests/run-js.mjs` grün.
 

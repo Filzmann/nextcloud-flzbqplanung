@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace OCA\FlzBqPlanning\Service;
 
 use DomainException;
-use JsonException;
 use OCA\FlzBqPlanning\AppInfo\Application;
 use OCP\IAppConfig;
+use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Permission\V1\StoredRoleList;
 
 final class RoleSettingsService {
     public const CONFIG_KEYS = [
@@ -150,24 +150,7 @@ final class RoleSettingsService {
 
     /** @return list<string> */
     public static function decodeRoles(string $stored): array {
-        try {
-            $decoded = json_decode($stored, true, 8, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return [];
-        }
-        if (!is_array($decoded) || !array_is_list($decoded)) {
-            return [];
-        }
-        $roles = [];
-        foreach ($decoded as $roleKey) {
-            if (!is_string($roleKey) || !in_array($roleKey, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS, true)) {
-                return [];
-            }
-            $roles[$roleKey] = true;
-        }
-        $result = array_keys($roles);
-        usort($result, static fn(string $left, string $right): int => array_search($left, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS, true) <=> array_search($right, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS, true));
-        return $result;
+        return StoredRoleList::decode($stored, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS);
     }
 
     public static function defaultStoredRoles(): string {
@@ -175,24 +158,11 @@ final class RoleSettingsService {
     }
 
     private static function isValidStoredRoles(string $stored): bool {
-        try {
-            $decoded = json_decode($stored, true, 8, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return false;
-        }
-        if (!is_array($decoded) || !array_is_list($decoded)) {
-            return false;
-        }
-        foreach ($decoded as $roleKey) {
-            if (!is_string($roleKey) || !in_array($roleKey, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS, true)) {
-                return false;
-            }
-        }
-        return true;
+        return StoredRoleList::isValid($stored, OrganizationRolePolicy::ASSIGNABLE_ROLE_KEYS);
     }
 
     /** @param list<string> $roles */
     private static function encodeRoles(array $roles): string {
-        return json_encode(array_values($roles), JSON_THROW_ON_ERROR);
+        return StoredRoleList::encode($roles);
     }
 }

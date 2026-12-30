@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace Doctrine\DBAL\Platforms {
+    if (!class_exists(MySQLPlatform::class)) {
+        class MySQLPlatform {}
+    }
+}
+
 namespace OCP\DB {
     if (!interface_exists(ISchemaWrapper::class)) {
         interface ISchemaWrapper {
@@ -198,6 +204,8 @@ namespace FlzBqPlanning\Tests {
         $schemaClosure = static fn (): CiMigrationSchema => $schema;
         $output = new CiMigrationOutput();
         $db = new InMemoryDatabase();
+        // MySQL-Plattform, damit MySQL-spezifische Migrationspfade (z. B. Version000024) durchlaufen
+        $db->platform = new \Doctrine\DBAL\Platforms\MySQLPlatform();
 
         // OCP\Server-Fake fuer Migrationen, die zur Laufzeit Server::get() nutzen
         // (Version000015: information_schema-Exists-Check -> 0 = Tabelle fehlt).
@@ -268,5 +276,21 @@ namespace FlzBqPlanning\Tests {
         assertTrue(!$schema->hasTable('flz_bq_ibf_sync_state'), 'E1: flz_bq_ibf_sync_state muss gedroppt sein');
         assertTrue($schema->getTable('flz_bq_runs')->hasColumn('template_assigned'), 'CI-Cov: Z43 template_assigned fehlt');
         assertTrue($schema->getTable('flz_bq_modules')->hasColumn('color'), 'CI-Cov: Z43 color-Spalte fehlt');
+    });
+
+    TestRunner::test('Version000024 ist auf Nicht-MySQL-Plattformen ein No-Op (kein information_schema-Zugriff)', static function (): void {
+        require_once dirname(__DIR__) . '/lib/Migration/Version000024Date202612230001.php';
+        $class = 'OCA\\FlzBqPlanning\\Migration\\Version000024Date202612230001';
+        $db = new InMemoryDatabase();
+        $db->platform = new \stdClass();
+        $migration = new $class($db);
+        $migration->changeSchema(new CiMigrationOutput(), static fn (): CiMigrationSchema => new CiMigrationSchema(), []);
+        assertSame([], $db->queries, 'Auf Nicht-MySQL darf Version000024 kein SQL ausführen');
+
+        $dbMysql = new InMemoryDatabase();
+        $dbMysql->platform = new \Doctrine\DBAL\Platforms\MySQLPlatform();
+        $migrationMysql = new $class($dbMysql);
+        $migrationMysql->changeSchema(new CiMigrationOutput(), static fn (): CiMigrationSchema => new CiMigrationSchema(), []);
+        assertTrue(count($dbMysql->queries) > 0, 'Auf MySQL prüft Version000024 den Index per information_schema');
     });
 }

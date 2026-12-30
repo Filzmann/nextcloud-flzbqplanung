@@ -10,7 +10,7 @@ const CONFIG = {
     rootSelector: 'div.bq-title-row',
     headingParts: ['BQ-Planer', 'BQ planner'],
     navigateTo: null,
-    expectStatus: 403,
+    expectStatus: 200,
 };
 
 export async function run(api) {

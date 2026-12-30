@@ -1,5 +1,10 @@
 {
     "translations": {
+        "Durchlauf anlegen": "Create course",
+        "Durchläufe": "Courses",
+        "Dozentinnen": "Lecturers",
+        "Einstellungen": "Settings",
+        "Planungsregeln": "Planning rules",
         " Die Stellvertretende Pflegedienstleitung erhält alle vier Berechtigungen. Pflegedienstleitung und Pflegefachkräfte können je Berechtigung zusätzlich ausgewählt werden. Keine der Rollen erhält automatisch eine andere Berechtigung.": " The deputy head of nursing receives all four permissions. Head of nursing and nursing staff can additionally be selected per permission. None of the roles automatically receives another permission.",
         "%1$s: %2$s": "%1$s: %2$s",
         "%s Module": "%s modules",
@@ -90,7 +95,7 @@
         "Das Modul konnte nicht gelöscht werden.": "The module could not be deleted.",
         "Das Modul konnte nicht gespeichert werden.": "The module could not be saved.",
         "Das Modul wurde nicht gefunden.": "The module was not found.",
-        "Das Pack legt zwei synthetische Demo-BQ-Durchläufe mit Terminen und Modulen an und provisioniert das Demokonto flz-demo-bq-planung in der Demo-Gruppe flz-demo-bq. Es wird ausschließlich nach dieser Bestätigung installiert.": "The pack creates two synthetic demo BQ runs with dates and modules and provisions the demo account flz-demo-bq-planung in the demo group flz-demo-bq. It is installed only after this confirmation.",
+        "Das Pack legt zwei synthetische Demo-BQ-Durchläufe mit Terminen und Modulen an und provisioniert das Demokonto flz-demo-bq-planung in der Demo-Gruppe Buero. Es wird ausschließlich nach dieser Bestätigung installiert.": "The pack creates two synthetic demo BQ runs with dates and modules and provisions the demo account flz-demo-bq-planung in the demo group Buero. It is installed only after this confirmation.",
         "Das Planungsjahr liegt außerhalb des zulässigen Bereichs.": "The planning year is outside the allowed range.",
         "Das Tagesende muss nach dem Tagesbeginn liegen.": "The day end must be after the day start.",
         "Das Vorlagenmodul wurde nicht gefunden.": "The template module was not found.",

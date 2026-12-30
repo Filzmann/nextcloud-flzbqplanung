@@ -78,6 +78,7 @@ namespace FlzBqPlanning\Tests {
             assertSame(['nextcloud-admin', 'app-admin-grant'], array_map(static fn($condition): string => $condition->operator, $nativeRule->condition->children));
         }
         assertSame(['Datenschutzbeauftragte'], $groupIds($byPermission['bq.admin_access.manage']));
+        assertSame(['Datenschutzbeauftragte'], $groupIds($byPermission['bq.admin_access.read']));
         assertTrue(!isset($byPermission['bq.attendance.manage']), 'The reserved attendance role must grant no current capability');
 
         $event = new RegisterPermissionProvidersEvent();

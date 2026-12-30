@@ -36,12 +36,15 @@ final class AuthorizationService {
 
     public function isAdmin(): bool {
         try {
-            $uid = $this->actorUid();
-            return $this->groups->isAdmin($uid)
-                && ($this->temporaryAdminAccess?->hasActiveGrant($uid) ?? false);
+            return $this->isAdminFor($this->actorUid());
         } catch (AccessDeniedException) {
             return false;
         }
+    }
+
+    private function isAdminFor(string $uid): bool {
+        return $uid !== '' && $this->groups->isAdmin($uid)
+            && ($this->temporaryAdminAccess?->hasActiveGrant($uid) ?? false);
     }
 
     public function can(string $capability): bool {
@@ -56,7 +59,11 @@ final class AuthorizationService {
         } catch (AccessDeniedException) {
             return false;
         }
-        if ($this->groups->isAdmin($uid) && ($this->temporaryAdminAccess?->hasActiveGrant($uid) ?? false)) {
+        return $this->canFor($uid, $capability);
+    }
+
+    private function canFor(string $uid, string $capability): bool {
+        if ($this->isAdminFor($uid)) {
             return true;
         }
         if ($this->organizationRoles === null) {
@@ -92,12 +99,17 @@ final class AuthorizationService {
 
     /** @return array{admin:bool,planning:bool,teaching:bool,publishing:bool,pfkPool:bool} */
     public function capabilities(): array {
+        return $this->capabilitiesFor(trim((string)$this->session->getUser()?->getUID()));
+    }
+
+    /** @return array{admin:bool,planning:bool,teaching:bool,publishing:bool,pfkPool:bool} */
+    public function capabilitiesFor(string $uid): array {
         return [
-            'admin' => $this->isAdmin(),
-            'planning' => $this->can(self::PLANNING),
-            'teaching' => $this->can(self::TEACHING),
-            'publishing' => $this->can(self::PUBLISHING),
-            'pfkPool' => $this->can(self::PFK_POOL),
+            'admin' => $this->isAdminFor($uid),
+            'planning' => $uid !== '' && $this->canFor($uid, self::PLANNING),
+            'teaching' => $uid !== '' && $this->canFor($uid, self::TEACHING),
+            'publishing' => $uid !== '' && $this->canFor($uid, self::PUBLISHING),
+            'pfkPool' => $uid !== '' && $this->canFor($uid, self::PFK_POOL),
         ];
     }
 
