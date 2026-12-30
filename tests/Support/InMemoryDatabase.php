@@ -113,6 +113,11 @@ final class InMemoryDatabase implements IDBConnection {
         return new InMemoryResult([]);
     }
 
+    /** CI-Cov: Nicht-MySQL-Plattform — MySQL-spezifische Migrationen (z. B. Version000024) no-oppen. */
+    public function getDatabasePlatform(): object {
+        return new \stdClass();
+    }
+
     public function executeStatement(string $sql = '', array $params = []): int {
         return 0;
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\FlzBqPlanning\Migration;
 
-use OCP\DB\QueryBuilder\IQueryBuilder;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -15,6 +15,10 @@ use OCP\Migration\SimpleMigrationStep;
  * Schema kennt ihn nicht, daher meldet occ db:schema:check „unexpected index".
  * Diese Migration droppt den Index idempotent. Die historischen Migrationen
  * bleiben unverändert (Archiv-Historie).
+ *
+ * Der Index kann nur auf MySQL/MariaDB existieren (raw SQL in Version000022);
+ * auf anderen Plattformen (z. B. SQLite der Store-Review-Instanz) ist die
+ * Migration ein No-Op.
  */
 final class Version000024Date202612230001 extends SimpleMigrationStep {
     public function __construct(
@@ -23,6 +27,9 @@ final class Version000024Date202612230001 extends SimpleMigrationStep {
     }
 
     public function changeSchema(IOutput $output, \Closure $schemaClosure, array $options): void {
+        if (!($this->db->getDatabasePlatform() instanceof MySQLPlatform)) {
+            return;
+        }
         $exists = $this->db->executeQuery(
             'SELECT COUNT(*) FROM information_schema.statistics
              WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
