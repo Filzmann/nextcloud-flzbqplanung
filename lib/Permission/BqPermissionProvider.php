@@ -12,10 +12,10 @@ use OCA\FlzPermissionMatrix\PublicApi\V1\PermissionRule;
 
 final class BqPermissionProvider implements PermissionProvider {
     private const CAPABILITIES = [
-        'planning' => ['bq.planning.manage', 'BQ-Durchläufe planen', 'Planungsdaten und Curriculum-Snapshots'],
-        'teaching' => ['bq.teaching.manage', 'Lehre verwalten', 'Interne und externe Dozentinnenprofile sowie Lehrzuordnungen; externe Datenschutz-Subjekte sind zurückgestellt'],
-        'publishing' => ['bq.publishing.manage', 'BQ-Durchläufe veröffentlichen', 'Geprüfte Durchlaufveröffentlichung'],
-        'pfkPool' => ['bq.pfk_pool.manage', 'Internen PFK-Pool verwalten', 'Interne PFK-Profile aus der Organigrammrolle Pflegefachkräfte; keine externen Dozentinnendaten'],
+        'planning' => [BqCapability::PLANNING_MANAGE, 'BQ-Durchläufe planen', 'Planungsdaten und Curriculum-Snapshots'],
+        'teaching' => [BqCapability::TEACHING_MANAGE, 'Lehre verwalten', 'Interne und externe Dozentinnenprofile sowie Lehrzuordnungen; externe Datenschutz-Subjekte sind zurückgestellt'],
+        'publishing' => [BqCapability::PUBLISHING_MANAGE, 'BQ-Durchläufe veröffentlichen', 'Geprüfte Durchlaufveröffentlichung'],
+        'pfkPool' => [BqCapability::PFK_POOL_MANAGE, 'Internen PFK-Pool verwalten', 'Interne PFK-Profile aus der Organigrammrolle Pflegefachkräfte; keine externen Dozentinnendaten'],
     ];
 
     public function __construct(private BqPermissionSourceInterface $source) {}
@@ -34,16 +34,24 @@ final class BqPermissionProvider implements PermissionProvider {
             $rules[] = $this->rule($permission, $label, $detail, 'all', $temporaryAdmin);
         }
         $rules[] = $this->rule(
-            'bq.settings.manage',
+            BqCapability::SETTINGS_MANAGE,
             'BQ-Berechtigungen konfigurieren',
             'Native Nextcloud-Administration',
             'app-settings',
             $temporaryAdmin,
         );
         $rules[] = $this->rule(
-            'bq.admin_access.manage',
+            BqCapability::ADMIN_ACCESS_MANAGE,
             'Admin-Vollzugriff verwalten',
-            'Historie lesen sowie Freigaben ausschließlich für aktuelle native Administrationskonten erteilen oder widerrufen',
+            'Freigaben ausschließlich für aktuelle native Administrationskonten erteilen oder widerrufen',
+            'all',
+            PermissionCondition::group('Datenschutzbeauftragte'),
+            'flzbqplanung:TemporaryAdminAccessService',
+        );
+        $rules[] = $this->rule(
+            BqCapability::ADMIN_ACCESS_READ,
+            'Admin-Vollzugriff-Historie lesen',
+            'Historie der Admin-Vollzugriffe lesen',
             'all',
             PermissionCondition::group('Datenschutzbeauftragte'),
             'flzbqplanung:TemporaryAdminAccessService',

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b
+class ComposerStaticInitFlzBqPlanningFlzSharedd353b5521df6538b
 {
     public static $prefixLengthsPsr4 = array (
         'O' => 
@@ -27,6 +27,7 @@ class ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessChecker' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessChecker.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessController' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessController.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessDeniedException' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessDeniedException.php',
+        'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessHistoryViewerPolicy' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessHistoryViewerPolicy.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessManager' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessManager.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessManagerPolicy' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessManagerPolicy.php',
         'OCA\\FlzBqPlanning\\Vendor\\Filzmann\\Shared\\AdminAccess\\TemporaryAdminAccessRepositoryInterface' => __DIR__ . '/../..' . '/src/AdminAccess/TemporaryAdminAccessRepositoryInterface.php',
@@ -61,9 +62,9 @@ class ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitFlzBqPlanningFlzSharedaa25430cdadd552b::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedd353b5521df6538b::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitFlzBqPlanningFlzSharedd353b5521df6538b::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitFlzBqPlanningFlzSharedd353b5521df6538b::$classMap;
 
         }, null, ClassLoader::class);
     }
