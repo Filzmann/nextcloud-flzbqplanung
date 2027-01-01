@@ -78,17 +78,21 @@ final class Application extends App implements IBootstrap
             $context->registerEventListener(ApplicationHiredEvent::class, ApplicationHiredListener::class);
         }
 
-        if (class_exists(RegisterPersonalDataProvidersEvent::class))
+                // App-Praesenz statt class_exists auf die Fremdklasse: ein frueher class_exists-
+        // Aufruf (App-Boot-Reihenfolge) wuerde den Autoload-Fehlschlag im Composer-Loader
+        // cachen und die Event-Klasse des Providers fuer den ganzen Prozess unladbar machen.
+        $appManager = \OC::$server->getAppManager();
+if ($appManager->isEnabledForUser('flz_data_protection'))
         {
             $context->registerEventListener(RegisterPersonalDataProvidersEvent::class, BqPrivacyProviderListener::class);
         }
 
-        if (class_exists(RegisterProcessingMetadataProvidersEvent::class))
+        if ($appManager->isEnabledForUser('flz_data_protection'))
         {
             $context->registerEventListener(RegisterProcessingMetadataProvidersEvent::class, BqProcessingMetadataProviderListener::class);
         }
 
-        if (class_exists(RegisterPermissionProvidersEvent::class))
+        if ($appManager->isEnabledForUser('flz_permission_matrix'))
         {
             $context->registerEventListener(RegisterPermissionProvidersEvent::class, BqPermissionProviderListener::class);
         }
