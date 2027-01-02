@@ -108,6 +108,18 @@ final class RoleSettingsService {
         return $result;
     }
 
+    /** Schreibt nur die eine Capability-Zuordnung (z. B. aus der Berechtigungsmatrix). */
+    public function updateCapability(string $capability, array $roles): void {
+        if (!isset(self::CONFIG_KEYS[$capability])) {
+            throw new DomainException('Unbekannte BQ-Capability.');
+        }
+        $this->config->setValueString(
+            Application::APP_ID,
+            self::CONFIG_KEYS[$capability],
+            self::encodeRoles($this->validateRoles($roles)),
+        );
+    }
+
     /** @return array{planningRoles:list<string>,teachingRoles:list<string>,publishingRoles:list<string>,pfkPoolRoles:list<string>} */
     public function update(array $planningRoles, array $teachingRoles, array $publishingRoles, array $pfkPoolRoles): array {
         $values = [

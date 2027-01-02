@@ -23,6 +23,7 @@ use OCA\FlzBqPlanning\Privacy\BqPrivacyProviderListener;
 use OCA\FlzBqPlanning\Privacy\BqProcessingMetadataProviderListener;
 use OCA\FlzBqPlanning\Privacy\BqPrivacySource;
 use OCA\FlzBqPlanning\Privacy\NextcloudBqPrivacySource;
+use OCA\FlzBqPlanning\Permission\BqPermissionChangeHandlerListener;
 use OCA\FlzBqPlanning\Permission\BqPermissionProviderListener;
 use OCA\FlzBqPlanning\Permission\BqPermissionSourceInterface;
 use OCA\FlzBqPlanning\Permission\NextcloudBqPermissionSource;
@@ -39,6 +40,7 @@ use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\DemoContent\DemoContentPackInterfac
 use OCA\FlzBqPlanning\Vendor\Filzmann\Shared\Event\DemoContentStateChangedEvent;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterPersonalDataProvidersEvent;
 use OCA\FlzDataProtection\PublicApi\V1\RegisterProcessingMetadataProvidersEvent;
+use OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionChangeHandlersEvent;
 use OCA\FlzPermissionMatrix\PublicApi\V1\RegisterPermissionProvidersEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -91,6 +93,11 @@ final class Application extends App implements IBootstrap
         if (class_exists(RegisterPermissionProvidersEvent::class))
         {
             $context->registerEventListener(RegisterPermissionProvidersEvent::class, BqPermissionProviderListener::class);
+        }
+
+        if (class_exists(RegisterPermissionChangeHandlersEvent::class))
+        {
+            $context->registerEventListener(RegisterPermissionChangeHandlersEvent::class, BqPermissionChangeHandlerListener::class);
         }
 
         $context->registerServiceAlias(BlockedPeriodProvider::class, CalendarBlockedPeriodProvider::class);

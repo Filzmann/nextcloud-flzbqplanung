@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Detail-Rechte in der Berechtigungsmatrix bearbeitbar: neuer `BqPermissionChangeHandler` (V1, `DetailedPermissionChangeHandler`, Fähigkeit `right-change`) registriert über `RegisterPermissionChangeHandlersEvent` (class_exists-guardiert). grant/revoke auf `bq.*`-Zeilen bildet die Gruppe über `OrganizationRolePolicy` auf die Organigrammrolle ab und schreibt die native `permission_roles_*`-Liste (neu: `RoleSettingsService::updateCapability` für die Einzel-Capability). Unbekannte Gruppen/Capabilities werden abgelehnt. Tests: PermissionChangeHandlerTest, PHP-Suite 444 grün, JS/L10n grün. Version 0.5.0-dev.16.
+
+
 - Capability-Brücke (2026-12-29): Neue Konstantenklasse `lib/Permission/BqCapability.php` verknüpft die Runtime-Capabilities der `AuthorizationService` (`planning`, `teaching`, `publishing`, `pfkPool`) über `RUNTIME_KEY_MAP` mit genau den Matrix-Keys (`bq.*`), die `BqPermissionProvider` projiziert; Settings- und Admin-Access-Keys kommen ebenfalls aus der Konstantenklasse. Vertragstest `tests/Z68BqCapabilityContractTest.php` sichert die vollständige Abdeckung beider Richtungen. PHP- und JS-Suite grün.
 
 - - Graduelle Berechtigungen (2026-12-29, Simon): Admin-Vollzugriff aufgeteilt — `bq.admin_access.manage` (Freigaben erteilen/widerrufen) und `bq.admin_access.read` (Historie lesen). Test: PermissionProviderTest, PHP-Suite grün.
