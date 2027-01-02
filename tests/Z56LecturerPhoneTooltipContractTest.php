@@ -61,7 +61,7 @@ TestRunner::test('Z56 Migration Version000020 ergänzt phone an flz_bq_lecturers
     assertTrue(str_contains($source, 'flz_bq_lecturers'), 'Z56: Migration betrifft flz_bq_lecturers');
     assertTrue(str_contains($source, 'hasColumn'), 'Z56: Migration muss idempotent via hasColumn sein');
     $info = (string)file_get_contents(__DIR__ . '/../appinfo/info.xml');
-    assertTrue((bool)preg_match('#<version>0\.5\.0-dev\.15</version>#', $info), 'Z56: info.xml-Version muss 0.5.0-dev.15 sein');
+    assertTrue((bool)preg_match('#<version>0\.5\.0-dev\.16</version>#', $info), 'Z56: info.xml-Version muss 0.5.0-dev.16 sein');
 });
 
 TestRunner::test('Z56 createLecturer persistiert Telefon (großzügiges Format, max 64) und validiert', static function (): void {

@@ -237,7 +237,7 @@ TestRunner::test('Z54 Migration Version000019 ergänzt run_id + comment idempote
     assertTrue(str_contains($source, "'comment'"), 'Z54: Migration ergänzt comment');
     assertTrue(str_contains($source, 'hasColumn'), 'Z54: Migration muss idempotent via hasColumn sein');
     $info = (string)file_get_contents(__DIR__ . '/../appinfo/info.xml');
-    assertTrue((bool)preg_match('#<version>0\.5\.0-dev\.15</version>#', $info), 'Z54: info.xml-Version muss 0.5.0-dev.15 sein (Z56)');
+    assertTrue((bool)preg_match('#<version>0\.5\.0-dev\.16</version>#', $info), 'Z54: info.xml-Version muss 0.5.0-dev.16 sein (Z56)');
 });
 
 TestRunner::test('Z54 Template: Zuordnungs-Spalte (Status-Select, Kommentar, Mailto) + Mail-Template in den Einstellungen', static function (): void {
